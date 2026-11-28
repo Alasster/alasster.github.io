@@ -3753,13 +3753,22 @@ circle.q2-scene-node,
 .q2-scene-ring.is-in { stroke: rgba(5, 150, 105, 0.24); }
 .q2-bfs-signal .q2-scene-ring {
   animation: q2-bfs-wave 4.8s linear infinite;
+  animation-delay: 0s;
   stroke: #d68a55;
   stroke-width: 2;
 }
-.q2-bfs-signal .q2-scene-ring.is-mid { animation-delay: .22s; }
-.q2-bfs-signal .q2-scene-ring.is-in { animation-delay: .44s; }
+.q2-bfs-signal .q2-scene-ring.is-mid { animation-delay: -3.2s; }
+.q2-bfs-signal .q2-scene-ring.is-in { animation-delay: -1.6s; }
+.q2-bfs-signal .q2-scene-edge-flow {
+  animation: q2-bfs-edge-signal .8s linear infinite !important;
+  animation-delay: 0s !important;
+}
+@keyframes q2-bfs-edge-signal {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -20; }
+}
 .q2-bfs-signal .q2-scene-node {
-  animation: q2-bfs-receive 4.8s ease-out infinite !important;
+  animation: q2-bfs-receive 1.6s ease-out infinite !important;
 }
 .q2-bfs-signal .q2-scene-node.is-start { animation-delay: 0s !important; }
 .q2-bfs-signal .q2-scene-node.is-level { animation-delay: 2.2s !important; }
@@ -3768,14 +3777,11 @@ circle.q2-scene-node,
   0% { r: 26px; opacity: 0; }
   8% { opacity: .8; }
   78% { opacity: .45; }
-  94%, 100% { r: 148px; opacity: 0; }
+  100% { r: 148px; opacity: 0; }
 }
 @keyframes q2-bfs-receive {
   0%, 22%, 100% { filter: drop-shadow(0 0 0 transparent); }
   5% { filter: drop-shadow(0 0 9px #ed9b40); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .q2-bfs-signal :is(.q2-scene-ring, .q2-scene-node) { animation: none !important; }
 }
 .q2-scene-deep { stroke: rgba(79, 70, 229, 0.45); stroke-width: 3; stroke-dasharray: 6 8; animation: q2-scene-dash 3s linear infinite; }
 .q2-scene-stack-mini rect { fill: rgba(255, 255, 255, 0.9); stroke: rgba(148, 163, 184, 0.35); stroke-width: 1.5; }
@@ -6490,6 +6496,38 @@ body.lesson-page:is([data-lesson-id="10emn-q2-9"], [data-lesson-id="10emn-q2-10"
 body.lesson-page:is([data-lesson-id="10emn-q2-9"], [data-lesson-id="10emn-q2-10"], [data-lesson-id="10emn-q2-11"], [data-lesson-id="10emn-q2-12"]) .q2-hero-slide .q2-visual .q2-scene-panel {
   fill: none !important;
   stroke: none !important;
+}
+
+.q2-code[data-q2-copyable] :is(pre, code, .q2-code-line),
+.q2-code[data-q2-copyable] {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+.q2-copy-code { margin-left: auto; flex-shrink: 0; }
+.q2-copy-status { font-size: .75rem; }
+.q2-code[data-q2-copyable] .q2-code-head { flex-wrap: wrap; }
+@media (max-width: 1080px) {
+  body[data-lesson-id="11-q2-5"] .q2-graph-python-practice {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Graph traversal: code and trace side by side, stacked on tablets. */
+body[data-lesson-id="11-q2-5"] .q2-code-runner[data-runner-controls] {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.q2-code-runner[data-runner-controls] > * { min-width: 0; }
+.q2-code-runner[data-runner-controls] .q2-exec-console-body {
+  position: relative;
+  max-height: 580px;
+  overflow: auto;
+}
+.q2-trace-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+@media (max-width: 1080px) {
+  body[data-lesson-id="11-q2-5"] .q2-code-runner[data-runner-controls] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Grade 10 OGN practice: desktop columns, stacked on tablets and phones. */

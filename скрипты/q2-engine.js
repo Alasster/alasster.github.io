@@ -43,10 +43,11 @@
   function codeBlock(block) {
     const source = String(block.code || '').replace(/\s+$/, '');
     const lines = source.split('\n');
-    const codeHtml = `<div class="q2-code${block.compact ? ' is-compact' : ''}">
+    const codeHtml = `<div class="q2-code${block.compact ? ' is-compact' : ''}"${block.copyable ? ` data-q2-copyable${block.copyFunction ? ' data-q2-copy-function' : ''}` : ''}>
       <div class="q2-code-head">
         <span class="q2-code-dots"><i></i><i></i><i></i></span>
         <span class="q2-code-title">${esc(block.title || 'Python')}</span>
+        ${block.copyable ? `<button type="button" class="q2-btn q2-btn-sm q2-copy-code" data-q2-copy-code>${block.copyFunction ? 'Копировать функцию' : 'Копировать код'}</button><span class="q2-copy-status" role="status" aria-live="polite"></span>` : ''}
         ${block.trace ? `<span class="q2-code-live-badge" data-runner-pill><i class="fas fa-circle-play"></i> Трассировка</span>` : ''}
       </div>
       <pre><code>${lines.map((line, index) =>
@@ -61,13 +62,14 @@
 
     const steps = block.trace.steps;
 
-    return `<div class="q2-code-runner" data-q2-code-runner>
+    return `<div class="q2-code-runner" data-q2-code-runner${block.trace.controls ? ' data-runner-controls' : ''}>
       ${codeHtml}
       <div class="q2-exec-console">
         <div class="q2-exec-console-head">
-          <span><i class="fas fa-terminal"></i> Результат в консоли (Python Shell)</span>
+          <span><i class="fas fa-terminal"></i> ${esc(block.trace.title || 'Результат в консоли (Python Shell)')}</span>
           <span class="q2-exec-counter" data-runner-counter>Шаг 1 / ${steps.length}</span>
         </div>
+        ${block.trace.controls ? `<div class="q2-trace-controls"><button type="button" class="q2-btn q2-btn-sm" data-trace-prev>Назад</button><button type="button" class="q2-btn q2-btn-sm" data-trace-next>Шаг</button><button type="button" class="q2-btn q2-btn-sm" data-trace-auto aria-pressed="false">Авто</button><button type="button" class="q2-btn q2-btn-sm" data-trace-reset>Сначала</button></div>` : ''}
         <div class="q2-exec-console-body">
           ${block.trace.cmd ? `<div class="q2-exec-cmd">&gt;&gt;&gt; ${esc(block.trace.cmd)}</div>` : ''}
           ${steps.map((st, idx) => {
@@ -830,6 +832,22 @@
     root.innerHTML = globalSvgDefs + (lesson.slides || []).map((slide, idx) => renderSlide(slide, idx, lesson)).join('');
     initSingleLamp(root);
     initAutoSort(root);
+    root.querySelectorAll('svg[data-q2-slide-motion]').forEach(svg => {
+      const slide = svg.closest('.slide');
+      let active = false;
+      const sync = () => {
+        const next = slide.classList.contains('active');
+        if (next && !active) {
+          svg.setCurrentTime(0);
+          svg.unpauseAnimations();
+        } else if (!next) {
+          svg.pauseAnimations();
+        }
+        active = next;
+      };
+      new MutationObserver(sync).observe(slide, { attributes: true, attributeFilter: ['class'] });
+      sync();
+    });
     initFloatGraphs(root);
     initCodeRunners(root);
     initWidgets(root);
@@ -863,6 +881,12 @@
           outEl.classList.toggle('is-visible', i <= idx);
           outEl.classList.toggle('is-current-line', i === idx);
         });
+        if (runner.hasAttribute('data-runner-controls')) {
+          runner.querySelector('[data-trace-prev]').disabled = idx === 0;
+          runner.querySelector('[data-trace-next]').disabled = idx === total - 1;
+          const consoleBody = runner.querySelector('.q2-exec-console-body');
+          if (activeOut) consoleBody.scrollTop = activeOut.offsetTop - consoleBody.offsetTop - consoleBody.clientHeight / 2;
+        }
       };
 
       outEls.forEach((el, i) => {
@@ -872,6 +896,27 @@
       });
 
       applyStep(0);
+
+      if (runner.hasAttribute('data-runner-controls')) {
+        let playing = false;
+        const auto = runner.querySelector('[data-trace-auto]');
+        const stop = () => { playing = false; auto.textContent = 'Авто'; auto.setAttribute('aria-pressed', 'false'); };
+        runner.querySelector('[data-trace-prev]').onclick = () => { stop(); applyStep(Math.max(0, current - 1)); };
+        runner.querySelector('[data-trace-next]').onclick = () => { stop(); applyStep(Math.min(total - 1, current + 1)); };
+        runner.querySelector('[data-trace-reset]').onclick = () => { stop(); applyStep(0); };
+        auto.onclick = () => {
+          if (playing) { stop(); return; }
+          if (current === total - 1) applyStep(0);
+          playing = true; auto.textContent = 'Пауза'; auto.setAttribute('aria-pressed', 'true');
+        };
+        const timer = setInterval(() => {
+          if (!document.body.contains(runner)) { clearInterval(timer); return; }
+          if (!playing || document.hidden || !runner.getClientRects().length) return;
+          if (current === total - 1) { stop(); return; }
+          applyStep(current + 1);
+        }, 1350);
+        return;
+      }
 
       setInterval(() => {
         if (!document.body.contains(runner)) return;
@@ -887,13 +932,47 @@
   ['copy', 'cut', 'selectstart', 'dragstart', 'contextmenu'].forEach(evtName => {
     document.addEventListener(evtName, event => {
       const target = event.target instanceof Element ? event.target : (event.target && event.target.parentElement);
-      if (target && target.closest('.q2-code, pre, code')) {
+      if (target && target.closest('.q2-code, pre, code') && !target.closest('[data-q2-copyable]')) {
         event.preventDefault();
       }
     }, true);
   });
 
   document.addEventListener('click', event => {
+    const copyButton = event.target.closest('[data-q2-copy-code]');
+    if (copyButton) {
+      const box = copyButton.closest('[data-q2-copyable]');
+      const lines = Array.from(box.querySelectorAll('.q2-code-line')).map(line => {
+        const clone = line.cloneNode(true);
+        clone.querySelector('.q2-ln')?.remove();
+        return clone.textContent.trim() ? clone.textContent : '';
+      });
+      const functionStart = lines.findIndex(line => /^def /.test(line));
+      const nextTopLevel = lines.findIndex((line, index) => index > functionStart && /^[^\s#]/.test(line));
+      const source = box.hasAttribute('data-q2-copy-function') && functionStart >= 0
+        ? lines.slice(functionStart, nextTopLevel < 0 ? undefined : nextTopLevel).join('\n').trimEnd()
+        : lines.join('\n');
+      const fallback = () => {
+        const input = document.createElement('textarea');
+        input.value = source;
+        input.setAttribute('aria-label', 'Код для копирования');
+        input.style.cssText = 'position:fixed;left:0;top:0;opacity:0';
+        box.append(input); input.select();
+        let copied = false;
+        try { copied = document.execCommand('copy'); } finally { input.remove(); }
+        if (!copied) throw new Error('Copy unavailable');
+      };
+      (async () => {
+        const status = box.querySelector('.q2-copy-status');
+        try {
+          try { await navigator.clipboard.writeText(source); } catch (_) { fallback(); }
+          status.textContent = 'Код скопирован';
+        } catch (_) {
+          status.textContent = 'Выделите код и нажмите Ctrl+C';
+        }
+      })();
+      return;
+    }
     const tabBtn = event.target.closest('.q2-tab-btn');
     if (tabBtn) {
       const widget = tabBtn.closest('.q2-tabs-widget');

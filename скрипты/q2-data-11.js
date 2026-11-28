@@ -5,6 +5,69 @@
 (function () {
   'use strict';
 
+  function traversalTrace(mode) {
+    const graph = { A: ['B', 'C'], B: ['A', 'D'], C: ['A'], D: ['B'] };
+    const steps = [];
+    const add = (line, desc) => steps.push({ line, desc });
+    const list = values => `[${values.join(', ')}]`;
+    if (mode === 'bfs') {
+      add(1, 'Подключаем deque — очередь.');
+      add(3, 'Определяем функцию bfs.');
+      add(20, 'Создаём словарь соседей graph.');
+      add(21, 'Вызываем bfs(graph, "A"); print ждёт результат.');
+      const queue = ['A'], visited = new Set(['A']), dist = { A: 0 };
+      add(4, 'Очередь: [A].');
+      add(5, 'Отмечены: A.');
+      add(6, 'Расстояние до A: 0.');
+      add(7, 'parent[A] = None: до старта предыдущей вершины нет.');
+      while (queue.length) {
+        add(9, `Очередь ${list(queue)} не пуста — продолжаем.`);
+        const u = queue.shift();
+        add(10, `Берём ${u}. Очередь: ${list(queue)}.`);
+        for (const v of graph[u]) {
+          add(11, `Сосед вершины ${u}: ${v}.`);
+          add(12, visited.has(v) ? `${v} уже отмечена — пропускаем.` : `${v} ещё не отмечена — добавим.`);
+          if (visited.has(v)) continue;
+          visited.add(v); add(13, `Отмечаем ${v}. Отмечены: ${[...visited].join(', ')}.`);
+          dist[v] = dist[u] + 1; add(14, `dist[${v}] = ${dist[u]} + 1 = ${dist[v]}.`);
+          add(15, `parent[${v}] = ${u}: в ${v} пришли из ${u}.`);
+          queue.push(v); add(16, `Добавляем ${v} в конец. Очередь: ${list(queue)}.`);
+        }
+      }
+      add(9, 'Очередь пуста — выходим из цикла.');
+      add(18, 'Возвращаем расстояния и предыдущие вершины для восстановления пути.');
+      steps.push({ line: 21, out: "({'A': 0, 'B': 1, 'C': 1, 'D': 2}, {'A': None, 'B': 'A', 'C': 'A', 'D': 'B'})" });
+    } else {
+      add(1, 'Определяем функцию dfs.');
+      add(15, 'Создаём тот же словарь соседей graph.');
+      add(16, 'Вызываем dfs(graph, "A"); print ждёт результат.');
+      add(2, 'Создаём пустое множество отмеченных вершин.');
+      add(3, 'Создаём пустой список order.');
+      add(5, 'Определяем вложенную функцию visit.');
+      add(12, 'Запускаем visit(A).');
+      const visited = new Set(), order = [], stack = [];
+      const visit = u => {
+        stack.push(u); visited.add(u);
+        add(6, `Отмечаем ${u}. Стек вызовов: ${list(stack)}.`);
+        order.push(u); add(7, `Добавляем ${u} в порядок: ${list(order)}.`);
+        for (const v of graph[u]) {
+          add(8, `Сосед вершины ${u}: ${v}.`);
+          add(9, visited.has(v) ? `${v} уже отмечена — пропускаем.` : `${v} ещё не отмечена — идём глубже.`);
+          if (!visited.has(v)) {
+            add(10, `Вызываем visit(${v}); проверку ${u} продолжим после возврата.`);
+            visit(v);
+          }
+        }
+        stack.pop();
+        add(8, stack.length ? `У ${u} соседи закончились. Возвращаемся к ${stack[stack.length - 1]}.` : 'У A соседи закончились. Обход завершён.');
+      };
+      visit('A');
+      add(13, 'Возвращаем порядок первого посещения.');
+      steps.push({ line: 16, out: "['A', 'B', 'D', 'C']" });
+    }
+    return { steps, controls: true, title: 'Разбор по строкам · результат print в конце' };
+  }
+
   /* --- статические схемы для объяснений --- */
 
   const INTRO_SVG = `<svg viewBox="0 0 520 270" role="img" aria-label="Граф из четырёх вершин и четырёх рёбер">
@@ -105,16 +168,30 @@
     <g class="q2-scene-node" data-node="D"><circle cx="400" cy="150" r="23" filter="url(#q2-node-inset-w)"/><text x="400" y="156">D</text></g>
   </svg>`;
 
-  const BFS_SVG = `<svg viewBox="0 0 560 280" role="img" aria-label="Слои обхода в ширину">
-    <circle class="q2-scene-ring is-in" cx="70" cy="140" r="58" fill="none"/>
-    <circle class="q2-scene-ring is-mid" cx="70" cy="140" r="118" fill="none"/>
-    <circle class="q2-scene-ring" cx="70" cy="140" r="178" fill="none"/>
+  const BFS_SVG = `<svg data-q2-slide-motion viewBox="0 0 560 330" role="img" aria-label="Слои обхода в ширину; порядок посещения A, B, C, D, E, F">
+    ${[0, -1.6, -3.2].map(begin => `<circle class="q2-scene-ring" cx="70" cy="140" r="26" fill="none">
+      <animate attributeName="r" from="26" to="178" dur="4.8s" begin="${begin}s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0;.8;.45;0" keyTimes="0;.08;.78;1" dur="4.8s" begin="${begin}s" repeatCount="indefinite"/>
+    </circle>`).join('')}
     <line class="q2-scene-edge" x1="70" y1="140" x2="188" y2="86"/>
     <line class="q2-scene-edge" x1="70" y1="140" x2="188" y2="194"/>
     <line class="q2-scene-edge" x1="188" y1="86" x2="330" y2="60"/>
     <line class="q2-scene-edge" x1="188" y1="86" x2="330" y2="140"/>
     <line class="q2-scene-edge" x1="188" y1="194" x2="330" y2="140"/>
     <line class="q2-scene-edge" x1="330" y1="140" x2="470" y2="140"/>
+    ${['M70 140 L188 86', 'M70 140 L188 194', 'M188 86 L330 60', 'M188 86 L330 140', 'M188 194 L330 140', 'M330 140 L470 140'].map((path, i) => {
+      return [0, .1, .2].map(offset => {
+      const start = [.01, .01, .23, .23, .23, .45][i] + offset;
+      const end = start + .14;
+      return `<circle r="6" fill="#e58b36" stroke="#fff0e7" stroke-width="2" opacity="0">
+        <animateMotion path="${path}" dur="10s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;${start};${end};1"/>
+        <animate attributeName="opacity" values="0;1;0;0" keyTimes="0;${start};${end};1" calcMode="discrete" dur="10s" repeatCount="indefinite"/>
+      </circle>`;
+      }).join('');
+    }).join('')}
+    <path class="q2-scene-deep" d="M70 140 L188 86 L330 140 L470 140" fill="none" opacity="0">
+      <animate attributeName="opacity" values="0;1;0" keyTimes="0;.87;1" calcMode="discrete" dur="10s" repeatCount="indefinite"/>
+    </path>
     <g class="q2-scene-node is-start"><circle cx="70" cy="140" r="23"/><text x="70" y="145">A</text></g>
     <g class="q2-scene-node is-level"><circle cx="188" cy="86" r="23"/><text x="188" y="91">B</text></g>
     <g class="q2-scene-node is-level"><circle cx="188" cy="194" r="23"/><text x="188" y="199">C</text></g>
@@ -125,6 +202,8 @@
     <text class="q2-scene-node-text" x="188" y="242">слой 1</text>
     <text class="q2-scene-node-text" x="330" y="190">слой 2</text>
     <text class="q2-scene-node-text" x="470" y="190">слой 3</text>
+    <text class="q2-scene-caption" x="280" y="300" text-anchor="middle">Проверяем вершины по слоям: A, B, C, D, E, F</text>
+    <text class="q2-scene-caption" x="280" y="324" text-anchor="middle">Затем выделяем путь до F: A → B → E → F · 3 перехода</text>
   </svg>`;
 
   const DFS_SVG = `<svg viewBox="0 0 560 280" role="img" aria-label="Обход в глубину и стек вызовов">
@@ -144,6 +223,22 @@
       <rect x="300" y="220" width="200" height="34" rx="10"/><text x="316" y="242">B · A</text>
     </g>
     <text class="q2-scene-caption" x="80" y="252" text-anchor="middle">сначала глубина, потом возврат</text>
+  </svg>`;
+
+  const DFS_BRANCH_SVG = `<svg data-q2-slide-motion viewBox="0 0 560 330" role="img" aria-label="DFS на графе со связями A—B, A—C, B—D, B—E, C—E, E—F. Порядок обхода: A, B, D, E, C, F.">
+    <g class="q2-scene-edge">
+      <line x1="70" y1="140" x2="188" y2="86"/>
+      <line x1="70" y1="140" x2="188" y2="194"/>
+      <line x1="188" y1="86" x2="330" y2="60"/>
+      <line x1="188" y1="86" x2="330" y2="140"/>
+      <line x1="188" y1="194" x2="330" y2="140"/>
+      <line x1="330" y1="140" x2="470" y2="140"/>
+    </g>
+    <path class="q2-scene-deep" d="M70 140 L188 86 L330 60 L188 86 L330 140 L188 194 L330 140 L470 140" fill="none"/>
+    ${[0, -1, -2].map(begin => `<circle r="5" fill="#e58b36" stroke="#fff0e7" stroke-width="2"><animateMotion path="M70 140 L188 86 L330 60 L188 86 L330 140 L188 194 L330 140 L470 140" dur="10s" begin="${begin}s" repeatCount="indefinite" calcMode="paced"/></circle>`).join('')}
+    ${[['A',70,140,1],['B',188,86,2],['C',188,194,5],['D',330,60,3],['E',330,140,4],['F',470,140,6]].map(([id,x,y,step]) => `<g class="q2-scene-node"><circle cx="${x}" cy="${y}" r="23"/><text x="${x}" y="${y+5}">${id}</text></g><text class="q2-scene-node-text" x="${x}" y="${y+43}">${step}-я</text>`).join('')}
+    <text class="q2-scene-caption" x="280" y="300" text-anchor="middle">A → B → D ↩ B → E → C ↩ E → F</text>
+    <text class="q2-scene-caption" x="280" y="322" text-anchor="middle">↩ — возврат к предыдущей вершине</text>
   </svg>`;
 
   /* ==========================================================================
@@ -1506,27 +1601,40 @@ Q2.add('11-q2-3', {
       {
         k: 'review',
         questions: [
-          { q: 'Что хранит список смежности?', options: ['Соседей каждой вершины', 'Все пары вершин', 'Только веса', 'Только степени'], answer: 0, explain: 'Для каждой вершины — перечень её соседей.' },
-          { q: 'Сколько записей даёт неориентированный граф с 6 рёбрами?', options: ['6', '12', '36', '3'], answer: 1, explain: 'Каждое ребро даёт две записи.' },
-          { q: 'Когда список выгоднее матрицы?', options: ['В плотном графе', 'В разреженном графе', 'При 3 вершинах', 'Всегда'], answer: 1, explain: 'Мало рёбер — мало записей.' },
-          { q: 'Что попадёт в список A в орграфе с дугами A → B, C → A?', options: ['B', 'B и C', 'C', 'Ничего'], answer: 0, explain: 'Только конец дуги, выходящей из A.' },
-          { q: 'Матрица для 50 вершин занимает...', options: ['50 клеток', '100 клеток', '2500 клеток', '500 клеток'], answer: 2, explain: '50 × 50 = 2500.' }
+          { q: 'Введена строка B C D. Что вернёт input().split()?', options: ['Строку "B C D"', 'Список ["B", "C", "D"]', 'Число 3', 'Словарь с тремя ключами'], answer: 1, explain: 'input() читает строку, а split() разделяет её по пробелам в список строк.' },
+          { q: 'Что хранится в graph["A"], если граф задан словарём списков смежности?', options: ['Количество всех рёбер', 'Все вершины графа', 'Список соседей вершины A', 'Матрица смежности'], answer: 2, explain: 'Ключ словаря — имя вершины, а значение — список её соседей.' },
+          { q: 'В graph["A"] уже хранится ["B"]. Что получится после graph["A"].append("C")?', options: ['["B", "C"]', '["C"]', '["A", "B", "C"]', 'Число 2'], answer: 0, explain: 'append() добавляет C в конец списка, сохраняя соседа B.' },
+          { q: 'Как добавить неориентированное ребро между u и v?', options: ['Только graph[u].append(v)', 'Только graph[v].append(u)', 'graph[u] = v', 'graph[u].append(v) и graph[v].append(u)'], answer: 3, explain: 'Неориентированная связь действует в обе стороны, поэтому нужны две записи.' },
+          { q: 'Как записать изолированную вершину D в словаре graph?', options: ['Не добавлять D в словарь', 'graph["D"] = []', 'graph["D"] = ["D"]', 'graph["D"] = 0'], answer: 1, explain: 'Вершина есть в графе, но соседей у неё нет: её список пуст.' }
         ]
       },
       {
         k: 'concept',
-        eyebrow: '03 · ИДЕЯ',
-        title: 'Очередь и слои',
-        lead: 'BFS использует очередь: вершины входят в неё в порядке обнаружения и выходят в том же порядке (FIFO — первым пришёл, первым вышел).',
+        eyebrow: '03 · ПОИСК В ШИРИНУ',
+        title: 'BFS — поиск в ширину',
+        lead: 'BFS использует очередь. FIFO (First In, First Out) — «первым пришёл — первым вышел»: кого раньше добавили в очередь, того раньше проверяем. Как очередь людей в магазине.',
         blocks: [
-          { t: 'svg', svg: BFS_SVG, caption: 'Слой k — вершины на расстоянии k рёбер от старта' },
           {
-            t: 'steps',
-            items: [
-              { title: 'Шаг 1', text: 'Помещаем стартовую вершину в очередь и отмечаем её посещённой.' },
-              { title: 'Шаг 2', text: 'Достаём вершину из начала очереди — она становится текущей.' },
-              { title: 'Шаг 3', text: 'Всех её непосещённых соседей добавляем в конец очереди и запоминаем расстояние и родителя.' },
-              { title: 'Шаг 4', text: 'Повторяем, пока очередь не опустеет.' }
+            t: 'definition',
+            icon: 'fas fa-layer-group',
+            title: 'BFS — обход графа в ширину',
+            text: 'BFS (Breadth-First Search — поиск в ширину) обходит граф от ближайших соседей к дальним. Нужен, чтобы найти путь с наименьшим числом переходов, если все рёбра равнозначны.'
+          },
+          {
+            t: 'split',
+            left: [
+              { t: 'svg', svg: BFS_SVG }
+            ],
+            right: [
+              {
+                t: 'steps',
+                items: [
+                  { title: 'Шаг 1 · Начинаем с A', text: 'Записываем A в очередь — список вершин, которые нужно проверить. Отмечаем A, чтобы не добавлять её повторно.' },
+                  { title: 'Шаг 2 · Проверяем соседей A', text: 'Берём A из начала очереди. Её ещё не отмеченных соседей записываем в конец очереди и сразу отмечаем. До них от A — один переход по ребру.' },
+                  { title: 'Шаг 3 · Идём дальше по очереди', text: 'Берём следующую вершину из начала очереди и так же проверяем её соседей. Новых добавляем в конец, уже отмеченных пропускаем. Так сначала проверим всех на расстоянии одного перехода, затем двух и далее.' },
+                  { title: 'Шаг 4 · Завершаем обход', text: 'Когда очередь пуста, все вершины, до которых можно добраться из A, проверены. Для каждой найдено наименьшее число переходов от A.' }
+                ]
+              }
             ]
           },
           {
@@ -1534,6 +1642,44 @@ Q2.add('11-q2-3', {
             icon: 'fas fa-lightbulb',
             title: 'Почему расстояния получаются верными',
             text: 'Очередь не даёт «перепрыгнуть» слой: вершины слоя k попадают в неё раньше, чем вершины слоя k + 1. Поэтому первое найденное расстояние всегда минимальное по числу рёбер.'
+          }
+        ]
+      },
+      {
+        k: 'concept',
+        eyebrow: '04 · ПОИСК В ГЛУБИНУ',
+        title: 'DFS — идём по одной ветви до конца',
+        lead: 'DFS использует стек. LIFO (Last In, First Out) — «последним пришёл — первым вышел»: сначала работаем с последней добавленной вершиной. Как стопка тарелок: верхнюю снимаем первой.',
+        blocks: [
+          {
+            t: 'definition',
+            icon: 'fas fa-arrow-down-long',
+            title: 'DFS — обход графа в глубину',
+            text: 'DFS (Depth-First Search) — поиск в глубину: идёт к ещё не посещённому соседу, пока может, затем возвращается назад. Нужен, чтобы проверить, какие вершины связаны, и найти путь между ними.'
+          },
+          {
+            t: 'split',
+            left: [
+              { t: 'svg', svg: DFS_BRANCH_SVG }
+            ],
+            right: [
+              {
+                t: 'steps',
+                items: [
+                  { title: 'Шаг 1 · Начинаем с A', text: 'Отмечаем A как посещённую. Выбираем одного её ещё не посещённого соседа и переходим к нему.' },
+                  { title: 'Шаг 2 · Идём глубже', text: 'Отмечаем новую вершину и снова выбираем ещё не посещённого соседа. Продолжаем двигаться по одной ветви.' },
+                  { title: 'Шаг 3 · Возвращаемся из тупика', text: 'Если новых соседей нет, возвращаемся к предыдущей вершине. Если и там все соседи посещены — возвращаемся ещё на шаг назад.' },
+                  { title: 'Шаг 4 · Проверяем другие ветви', text: 'Находим вершину с ещё не посещённым соседом и идём по новой ветви. Заканчиваем, когда вернулись в A и новых ветвей больше нет.' }
+                ]
+              }
+            ]
+          },
+          {
+            t: 'callout',
+            tone: 'warn',
+            icon: 'fas fa-route',
+            title: 'Какой обход выбрать?',
+            text: 'DFS помогает найти путь, но он может быть длинным. Чтобы найти путь с наименьшим числом переходов при равнозначных рёбрах, используем BFS.'
           }
         ]
       },
@@ -1572,17 +1718,37 @@ Q2.add('11-q2-3', {
       {
         k: 'concept',
         eyebrow: '05 · РЕАЛИЗАЦИЯ',
-        title: 'BFS на Python',
-        lead: 'Читать код полезно даже гуманитариям: видно, что вся «магия» — это очередь и множество посещённых вершин.',
+        title: 'BFS и DFS на Python',
+        lead: 'Один граф — два способа обхода. Во вкладках сравните очередь BFS и рекурсивные вызовы DFS; комментарии объясняют каждую строку.',
         blocks: [
           {
-            t: 'code',
-            title: 'bfs.py',
-            code: 'from collections import deque\n\ndef bfs(graph, start):\n    queue = deque([start])\n    visited = {start}\n    dist = {start: 0}\n\n    while queue:\n        u = queue.popleft()          # берём из начала\n        for v in graph[u]:\n            if v not in visited:\n                visited.add(v)\n                dist[v] = dist[u] + 1\n                queue.append(v)      # добавляем в конец\n\n    return dist\n\nprint(bfs({"A": ["B", "C"], "B": ["A", "D"], "C": ["A"], "D": ["B"]}, "A"))'
+            t: 'tabs',
+            items: [
+              {
+                label: 'BFS · в ширину',
+                icon: 'fas fa-layer-group',
+                blocks: [{
+                  t: 'code',
+                  title: 'bfs.py',
+                  trace: traversalTrace('bfs'),
+                  code: 'from collections import deque  # подключаем очередь\n\ndef bfs(graph, start):  # граф и стартовая вершина\n    queue = deque([start])  # ставим старт в очередь\n    visited = {start}  # отмечаем старт\n    dist = {start: 0}  # до старта — 0 переходов\n    parent = {start: None}  # откуда пришли; у старта нет предка\n\n    while queue:  # пока очередь не пуста\n        u = queue.popleft()  # берём первую вершину (FIFO)\n        for v in graph[u]:  # проверяем её соседей\n            if v not in visited:  # если сосед ещё не отмечен\n                visited.add(v)  # отмечаем соседа\n                dist[v] = dist[u] + 1  # до него на 1 переход больше\n                parent[v] = u  # запоминаем, откуда пришли в v\n                queue.append(v)  # ставим соседа в конец очереди\n\n    return dist, parent  # расстояния и данные для пути\n\ngraph = {"A": ["B", "C"], "B": ["A", "D"], "C": ["A"], "D": ["B"]}  # соседи вершин\nprint(bfs(graph, "A"))  # выводим расстояния и предыдущие вершины'
+                }]
+              },
+              {
+                label: 'DFS · в глубину',
+                icon: 'fas fa-arrow-down-long',
+                blocks: [{
+                  t: 'code',
+                  title: 'dfs.py',
+                  trace: traversalTrace('dfs'),
+                  code: 'def dfs(graph, start):  # граф и стартовая вершина\n    visited = set()  # множество отмеченных вершин\n    order = []  # порядок первого посещения\n\n    def visit(u):  # обходим ветвь от вершины u\n        visited.add(u)  # отмечаем вершину\n        order.append(u)  # записываем её в порядок обхода\n        for v in graph[u]:  # проверяем её соседей\n            if v not in visited:  # если сосед ещё не отмечен\n                visit(v)  # идём глубже; затем вернёмся сюда (LIFO)\n\n    visit(start)  # начинаем обход со старта\n    return order  # возвращаем порядок, не расстояния\n\ngraph = {"A": ["B", "C"], "B": ["A", "D"], "C": ["A"], "D": ["B"]}  # тот же граф\nprint(dfs(graph, "A"))  # запускаем от A и выводим порядок'
+                }]
+              }
+            ]
           },
           {
             t: 'table',
-            caption: 'Что происходит с очередью',
+            caption: 'BFS · что происходит с очередью',
             head: ['Шаг', 'Очередь', 'Посещены'],
             rows: [
               ['Старт', '[A]', 'A'],
@@ -1604,19 +1770,48 @@ Q2.add('11-q2-3', {
       {
         k: 'practice',
         eyebrow: '06 · ПРАКТИКА',
-        title: 'Считаем по BFS',
-        lead: 'Используйте граф из интерактива: A—B, A—C, B—D, B—E, C—E, D—E, E—F.',
-        tasks: [
-          { title: 'Расстояние', q: 'Сколько рёбер в кратчайшем пути от A до F?', answer: '3', type: 'number', explain: 'A → B → E → F — три ребра.', hint: 'Посчитайте слои: F в третьем слое.' },
-          { title: 'Порядок', q: 'Какая вершина будет посещена второй?', answer: ['b', 'в', 'b (или c)', 'b/c'], explain: 'Соседи A — B и C, они попадают в очередь первыми; B достаётся раньше.', hint: 'Соседи сортируются по алфавиту.' },
-          { title: 'Очередь', q: 'Сколько вершин окажется в очереди сразу после обработки стартовой вершины A?', answer: '2', type: 'number', explain: 'В очередь попадут B и C.', hint: 'Соседей у A двое.' },
-          { title: 'Родитель', q: 'Какая вершина станет родителем F?', answer: ['e', 'е'], explain: 'F обнаружена из E, значит parent[F] = E.', hint: 'Родитель — та вершина, из которой F попала в очередь.' },
-          { title: 'Свойство BFS', q: 'BFS находит путь с минимальным числом...', answer: ['рёбер', 'ребер', 'шагов', 'связей'], explain: 'BFS минимизирует число рёбер, а не сумму весов.', hint: 'Вес BFS не учитывает.' }
+        title: 'Программируем маршруты на Python',
+        lead: 'Практика в Python IDLE · 10 баллов: ввод графа — 2, алгоритм BFS вручную — 6, вывод кратчайшего маршрута — 2. Работаем в одном файле routes.py.',
+        before: [
+          {
+            t: 'split',
+            cls: 'q2-graph-python-practice',
+            left: [
+              {
+                t: 'code',
+                title: 'routes.py · основа прошлого урока',
+                copyable: true,
+                code: 'from collections import deque  # очередь для BFS\n\n# ЗДЕСЬ наберите функцию BFS с 6-го слайда:\n# от def bfs(graph, start): до return dist, parent.\n# Строки graph = {...} и print(bfs(...)) НЕ переносите.\n\nvertices = input("Вершины через пробел: ").split()\ngraph = {}  # вершина → список соседей\nfor vertex in vertices:\n    graph[vertex] = []\n\nm = int(input("Число рёбер: "))\nfor i in range(m):\n    u, v = input("Две вершины ребра: ").split()\n    graph[u].append(v)  # связь u → v\n    graph[v].append(u)  # обратная связь v → u\n\nprint("Связи графа:")\nfor vertex in graph:\n    print(vertex, ":", *graph[vertex])\n\n# После вывода связей наберите вызов BFS и вывод пути.'
+              },
+              {
+                t: 'code',
+                title: 'Данные для ввода · по одной строке',
+                code: 'A B C D E F\n6\nA B\nA C\nB D\nB E\nC E\nE F'
+              },
+              { t: 'callout', icon: 'fas fa-keyboard', title: 'Как запустить', text: 'Имена вершин вводите латинскими буквами. Все концы рёбер должны быть в первой строке. При каждом запуске вводите данные заново. Граф неориентированный, все переходы равнозначны.' }
+            ],
+            right: [
+              {
+                t: 'steps',
+                items: [
+                  { badge: '1', title: 'Введите граф · 2 балла', text: 'Скопируйте основу в routes.py. Запустите по F5 и вручную введите вершины и рёбра точно как в карточке «Данные для ввода». Проверьте: у A соседи B и C, у E — B, C и F.' },
+                  { badge: '2', title: 'Наберите BFS · 6 баллов', text: 'По образцу вкладки BFS на 6-м слайде вручную наберите функцию на отмеченном месте: от <code>def bfs(graph, start):</code> до <code>return dist, parent</code>. Сохраните отступы. Импорт deque уже есть. Ниже вывода связей добавьте <code>dist, parent = bfs(graph, "A")</code>. Словарь parent запоминает, из какой вершины мы пришли в каждую новую: по нему восстановим маршрут.' },
+                  { badge: '3', title: 'Выведите кратчайший маршрут · 2 балла', text: 'После вызова BFS наберите код из подсказки ниже: соберите путь от F назад к A через parent, разверните его и выведите. Для данных слева ожидается <b>A → B → E → F</b>, число переходов — <b>3</b>.' }
+                ]
+              },
+              {
+                t: 'code',
+                title: 'Подсказка к заданию 3 · наберите вручную',
+                code: 'path = []  # сюда соберём маршрут\nvertex = "F"  # конечная вершина\nwhile vertex is not None:  # идём назад до старта\n    path.append(vertex)  # добавляем вершину в путь\n    vertex = parent[vertex]  # откуда мы в неё пришли\npath.reverse()  # разворачиваем: теперь от A к F\nprint("Маршрут:", " → ".join(path))\nprint("Переходов:", dist["F"])'
+              }
+            ]
+          }
         ],
+        criteriaTitle: 'Дескриптор практики · 10 баллов',
         criteria: [
-          { mark: '1 балл', text: 'Расстояние посчитано по слоям, а не «на глаз».' },
-          { mark: '1 балл', text: 'Порядок посещения соответствует работе очереди.' },
-          { mark: '1 балл', text: 'Понято, что BFS минимизирует число рёбер.' }
+          { mark: '2 балла', text: '1. Верно вводит вершины — 1 балл; все 6 рёбер по образцу — 1 балл.' },
+          { mark: '6 баллов', text: '2. Набирает рабочий BFS: очередь — 1; отметки посещения — 1; цикл и перебор соседей — 1; проверка новых вершин — 1; dist и parent — 1; добавление в очередь и возврат результата — 1 балл.' },
+          { mark: '2 балла', text: '3. Выводит кратчайший маршрут A → B → E → F — 1 балл; число переходов 3 — 1 балл.' }
         ]
       },
       {
