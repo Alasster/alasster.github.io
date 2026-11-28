@@ -672,7 +672,7 @@ class KspService:
 
         self.template = Path(os.environ.get('KSP_TEMPLATE_PATH', BASE / 'ksp_template.docx'))
         self.generator = generator or generate
-        self.pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix='ksp')
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='ksp')
         self.local = drive_available()                      # PC with Google Drive for Desktop
         self.cloud = (not self.local) and ksp_drive.configured()  # Render: Google Drive API
         self.drive = ksp_drive.DriveClient() if self.cloud else None
@@ -836,7 +836,12 @@ class KspService:
                 if ts is not None and (time.time() - ts > 12.0):
                     db.execute('DELETE FROM jobs WHERE key=?', (k,))
                     self._error_ts.pop(k, None)
-        self.sync_existing_files(force=force)
+        # Active jobs are already tracked locally. Polling their progress must not
+        # wait for a full Google Drive scan on every request.
+        with self.db() as db:
+            busy = db.execute("SELECT 1 FROM jobs WHERE status IN ('queued', 'generating', 'validating', 'saving') LIMIT 1").fetchone()
+        if force or not busy:
+            self.sync_existing_files(force=force)
         with self.db() as db:
             rows = db.execute('SELECT * FROM jobs').fetchall()
         out = {}
@@ -886,9 +891,6 @@ class KspService:
             raise ValueError('Не удалось подключиться к Google Диску.')
         target = output_path(source, self.output_root)
 
-        if self.cloud and not force:
-            self.sync_cloud(max_age=0.0)
-
         with self.lock:
             with self.db() as db:
                 row = db.execute('SELECT * FROM jobs WHERE key=?', (source['key'],)).fetchone()
@@ -896,11 +898,9 @@ class KspService:
                     return self.public(dict(row)) or dict(id=row['id'], status=row['status'], message=row['message'])
 
                 if self.cloud and row and row['status'] == 'ready' and str(row['path']).startswith('gdrive:') and not force:
-                    doc_id = str(row['path'])[7:]
-                    if self.drive.file_exists(doc_id):
-                        return self.public(dict(row))
-                    else:
-                        db.execute('DELETE FROM jobs WHERE key=?', (source['key'],))
+                    # The catalog refresh verifies existing documents. Accepting
+                    # a job must not block on external requests before returning 202.
+                    return self.public(dict(row))
 
                 if self.local and target.is_file() and not force:
                     ident = row['id'] if row else uuid.uuid4().hex
