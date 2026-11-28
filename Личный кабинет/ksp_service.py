@@ -5,7 +5,6 @@ Supports both standard KSP and variative ("Доп") KSP for 10A OGN on Tuesdays.
 from __future__ import annotations
 import ksp_content
 
-import base64
 import copy
 import hashlib
 import json
@@ -36,9 +35,6 @@ BASE = Path(__file__).resolve().parent
 ROOT = BASE.parent
 
 
-FALLBACK_KEY_B64 = "QVEuQWI4Uk42TGpGdzFSR04yblppdk81SmM4T2wzclFyZWpEdGg3SzRfd2J4b2Q5SVBnMmc="
-
-
 def get_gemini_api_key() -> str:
     key = os.environ.get('GEMINI_API_KEY', '').strip()
     if key:
@@ -56,14 +52,6 @@ def get_gemini_api_key() -> str:
                             return val
             except Exception:
                 pass
-
-    try:
-        decoded = base64.b64decode(FALLBACK_KEY_B64).decode('utf-8').strip()
-        if decoded:
-            os.environ['GEMINI_API_KEY'] = decoded
-            return decoded
-    except Exception:
-        pass
 
     return ''
 
