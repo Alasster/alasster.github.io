@@ -906,13 +906,13 @@
   };
 
   S.bfs = function () {
-    return `<svg viewBox="0 0 440 340" role="img" aria-label="Поиск в ширину по уровням">
+    return `<svg class="q2-bfs-signal" viewBox="0 0 440 340" role="img" aria-label="Поиск в ширину: сигнал расходится от A к соседям, затем к следующему уровню">
       <circle class="q2-scene-ring" cx="220" cy="156" r="118"/>
       <circle class="q2-scene-ring is-mid" cx="220" cy="156" r="76"/>
       <circle class="q2-scene-ring is-in" cx="220" cy="156" r="36"/>
+      ${[[138, 92], [300, 92]].map(([x, y], i) => `<line class="q2-scene-edge-flow" x1="220" y1="156" x2="${x}" y2="${y}" style="animation-delay:${0.3 + i * 0.2}s"></line>`).join('')}
       <g class="q2-scene-node is-start"><circle cx="220" cy="156" r="24"/><text x="220" y="161">A</text></g>
-      ${[['B', 138, 92], ['C', 300, 92]].map(([id, x, y], i) => `<g class="q2-scene-node is-level" style="animation-delay:${0.4 + i * 0.2}s"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y + 5}">${id}</text></g>
-        <line class="q2-scene-edge-flow" x1="220" y1="156" x2="${x}" y2="${y}" style="animation-delay:${0.3 + i * 0.2}s"></line>`).join('')}
+      ${[['B', 138, 92], ['C', 300, 92]].map(([id, x, y], i) => `<g class="q2-scene-node is-level" style="animation-delay:${0.4 + i * 0.2}s"><circle cx="${x}" cy="${y}" r="22"/><text x="${x}" y="${y + 5}">${id}</text></g>`).join('')}
       ${[['D', 96, 226], ['E', 220, 256], ['F', 344, 226]].map(([id, x, y], i) => `<g class="q2-scene-node is-level-2" style="animation-delay:${0.9 + i * 0.2}s"><circle cx="${x}" cy="${y}" r="20"/><text x="${x}" y="${y + 5}">${id}</text></g>`).join('')}
       ${label(220, 320, 'сначала все соседи, потом следующий уровень', 'q2-scene-caption')}
     </svg>`;
