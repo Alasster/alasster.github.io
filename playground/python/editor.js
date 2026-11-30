@@ -352,7 +352,7 @@ function closeNewMenu(){$('newTabMenu').hidden=true;$('addTab').setAttribute('ar
 function addDocument(text=false){closeNewMenu();toggleSidebar(false);newProject('',text?'notes.txt':'main.py');editor.focus();}
 $('sidebarToggle').onclick=()=>toggleSidebar(!document.body.classList.contains('drawer-open'));$('sidebarClose').onclick=() =>toggleSidebar(false);$('sidebarBackdrop').onclick=()=>toggleSidebar(false);
 $('newPython').onclick=()=>addDocument();$('addPythonTab').onclick=()=>addDocument();$('addTextTab').onclick=()=>addDocument(true);
-$('runStopBtn').onclick=runActive;$('addTab').onclick=()=>{const open=$('newTabMenu').hidden;$('newTabMenu').hidden=!open;$('addTab').setAttribute('aria-expanded',String(open));};$('openLibrary').onclick=showLibrary;
+$('runStopBtn').onclick=runActive;$('addTab').onclick=()=>{const open=$('newTabMenu').hidden;$('newTabMenu').hidden=!open;$('addTab').setAttribute('aria-expanded',String(open));};if($('openLibrary'))$('openLibrary').onclick=showLibrary;
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('.new-tab-control'))closeNewMenu();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')){closeNewMenu();toggleSidebar(false);}});
 $('output').addEventListener('click',event=>{if(runs.get(activeId)?.waiting&&window.getSelection()?.isCollapsed&&!event.target.closest('details'))$('liveInput')?.focus();});
@@ -379,8 +379,8 @@ divider.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key))return
 window.addEventListener('focus',refreshAccount);window.addEventListener('online',()=>{refreshAccount();scheduleSync(0);});window.addEventListener('storage',event=>{if(event.key==='alasster_auth_user'||event.key==='alasster_logged_in')refreshAccount();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(localPending)saveLocal();scheduleSync(0);}else refreshAccount();});
 window.addEventListener('beforeunload',event=>{if(localPending)saveLocal();if(!localOK||projects.some(p=>p.dirty&&owner!=='guest')){event.preventDefault();event.returnValue='';}});
-$('workspace').inert=true;$('addTab').disabled=true;$('openLibrary').disabled=true;
-loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;$('openLibrary').disabled=false;connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
+$('workspace').inert=true;$('addTab').disabled=true;if($('openLibrary'))$('openLibrary').disabled=true;
+loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
 $('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};
 
