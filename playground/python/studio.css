@@ -30,3 +30,8 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .neo-select-menu button[aria-selected=true]{background:#dad7ef;color:var(--accent);font-weight:600}
 #vfsBar{display:grid;gap:6px}
 #vfsBar button{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;border-radius:10px;font-size:13px}
+#libraryInline{display:grid;gap:6px;margin-bottom:6px}
+.lib-inline-row{display:flex;align-items:center;gap:6px}
+.lib-inline-name{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 10px;border-radius:9px;font-size:13px}
+.lib-inline-del{width:28px;height:28px;flex-shrink:0;border-radius:8px;font-size:16px;color:var(--muted)}
+.lib-inline-del:hover{color:#af3a57}
