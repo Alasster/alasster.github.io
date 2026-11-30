@@ -58,3 +58,6 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .project-folder .tree-dir-sum{padding:2px 0 !important}
 .project-folder .lib-inline-name{padding:4px 8px !important}
 .project-folder .project-files,.project-folder .tree-children{gap:2px !important;margin-bottom:0 !important}
+.game-dialog,.game-dialog *{user-select:none;-webkit-user-select:none}
+.game-head{cursor:grab}
+.game-head:active{cursor:grabbing}
