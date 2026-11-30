@@ -1,0 +1,52 @@
+export const GAME_EXAMPLE = `# Управление: стрелки. Закрытие — крестик игрового окна.
+import asyncio
+import pygame
+
+pygame.init()
+screen = pygame.display.set_mode((640, 400))
+pygame.display.set_caption("Моя первая игра")
+clock = pygame.time.Clock()
+font = pygame.font.Font(None, 28)
+
+async def main():
+    x, y = 320, 200
+    running = True
+    while running:
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+        keys = pygame.key.get_pressed()
+        x += (keys[pygame.K_RIGHT] - keys[pygame.K_LEFT]) * 4
+        y += (keys[pygame.K_DOWN] - keys[pygame.K_UP]) * 4
+        x = max(20, min(620, x))
+        y = max(20, min(380, y))
+        screen.fill((24, 32, 55))
+        pygame.draw.circle(screen, (151, 135, 255), (x, y), 20)
+        screen.blit(font.render("Arrow keys to move", True, (230, 235, 255)), (20, 20))
+        pygame.display.flip()
+        clock.tick(60)
+        await asyncio.sleep(0)
+    pygame.quit()
+
+asyncio.run(main())
+`;
+
+export function launchGame(payload, onmessage, onclose) {
+  const container=document.createElement('section');container.className='game-dialog';container.setAttribute('role','dialog');container.setAttribute('aria-modal','false');container.setAttribute('aria-label','Игра '+payload.filename);container.setAttribute('aria-busy','true');
+  const bar=document.createElement('div');bar.className='game-bar';const title=document.createElement('strong');title.textContent='Pygame';title.title=payload.filename;
+  const actions=document.createElement('div'), full=document.createElement('button'),minimize=document.createElement('button'),close=document.createElement('button');
+  const control=(element,label,shape)=>{element.type='button';element.className='game-window-control';element.title=label;element.setAttribute('aria-label',label);element.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg>';};
+  control(full,'На весь экран','<rect x="5" y="5" width="14" height="14" rx="2"/>');control(minimize,'Свернуть','<path d="M6 12h12"/>');control(close,'Остановить и закрыть','<path d="m7 7 10 10M17 7 7 17"/>');close.classList.add('game-close');
+  actions.append(full,minimize,close);bar.append(title,actions);
+  const iframe=document.createElement('iframe');iframe.title='Pygame — '+payload.filename;iframe.sandbox='allow-scripts';iframe.allow='autoplay; fullscreen';iframe.allowFullscreen=true;
+  iframe.src='./game.html?token='+payload.token;container.append(bar,iframe);document.body.append(container);
+  const channel=new MessageChannel();let destroyed=false;
+  channel.port1.onmessage=event=>{if(!destroyed){if(event.data?.type==='canvas-ready')container.setAttribute('aria-busy','false');onmessage(event.data);}};
+  iframe.onload=()=>{if(!destroyed)iframe.contentWindow.postMessage({type:'start-game',...payload},'*',[channel.port2]);};
+  close.onclick=onclose;
+  minimize.onclick=async()=>{if(document.fullscreenElement===container){try{await document.exitFullscreen();}catch(_){}}container.hidden=true;};
+  const updateFullscreen=()=>{const label=document.fullscreenElement===container?'Выйти из полного экрана':'На весь экран';full.title=label;full.setAttribute('aria-label',label);full.setAttribute('aria-pressed',String(document.fullscreenElement===container));};
+  document.addEventListener('fullscreenchange',updateFullscreen);
+  full.onclick=()=>{const change=document.fullscreenElement===container?document.exitFullscreen?.():container.requestFullscreen?.();change?.catch(()=>{});};
+  return {show(){if(!destroyed)container.hidden=false;},destroy(){if(destroyed)return;destroyed=true;document.removeEventListener('fullscreenchange',updateFullscreen);channel.port1.close();iframe.src='about:blank';container.remove();}};
+}

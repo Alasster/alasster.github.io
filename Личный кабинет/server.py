@@ -635,6 +635,8 @@ def init_db() -> None:
 
         from python_progress import init_progress_schema
         init_progress_schema(db)
+        from python_studio import init_studio_schema
+        init_studio_schema(db)
 
         session_columns = {row["name"] for row in db.execute("PRAGMA table_info(sessions)").fetchall()}
 
@@ -2182,6 +2184,8 @@ def reset_password_page(request: Request):
 
 from python_progress import install_progress_routes
 install_progress_routes(app, open_db, get_user_from_request)
+from python_studio import install_studio_routes
+install_studio_routes(app, open_db, get_user_from_request)
 
 @app.get("/api/me")
 

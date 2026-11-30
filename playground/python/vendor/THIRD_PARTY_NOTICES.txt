@@ -1,0 +1,11 @@
+Unmodified runtime distribution: https://cdn.jsdelivr.net/pyodide/v0.29.3/full/
+Pyodide 0.29.3 — Mozilla Public License 2.0; source https://github.com/pyodide/pyodide/tree/0.29.3
+CPython 3.13.2 — Python Software Foundation License; source https://github.com/python/cpython/tree/v3.13.2
+pygame-ce 2.5.6.dev2 (Pyodide official package lock, SHA256 verified) — LGPL 2.1 or later.
+pygame-ce source and dependency notices: https://github.com/pygame-community/pygame-ce
+The pinned wheel and its exact SHA256 are recorded in pyodide/pyodide-lock.json.
+Local license texts are in licenses/. These runtime files were not modified.
+Official browser SDL integration and its limitations: https://pyodide.org/en/stable/usage/sdl.html
+
+The editor styles reuse the repository's existing python-basics.css and local
+Flaticon font reference; those existing assets remain under their original terms.

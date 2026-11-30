@@ -110,6 +110,26 @@ def drive_available() -> bool:
         return False
 
 
+def raise_gemini_auth_error(response):
+    """Authentication failures apply to the key, not the selected model."""
+    if response.status_code != 401:
+        return
+    try:
+        message = str(response.json().get('error', {}).get('message', '')).lower()
+    except (ValueError, AttributeError, TypeError):
+        message = ''
+    if 'service account' in message and ('deleted' in message or 'disabled' in message):
+        reason = 'Сервисный аккаунт, привязанный к ключу Gemini API, удалён или отключён.'
+    else:
+        reason = 'Google не принял ключ Gemini API (ошибка авторизации 401).'
+    raise ValueError(
+        f'{reason} Восстановите доступ сервисного аккаунта или создайте новый ключ в Google AI Studio. '
+        'На Render замените GEMINI_API_KEY в Environment сервиса личного кабинета и перезапустите сервис; '
+        'при локальном запуске обновите GEMINI_API_KEY в .env и перезапустите кабинет. '
+        'Смена модели не исправляет эту ошибку.'
+    )
+
+
 GEMINI_MODELS = [
     'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
@@ -625,6 +645,7 @@ def generate(source: dict) -> dict:
             try:
                 with httpx.Client(timeout=httpx.Timeout(90.0, connect=15.0)) as client:
                     resp = client.post(url, json=payload)
+                    raise_gemini_auth_error(resp)
                     if resp.status_code == 200:
                         text_content = resp.json()['candidates'][0]['content']['parts'][0]['text']
                         plan = json.loads(text_content)

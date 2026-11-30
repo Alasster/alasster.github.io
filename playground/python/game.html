@@ -1,0 +1,10 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pygame</title>
+<style>
+html,body{margin:0;background:#e9ecf4;color:#30394e;font:14px 'Segoe UI',system-ui,sans-serif;width:100%;height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}#stage{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;border-radius:15px;overflow:hidden;box-shadow:inset 5px 5px 13px #b9bfce75,inset -5px -5px 13px #ffffffb0}
+canvas{max-width:100%;max-height:100%;object-fit:contain;outline:none;touch-action:none;opacity:0;transition:opacity .15s}body.is-ready canvas{opacity:1}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}#loading::after{content:'';width:19px;height:19px;border:2px solid #d4d1e7;border-top-color:#8b80c6;border-radius:50%;animation:turn .85s linear infinite}
+[hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}#error{white-space:pre-wrap;padding:15px;color:#af3a57;overflow:auto}
+@keyframes turn{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){canvas{transition:none}#loading::after{animation:none}}
+</style></head>
+<body><span id="status" class="sr-only" role="status">Загрузка игры</span><div id="stage"><div id="loading" aria-hidden="true"></div><canvas id="canvas" width="1" height="1" tabindex="0" aria-label="Игровое поле"></canvas></div><div id="error" role="alert" hidden></div><script src="./vendor/pyodide/pyodide.js"></script><script src="./game-frame.js"></script></body></html>

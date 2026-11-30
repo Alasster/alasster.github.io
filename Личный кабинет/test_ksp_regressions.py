@@ -25,6 +25,30 @@ def load_functions(filename, names, namespace):
 
 
 class KspRegressions(unittest.TestCase):
+    def test_disabled_gemini_account_has_actionable_error_without_raw_response(self):
+        ns = load_functions('ksp_service.py', {'raise_gemini_auth_error'}, {})
+        response = SimpleNamespace(status_code=401, json=lambda: {
+            'error': {'message': 'The bound service account is deleted or disabled. private-detail'}
+        })
+        with self.assertRaises(ValueError) as caught:
+            ns['raise_gemini_auth_error'](response)
+        message = str(caught.exception)
+        self.assertIn('удалён или отключён', message)
+        self.assertIn('Render', message)
+        self.assertIn('GEMINI_API_KEY', message)
+        self.assertNotIn('private-detail', message)
+
+    def test_gemini_auth_error_handles_non_json_and_leaves_other_statuses_alone(self):
+        ns = load_functions('ksp_service.py', {'raise_gemini_auth_error'}, {})
+        response = Mock(status_code=401)
+        response.json.side_effect = ValueError('not json')
+        with self.assertRaisesRegex(ValueError, '401'):
+            ns['raise_gemini_auth_error'](response)
+        for status in (200, 403, 404, 429, 503):
+            response = Mock(status_code=status)
+            ns['raise_gemini_auth_error'](response)
+            response.json.assert_not_called()
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
