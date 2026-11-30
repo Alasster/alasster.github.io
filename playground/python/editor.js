@@ -220,7 +220,7 @@ function finish(p,run,reuse=false){
   run.game?.destroy();navigator.serviceWorker?.controller?.postMessage({type:'cancel',token:run.token});runs.delete(p.id);if(activeId===p.id){paintOutput();paintEditor();}paintTabs();
 }
 function stop(p,error=null){const run=p&&runs.get(p.id);if(!run)return;finish(p,run);const s=state(p);s.status=error?'Остановлено по лимиту':'Остановлено';s.error=error;s.line=null;if(!error)s.output+='\nВыполнение остановлено.\n';if(p.id===activeId)paintOutput();}
-function acceptFiles(p,files){try{const safe=normalize({code:p.code,files}).files;if(JSON.stringify(safe)!==JSON.stringify(p.files)){p.files=safe;changed(p);if(p.id===activeId)paintFiles();}}catch(error){notice(error.message);}}
+function acceptFiles(p,files){try{const safe=normalize({code:p.code,files}).files;if(JSON.stringify(safe)!==JSON.stringify(p.files)){p.files=safe;changed(p);for(const [fname,b64] of Object.entries(safe)){if(!/\.(txt|py|csv|json|md|log)$/i.test(fname))continue;let txt='';try{txt=new TextDecoder('utf-8',{fatal:true}).decode(fromBase64(b64));}catch(_){continue;}const ex=projects.find(x=>!x.archived&&!x.deleted&&x.name===fname);if(ex){if(ex.code!==txt){ex.code=txt;changed(ex);}}else{const tab=normalize({code:txt,name:fname},true);projects.push(tab);changed(tab);}}if(p.id===activeId){paintFiles();paintTabs();}}}catch(error){notice(error.message);}}
 function handle(p,run,data){
   if(runs.get(p.id)!==run || run.generation!==generation)return;const s=state(p);
   if(data.type==='ready'){clearTimeout(run.loadTimer);s.status='Выполняется…';$('pyStatus').textContent='Python '+data.version+(run.game?' · Pygame-ce':'');if(!run.game)arm(p,run);}
