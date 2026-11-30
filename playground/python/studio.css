@@ -39,3 +39,9 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 #projectsList{display:grid;gap:4px;margin-top:6px}
 .project-folder summary{font-size:13px;font-weight:600;padding:6px 4px;cursor:pointer}
 .project-files{display:grid;gap:4px;margin-bottom:6px}
+.project-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;list-style:none}
+.project-summary::-webkit-details-marker{display:none}
+.project-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.project-actions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.project-act-btn{width:24px;height:24px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;display:grid;place-items:center;padding:0}
+.project-act-btn:hover{background:#e2e5f0;color:var(--ink)}
