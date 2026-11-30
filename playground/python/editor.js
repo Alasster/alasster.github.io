@@ -380,3 +380,5 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(localPe
 window.addEventListener('beforeunload',event=>{if(localPending)saveLocal();if(!localOK||projects.some(p=>p.dirty&&owner!=='guest')){event.preventDefault();event.returnValue='';}});
 $('workspace').inert=true;$('addTab').disabled=true;$('openLibrary').disabled=true;
 loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;$('openLibrary').disabled=false;connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
+
+$('clearLibrary').onclick=()=>{for(const p of projects){if(p.archived&&!p.deleted){p.deleted=true;changed(p);}}openLibrary();render();};
