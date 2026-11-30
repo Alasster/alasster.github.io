@@ -28,3 +28,5 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .neo-select-menu button{display:block;width:100%;padding:8px 11px;text-align:left;background:transparent;border:0;border-radius:8px;font-size:13px;color:var(--ink);cursor:pointer}
 .neo-select-menu button:hover{background:#e2e3f2}
 .neo-select-menu button[aria-selected=true]{background:#dad7ef;color:var(--accent);font-weight:600}
+#vfsBar{display:grid;gap:6px}
+#vfsBar button{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 12px;border-radius:10px;font-size:13px}
