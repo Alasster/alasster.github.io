@@ -150,7 +150,7 @@ function renameTab(p,label){
 }
 function select(projectId){if(activeId===projectId){runs.get(projectId)?.game?.show();return;}const p=active();if(p)state(p).scroll=editor.scrollTop;activeId=projectId;saveLocal();render();runs.get(projectId)?.game?.show();}
 function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
-function paintFiles(){const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
+function paintFiles(){if(!$('vfsBar'))return;const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
 function render(){
   const p=active();if(!p)return;history(p);
   const same=editor.dataset.project===p.id,selection=[editor.selectionStart,editor.selectionEnd],scroll=editor.scrollTop;
@@ -362,7 +362,7 @@ for(const field of ['fontSize','timeLimit'])$(field).onchange=()=>{const p=activ
 
 
 $('exportCode').onclick=()=>download(active().name,active().code,isText(active())?'text/plain;charset=utf-8':'text/x-python;charset=utf-8');
-$('importCode').onclick=()=>$('codeUpload').click();$('addFiles').onclick=()=>$('assetUpload').click();
+$('importCode').onclick=()=>$('codeUpload').click();if($('addFiles'))$('addFiles').onclick=()=>$('assetUpload').click();
 $('codeUpload').onchange=async event=>{try{const f=event.target.files[0];if(!f)return;if(f.size>LIMITS.code)throw Error('Файл должен занимать не больше 256 КБ.');const bytes=new Uint8Array(await f.arrayBuffer());const code=new TextDecoder('utf-8',{fatal:true}).decode(bytes);toggleSidebar(false);newProject(code,f.name);}catch(error){notice('Не удалось открыть файл: '+error.message);}event.target.value='';};
 $('projectUpload').onchange=async event=>{try{const f=event.target.files[0];if(!f)return;if(f.size>12*1024*1024)throw Error('Проект слишком большой.');const data=JSON.parse(await f.text());if(data.format!=='python-studio-v2')throw Error('Это не копия проекта мастерской.');const p=normalize(data.project,true);p.archived=false;p.deleted=false;projects.push(p);activeId=p.id;changed(p);render();}catch(error){notice('Не удалось открыть проект: '+error.message);}event.target.value='';};
 $('assetUpload').onchange=async event=>{const p=active();if(runs.has(p.id)){notice('Останови программу перед изменением файлов.');event.target.value='';return;}try{const files={...p.files};for(const f of event.target.files){if(f.size>LIMITS.file)throw Error('Файл '+f.name+' больше 2 МБ.');if(!validPath(f.name))throw Error('Некорректное имя файла.');if(Object.hasOwn(files,f.name))throw Error('Файл '+f.name+' уже есть. Переименуй загружаемый файл, чтобы не потерять старый.');Object.defineProperty(files,f.name,{value:toBase64(new Uint8Array(await f.arrayBuffer())),enumerable:true,writable:true,configurable:true});}p.files=normalize({code:p.code,files}).files;changed(p);paintFiles();}catch(error){notice(error.message);}event.target.value='';};
