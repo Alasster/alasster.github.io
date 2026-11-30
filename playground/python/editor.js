@@ -160,7 +160,7 @@ function render(){
   $('workspace').classList.toggle('is-text',isText(p));editor.setAttribute('aria-label',isText(p)?'Текстовый файл':'Код программы на Python');
   document.documentElement.style.setProperty('--editor-font-size',p.fontSize+'px');document.documentElement.style.setProperty('--editor-line-height',Math.round(p.fontSize*1.68)+'px');
   $('fontSize').value=p.fontSize;$('timeLimit').value=p.timeLimit;$('fontSize')._neoSync?.();$('timeLimit')._neoSync?.();$('panes').style.setProperty('--split',p.split+'%');$('paneDivider').setAttribute('aria-valuenow',p.split);
-  paintTabs();paintEditor();paintFiles();paintOutput();paintSave();if(!isText(p))prewarm();
+  paintTabs();paintEditor();paintFiles();paintOutput();paintSave();if($('libraryDetails')?.open)renderLibraryInline();if(!isText(p))prewarm();
 }
 function paintOutput(){
   const p=active();if(!p)return;const s=state(p),run=runs.get(p.id),out=$('output');const bottom=out.scrollHeight-out.scrollTop-out.clientHeight<45;
