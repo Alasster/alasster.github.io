@@ -240,7 +240,8 @@ async function runActive(){
   const run={token:id(),generation,remaining:p.timeLimit*1000,waiting:null,started:0};runs.set(p.id,run);
   const s=state(p);s.output='';s.error=null;s.line=null;s.status='Загружаем Python…';paintOutput();paintTabs();
   run.loadTimer=setTimeout(()=>{if(runs.get(p.id)===run){stop(p);notice('Python не успел загрузиться. Код сохранён; попробуй запустить ещё раз.');}},60000);
-  const payload={token:run.token,code:p.code,filename:p.name,files:structuredClone(p.files),stdin:p.stdin,batchMode:p.batchMode};
+  const runFiles=structuredClone(p.files);for(const tab of projects){if(!tab.archived&&!tab.deleted&&tab.id!==p.id&&validPath(tab.name))runFiles[tab.name]=toBase64(encoder.encode(tab.code));}
+  const payload={token:run.token,code:p.code,filename:p.name,files:runFiles,stdin:p.stdin,batchMode:p.batchMode};
   try{
     if(/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code)){
       run.game=launchGame(payload,data=>handle(p,run,data),()=>stop(p));
