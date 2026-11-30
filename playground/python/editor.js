@@ -159,7 +159,7 @@ function render(){
   editor.dataset.project=p.id;
   $('workspace').classList.toggle('is-text',isText(p));editor.setAttribute('aria-label',isText(p)?'Текстовый файл':'Код программы на Python');
   document.documentElement.style.setProperty('--editor-font-size',p.fontSize+'px');document.documentElement.style.setProperty('--editor-line-height',Math.round(p.fontSize*1.68)+'px');
-  $('fontSize').value=p.fontSize;$('timeLimit').value=p.timeLimit;$('stdinData').value=p.stdin;$('batchMode').checked=p.batchMode;$('panes').style.setProperty('--split',p.split+'%');$('paneDivider').setAttribute('aria-valuenow',p.split);
+  $('fontSize').value=p.fontSize;$('timeLimit').value=p.timeLimit;$('panes').style.setProperty('--split',p.split+'%');$('paneDivider').setAttribute('aria-valuenow',p.split);
   paintTabs();paintEditor();paintFiles();paintOutput();paintSave();if(!isText(p))prewarm();
 }
 function paintOutput(){
@@ -358,7 +358,7 @@ $('output').addEventListener('click',event=>{if(runs.get(activeId)?.waiting&&win
 $('clearOutput').onclick=()=>{const s=state(active());s.output='';s.error=null;s.line=null;paintOutput();paintEditor();};
 
 for(const field of ['fontSize','timeLimit'])$(field).onchange=()=>{const p=active();p[field]=+$(field).value;changed(p);render();};
-$('stdinData').oninput=()=>{const p=active();p.stdin=$('stdinData').value;changed(p);};$('batchMode').onchange=()=>{const p=active();p.batchMode=$('batchMode').checked;changed(p);};
+
 
 $('exportCode').onclick=()=>download(active().name,active().code,isText(active())?'text/plain;charset=utf-8':'text/x-python;charset=utf-8');
 $('exportProject').onclick=()=>download(active().name+'.project.json',JSON.stringify({format:'python-studio-v2',project:projectPayload(active())},null,2),'application/json');
