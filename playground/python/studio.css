@@ -36,3 +36,6 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .lib-inline-name:hover{background:#e2e5f0}
 .lib-inline-del{width:28px;height:28px;flex-shrink:0;border:0;border-radius:8px;background:transparent;font-size:16px;color:var(--muted);cursor:pointer}
 .lib-inline-del:hover{background:#e2e5f0;color:#af3a57}
+#projectsList{display:grid;gap:4px;margin-top:6px}
+.project-folder summary{font-size:13px;font-weight:600;padding:6px 4px;cursor:pointer}
+.project-files{display:grid;gap:4px;margin-bottom:6px}
