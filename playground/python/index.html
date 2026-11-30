@@ -7,18 +7,16 @@
 </head><body class="studio">
 <header class="studio-header">
   <div class="brand"><a class="icon-button home-button" href="https://alasster.site/" aria-label="На главную" title="На главную"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></a><div><h1>Python мастерская</h1><p>Пиши, запускай, пробуй.</p></div></div>
-  <button id="accountButton" type="button">Войти</button>
+  <div class="header-actions"><span id="saveStatus" role="status" aria-live="polite">Сохранение в браузере</span><button id="accountButton" type="button">Войти</button></div>
 </header>
 <button id="sidebarToggle" class="icon-button sidebar-toggle" type="button" aria-label="Открыть панель" aria-controls="sidebar" aria-expanded="false" title="Файлы и настройки"><i data-flaticon="settings-sliders" aria-hidden="true"></i></button>
 <button id="sidebarBackdrop" class="sidebar-backdrop" aria-label="Закрыть панель" hidden></button>
 <aside id="sidebar" class="sidebar" aria-label="Файлы и настройки" inert>
   <div class="sidebar-heading"><strong>Мастерская</strong><button id="sidebarClose" class="icon-button" aria-label="Закрыть панель" type="button">×</button></div>
-  <section><h2>Файлы</h2><button id="newPython" type="button">Новый Python-файл</button><button id="newText" type="button">Новый текстовый файл</button><button id="importCode" type="button">Открыть файл…</button><button id="rename" type="button">Переименовать</button><button id="exportCode" type="button">Скачать файл</button></section>
-  <section><h2>Сохранения</h2><span id="saveStatus" role="status" aria-live="polite">Сохранение в браузере</span><button id="openLibrary" type="button">Мои работы</button><button id="exportProject" type="button">Скачать проект</button><button id="importProject" type="button">Открыть проект…</button></section>
+  <section><h2>Файлы</h2><button id="newPython" type="button">Новый Python-файл</button><button id="importCode" type="button">Открыть файл…</button><button id="exportCode" type="button">Скачать файл</button></section>
+  <section><h2>Сохранения</h2><button id="openLibrary" type="button">Мои работы</button><button id="exportProject" type="button">Скачать проект</button><button id="importProject" type="button">Открыть проект…</button></section>
   <details><summary>Файлы программы</summary><div class="drawer-group"><button id="newFile" type="button">Создать файл данных</button><button id="addFiles" type="button">Добавить файлы…</button><div id="vfsBar"></div></div></details>
   <details><summary>Настройки</summary><div class="drawer-group"><label for="fontSize">Размер текста</label><select id="fontSize"><option>13</option><option selected>15</option><option>17</option><option>20</option><option>24</option></select><label for="timeLimit">Время выполнения</label><select id="timeLimit"><option value="10">10 секунд</option><option value="30" selected>30 секунд</option><option value="60">60 секунд</option></select><button id="clearCode" type="button">Очистить редактор</button><span id="pyStatus">Python 3.13</span></div></details>
-  <details class="stdin-panel"><summary>Подготовленные ответы</summary><div class="drawer-group"><label for="stdinData">По одному ответу на строке</label><textarea id="stdinData" rows="4"></textarea><label class="check"><input type="checkbox" id="batchMode"> Только эти данные</label></div></details>
-  <section class="drawer-bottom"><button id="gameExample" type="button">Пример Pygame</button><button id="helpButton" type="button">Справка</button></section>
 </aside>
 <div id="notice" role="status" hidden></div>
 <main id="workspace" role="tabpanel" aria-label="Текущий файл">

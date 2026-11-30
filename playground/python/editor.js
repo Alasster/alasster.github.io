@@ -350,16 +350,16 @@ function toggleSidebar(open){
 function closeNewMenu(){$('newTabMenu').hidden=true;$('addTab').setAttribute('aria-expanded','false');}
 function addDocument(text=false){closeNewMenu();toggleSidebar(false);newProject('',text?'notes.txt':'main.py');editor.focus();}
 $('sidebarToggle').onclick=()=>toggleSidebar(!document.body.classList.contains('drawer-open'));$('sidebarClose').onclick=() =>toggleSidebar(false);$('sidebarBackdrop').onclick=()=>toggleSidebar(false);
-$('newPython').onclick=()=>addDocument();$('newText').onclick=()=>addDocument(true);$('addPythonTab').onclick=()=>addDocument();$('addTextTab').onclick=()=>addDocument(true);
+$('newPython').onclick=()=>addDocument();$('addPythonTab').onclick=()=>addDocument();$('addTextTab').onclick=()=>addDocument(true);
 $('runStopBtn').onclick=runActive;$('addTab').onclick=()=>{const open=$('newTabMenu').hidden;$('newTabMenu').hidden=!open;$('addTab').setAttribute('aria-expanded',String(open));};$('openLibrary').onclick=showLibrary;
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('.new-tab-control'))closeNewMenu();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')){closeNewMenu();toggleSidebar(false);}});
 $('output').addEventListener('click',event=>{if(runs.get(activeId)?.waiting&&window.getSelection()?.isCollapsed&&!event.target.closest('details'))$('liveInput')?.focus();});
 $('clearCode').onclick=()=>replaceCode('');$('clearOutput').onclick=()=>{const s=state(active());s.output='';s.error=null;s.line=null;paintOutput();paintEditor();};
-$('rename').onclick=()=>{toggleSidebar(false);const p=active();renameTab(p,$('tab-'+p.id));};
+
 for(const field of ['fontSize','timeLimit'])$(field).onchange=()=>{const p=active();p[field]=+$(field).value;changed(p);render();};
 $('stdinData').oninput=()=>{const p=active();p.stdin=$('stdinData').value;changed(p);};$('batchMode').onchange=()=>{const p=active();p.batchMode=$('batchMode').checked;changed(p);};
-$('helpButton').onclick=()=>$('helpDialog').showModal();$('gameExample').onclick=()=>{toggleSidebar(false);newProject(GAME_EXAMPLE,'game.py');};
+
 $('exportCode').onclick=()=>download(active().name,active().code,isText(active())?'text/plain;charset=utf-8':'text/x-python;charset=utf-8');
 $('exportProject').onclick=()=>download(active().name+'.project.json',JSON.stringify({format:'python-studio-v2',project:projectPayload(active())},null,2),'application/json');
 $('importCode').onclick=()=>$('codeUpload').click();$('importProject').onclick=()=>$('projectUpload').click();$('addFiles').onclick=()=>$('assetUpload').click();
