@@ -266,7 +266,7 @@ async function showLibrary(){
     const item=document.createElement('div');item.className='library-item';item.dataset.projectId=p.id;const text=document.createElement('div');text.textContent=p.name;const small=document.createElement('small');small.textContent='Изменено '+dateText(p.updated_at)+(p.dirty?' · локальная копия':'');text.append(small);const actions=document.createElement('div');actions.className='item-actions';
     actions.append(button('Открыть',()=>{p.archived=false;activeId=p.id;changed(p);$('libraryDialog').close();render();}));
     if(owner!=='guest')actions.append(button('По датам',()=>showHistory(p)));
-    actions.append(button('Копия',()=>download(p.name+'.project.json',JSON.stringify({format:'python-studio-v2',project:p},null,2),'application/json')));
+    actions.append(button('Удалить',()=>{p.deleted=true;p.archived=true;changed(p);if(activeId===p.id){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else newProject();}openLibrary();render();}));
     item.append(text,actions);list.append(item);
   }
   if(!$('libraryDialog').open)$('libraryDialog').showModal();
