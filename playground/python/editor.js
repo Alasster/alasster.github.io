@@ -160,7 +160,7 @@ function render(){
   $('workspace').classList.toggle('is-text',isText(p));editor.setAttribute('aria-label',isText(p)?'Текстовый файл':'Код программы на Python');
   document.documentElement.style.setProperty('--editor-font-size',p.fontSize+'px');document.documentElement.style.setProperty('--editor-line-height',Math.round(p.fontSize*1.68)+'px');
   $('fontSize').value=p.fontSize;$('timeLimit').value=p.timeLimit;$('fontSize')._neoSync?.();$('timeLimit')._neoSync?.();$('panes').style.setProperty('--split',p.split+'%');$('paneDivider').setAttribute('aria-valuenow',p.split);
-  paintTabs();paintEditor();paintFiles();paintOutput();paintSave();if($('libraryDetails')?.open)renderLibraryInline();if(!isText(p))prewarm();
+  paintTabs();paintEditor();paintFiles();paintOutput();paintSave();if($('projectCreateSection'))$('projectCreateSection').hidden=(owner==='guest');if($('libraryDetails')?.open)renderLibraryInline();if(!isText(p))prewarm();
 }
 function paintOutput(){
   const p=active();if(!p)return;const s=state(p),run=runs.get(p.id),out=$('output');const bottom=out.scrollHeight-out.scrollTop-out.clientHeight<45;
@@ -390,3 +390,5 @@ function renderLibraryInline(){const box=$('libraryInline');if(!box)return;box.r
 if($('libraryDetails'))$('libraryDetails').ontoggle=()=>{if($('libraryDetails').open)renderLibraryInline();};
 if($('clearLibraryInline'))$('clearLibraryInline').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}renderLibraryInline();newProject();};
 document.addEventListener('pointerdown',e=>{if(document.body.classList.contains('drawer-open')&&!$('sidebar').contains(e.target)&&!$('sidebarToggle').contains(e.target))toggleSidebar(false);});
+
+if($('createProjectBtn'))$('createProjectBtn').onclick=async()=>{if(owner==='guest')return;const name=await ask('Новый проект','Название проекта','Мой проект',v=>!v.trim()?'Укажите название проекта.':null);if(name===null)return;const fname=name.trim().endsWith('.py')?name.trim():name.trim()+'.py';toggleSidebar(false);newProject('',fname,{});};
