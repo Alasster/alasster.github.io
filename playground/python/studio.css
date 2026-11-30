@@ -50,3 +50,7 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .project-menu[hidden]{display:none}
 .project-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:13px;text-align:left;cursor:pointer}
 .project-menu button:hover{background:#e2e3f2}
+.tree-dir-sum{list-style:none;cursor:pointer}
+.tree-dir-sum::-webkit-details-marker{display:none}
+.tree-children{padding-left:14px;display:grid;gap:4px;border-left:1px solid #d5dae7;margin-left:8px}
+.is-drop-target{background:#e2e3f2 !important;border-radius:8px}
