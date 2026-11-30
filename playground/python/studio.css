@@ -54,3 +54,7 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .tree-dir-sum::-webkit-details-marker{display:none}
 .tree-children{padding-left:14px;display:grid;gap:4px;border-left:1px solid #d5dae7;margin-left:8px}
 .is-drop-target{background:#e2e3f2 !important;border-radius:8px}
+.project-folder .tree-dir{border:0 !important;padding:0 !important;margin:0 !important}
+.project-folder .tree-dir-sum{padding:2px 0 !important}
+.project-folder .lib-inline-name{padding:4px 8px !important}
+.project-folder .project-files,.project-folder .tree-children{gap:2px !important;margin-bottom:0 !important}
