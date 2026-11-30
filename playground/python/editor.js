@@ -381,4 +381,4 @@ window.addEventListener('beforeunload',event=>{if(localPending)saveLocal();if(!l
 $('workspace').inert=true;$('addTab').disabled=true;$('openLibrary').disabled=true;
 loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;$('openLibrary').disabled=false;connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
-$('clearLibrary').onclick=()=>{for(const p of projects){if(p.archived&&!p.deleted){p.deleted=true;changed(p);}}$('libraryList').replaceChildren();render();};
+$('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};
