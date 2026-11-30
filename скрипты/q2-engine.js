@@ -2732,7 +2732,7 @@
           if (!w0) return null;
           const left = astFromSource(w0.from, new Set(visiting));
           if (!left) return null;
-          if (gate.op === 'not') return { op: 'not', arg: left };
+          if (gate.op === 'not') return { op: 'not', child: left };
           const w1 = st.wires.find(w => w.to === `${src}:1`);
           if (!w1) return null;
           const right = astFromSource(w1.from, new Set(visiting));
@@ -2742,7 +2742,7 @@
         const sameAst = (a, b) => {
           if (typeof a === 'string' || typeof b === 'string') return a === b;
           if (!a || !b || a.op !== b.op) return false;
-          if (a.op === 'not') return sameAst(a.arg, b.arg);
+          if (a.op === 'not') return sameAst(a.child, b.child);
           return (sameAst(a.left, b.left) && sameAst(a.right, b.right)) ||
                  (sameAst(a.left, b.right) && sameAst(a.right, b.left));
         };
