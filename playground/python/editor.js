@@ -73,7 +73,7 @@ function normalize(data, fresh=false) {
 function newProject(code='', name='main.py', files={}) {
   if(projects.filter(p=>!p.deleted).length>=128){notice('Достигнут лимит 128 работ. Можно продолжить существующую работу или сохранить копии на компьютер.');return;}
   const dot=name.lastIndexOf('.'),stem=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
-  let suffix=2;while(projects.some(p=>!p.deleted&&p.name===name))name=stem+' ('+suffix+++')'+ext;
+  let suffix=2;while(projects.some(p=>!p.archived&&!p.deleted&&p.name===name))name=stem+' ('+suffix+++')'+ext;
   const p=normalize({code,name,files},true); projects.push(p); activeId=p.id;changed(p);render();return p;
 }
 async function loadOwner(nextOwner) {
