@@ -355,7 +355,7 @@ $('runStopBtn').onclick=runActive;$('addTab').onclick=()=>{const open=$('newTabM
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('.new-tab-control'))closeNewMenu();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!document.querySelector('dialog[open]')){closeNewMenu();toggleSidebar(false);}});
 $('output').addEventListener('click',event=>{if(runs.get(activeId)?.waiting&&window.getSelection()?.isCollapsed&&!event.target.closest('details'))$('liveInput')?.focus();});
-$('clearCode').onclick=()=>replaceCode('');$('clearOutput').onclick=()=>{const s=state(active());s.output='';s.error=null;s.line=null;paintOutput();paintEditor();};
+$('clearOutput').onclick=()=>{const s=state(active());s.output='';s.error=null;s.line=null;paintOutput();paintEditor();};
 
 for(const field of ['fontSize','timeLimit'])$(field).onchange=()=>{const p=active();p[field]=+$(field).value;changed(p);render();};
 $('stdinData').oninput=()=>{const p=active();p.stdin=$('stdinData').value;changed(p);};$('batchMode').onchange=()=>{const p=active();p.batchMode=$('batchMode').checked;changed(p);};
