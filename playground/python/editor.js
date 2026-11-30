@@ -149,7 +149,7 @@ function renameTab(p,label){
   field.oninput=()=>field.setCustomValidity('');field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();commit();}if(event.key==='Escape'){finished=true;paintTabs();}};field.onblur=commit;field.focus();field.select();
 }
 function select(projectId){if(activeId===projectId){runs.get(projectId)?.game?.show();return;}const p=active();if(p)state(p).scroll=editor.scrollTop;activeId=projectId;saveLocal();render();runs.get(projectId)?.game?.show();}
-function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
+function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
 function paintFiles(){const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
 function render(){
   const p=active();if(!p)return;history(p);
