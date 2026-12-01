@@ -225,7 +225,7 @@
               <span>Личный кабинет</span>
             </a>
             <a href="${playgroundUrl}" target="_blank" rel="noopener noreferrer" class="neu-auth-dropdown-item">
-              <i class="fa-brands fa-python"></i>
+              <svg class="neu-auth-py-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;width:18px;height:18px;opacity:.82"><path d="M12 3c-3 0-4 .8-4 2.5V8h4v1H6.5C4.5 9 3 10.2 3 12.5S4.3 16 6.5 16H8v-2.2C8 11.8 9.6 10.5 12 10.5h3.5c1.4 0 2.5-1 2.5-2.5V5.5C18 3.8 16 3 12 3z"/><path d="M12 21c3 0 4-.8 4-2.5V16h-4v-1h5.5c2 0 3.5-1.2 3.5-3.5S19.7 8 17.5 8H16v2.2c0 2-1.6 3.3-4 3.3H8.5C7.1 13.5 6 14.5 6 16v2.5C6 20.2 8 21 12 21z"/><circle cx="10" cy="5.8" r=".8" fill="currentColor" stroke="none"/><circle cx="14" cy="18.2" r=".8" fill="currentColor" stroke="none"/></svg>
               <span>Онлайн Python</span>
             </a>
             <div class="neu-auth-dropdown-divider"></div>
@@ -270,7 +270,7 @@
               <span>Войти</span>
             </a>
             <a href="${playgroundUrl}" target="_blank" rel="noopener noreferrer" class="neu-auth-dropdown-item">
-              <i class="fa-brands fa-python"></i>
+              <svg class="neu-auth-py-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;width:18px;height:18px;opacity:.82"><path d="M12 3c-3 0-4 .8-4 2.5V8h4v1H6.5C4.5 9 3 10.2 3 12.5S4.3 16 6.5 16H8v-2.2C8 11.8 9.6 10.5 12 10.5h3.5c1.4 0 2.5-1 2.5-2.5V5.5C18 3.8 16 3 12 3z"/><path d="M12 21c3 0 4-.8 4-2.5V16h-4v-1h5.5c2 0 3.5-1.2 3.5-3.5S19.7 8 17.5 8H16v2.2c0 2-1.6 3.3-4 3.3H8.5C7.1 13.5 6 14.5 6 16v2.5C6 20.2 8 21 12 21z"/><circle cx="10" cy="5.8" r=".8" fill="currentColor" stroke="none"/><circle cx="14" cy="18.2" r=".8" fill="currentColor" stroke="none"/></svg>
               <span>Онлайн Python</span>
             </a>
           </div>
