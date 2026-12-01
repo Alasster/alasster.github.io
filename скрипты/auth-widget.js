@@ -225,7 +225,7 @@
               <span>Личный кабинет</span>
             </a>
             <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
-              <i class="fa-solid fa-code"></i>
+              <i class="fa-brands fa-python"></i>
               <span>Онлайн Python</span>
             </a>
             <div class="neu-auth-dropdown-divider"></div>
@@ -270,7 +270,7 @@
               <span>Войти</span>
             </a>
             <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
-              <i class="fa-solid fa-code"></i>
+              <i class="fa-brands fa-python"></i>
               <span>Онлайн Python</span>
             </a>
           </div>

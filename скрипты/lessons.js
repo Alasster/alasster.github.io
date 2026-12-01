@@ -15136,7 +15136,7 @@ const slides = [...document.querySelectorAll('.slide')];
 
             <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
 
-              <i class="fa-solid fa-code"></i>
+              <i class="fa-brands fa-python"></i>
 
               <span>Онлайн Python</span>
 
@@ -15226,7 +15226,7 @@ const slides = [...document.querySelectorAll('.slide')];
 
             <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
 
-              <i class="fa-solid fa-code"></i>
+              <i class="fa-brands fa-python"></i>
 
               <span>Онлайн Python</span>
 
