@@ -113,8 +113,24 @@ export function launchGame(payload, onmessage, onclose) {
   dockRestore.onclick = restoreWindow;
   dockClose.onclick = onclose;
   let drag = null;
-  bar.onpointerdown = e => { if (e.target.closest('button') || container.classList.contains('is-full')) return; const r = container.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; bar.setPointerCapture(e.pointerId); };
-  bar.onpointermove = e => { if (!drag) return; container.style.margin = '0'; container.style.position = 'fixed'; container.style.left = Math.max(0, e.clientX - drag.dx) + 'px'; container.style.top = Math.max(0, e.clientY - drag.dy) + 'px'; };
+  bar.onpointerdown = e => {
+    if (e.target.closest('button') || document.fullscreenElement === container) return;
+    const r = container.getBoundingClientRect();
+    container.style.transform = 'none';
+    container.style.margin = '0';
+    container.style.position = 'fixed';
+    container.style.left = r.left + 'px';
+    container.style.top = r.top + 'px';
+    drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+    bar.setPointerCapture(e.pointerId);
+  };
+  bar.onpointermove = e => {
+    if (!drag) return;
+    const maxL = Math.max(0, window.innerWidth - 120);
+    const maxT = Math.max(0, window.innerHeight - 48);
+    container.style.left = Math.max(0, Math.min(maxL, e.clientX - drag.dx)) + 'px';
+    container.style.top = Math.max(0, Math.min(maxT, e.clientY - drag.dy)) + 'px';
+  };
   bar.onpointerup = () => { drag = null; };
   const channel = new MessageChannel();
   let destroyed = false;
