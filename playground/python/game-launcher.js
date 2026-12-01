@@ -49,13 +49,15 @@ function createShell(token) {
   const title = document.createElement('strong');
   title.textContent = 'Pygame';
   titleWrap.append(iconImg, title);
-  const actions = document.createElement('div'), full = document.createElement('button'), minimize = document.createElement('button'), close = document.createElement('button');
+  const actions = document.createElement('div'), pipBtn = document.createElement('button'), full = document.createElement('button'), minimize = document.createElement('button'), close = document.createElement('button');
   const control = (element, label, shape) => { element.type = 'button'; element.className = 'game-window-control'; element.title = label; element.setAttribute('aria-label', label); element.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + shape + '</svg>'; };
+  control(pipBtn, 'Поверх всех окон (PiP)', '<rect x="3" y="4" width="18" height="14" rx="2"/><rect x="12" y="11" width="8" height="6" rx="1" fill="currentColor" stroke="none"/>');
+  if (!('documentPictureInPicture' in window)) pipBtn.hidden = true;
   control(minimize, 'Свернуть', '<path d="M6 12h12"/>');
   control(full, 'На весь экран', '<rect x="5" y="5" width="14" height="14" rx="2"/>');
   control(close, 'Остановить и закрыть', '<path d="m7 7 10 10M17 7 7 17"/>');
   close.classList.add('game-close');
-  actions.append(minimize, full, close);
+  actions.append(pipBtn, minimize, full, close);
   bar.append(titleWrap, actions);
   const iframe = document.createElement('iframe');
   iframe.sandbox = 'allow-scripts';
@@ -67,7 +69,7 @@ function createShell(token) {
   resizeHandle.title = 'Изменить размер (с сохранением пропорций)';
   resizeHandle.setAttribute('aria-hidden', 'true');
   container.append(bar, iframe, resizeHandle);
-  const shell = { container, bar, title, iconImg, full, minimize, close, iframe, resizeHandle, loaded: false };
+  const shell = { container, bar, title, iconImg, pipBtn, full, minimize, close, iframe, resizeHandle, loaded: false };
   iframe.addEventListener('load', () => {
     shell.loaded = true;
     try { iframe.contentWindow.postMessage({ type: 'set-theme', theme: document.documentElement.dataset.theme || 'light' }, '*'); } catch (_) {}
@@ -86,7 +88,7 @@ export function prewarmGame() {
 export function launchGame(payload, onmessage, onclose) {
   const shell = warmShell || createShell(payload.token);
   warmShell = null;
-  const { container, bar, title, iconImg, full, minimize, close, iframe, resizeHandle } = shell;
+  const { container, bar, title, iconImg, pipBtn, full, minimize, close, iframe, resizeHandle } = shell;
   container.classList.remove('is-prewarm');
   container.removeAttribute('aria-hidden');
   container.hidden = false;
@@ -169,10 +171,13 @@ export function launchGame(payload, onmessage, onclose) {
   };
   resizeHandle.onpointerup = resizeHandle.onpointercancel = () => { resizing = null; iframe.style.pointerEvents = ''; };
 
+  let pipWin = null, pipChannel = null;
+  let lastW = 640, lastH = 400;
   const channel = new MessageChannel();
   let destroyed = false;
   const fitSize = (w, h) => {
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 1 || h <= 1 || document.fullscreenElement === container) return;
+    lastW = w; lastH = h;
     aspect = w / h;
     const maxW = Math.max(240, window.innerWidth - 48 - padX);
     const maxH = Math.max(180, window.innerHeight - 60 - padY);
@@ -180,7 +185,7 @@ export function launchGame(payload, onmessage, onclose) {
     container.style.width = Math.round(w * scale + padX) + 'px';
     container.style.height = Math.round(h * scale + padY) + 'px';
   };
-  channel.port1.onmessage = event => {
+  const handlePortMessage = event => {
     if (!destroyed) {
       if (event.data?.type === 'caption') {
         const nextTitle = (event.data.title || '').trim() || 'Pygame';
@@ -188,6 +193,7 @@ export function launchGame(payload, onmessage, onclose) {
         title.title = nextTitle;
         container.setAttribute('aria-label', nextTitle);
         dockRestore.textContent = (dockIcon.hidden ? '▶ ' : '') + nextTitle;
+        if (pipWin && !pipWin.closed) pipWin.document.title = nextTitle;
       }
       if (event.data?.type === 'icon' && typeof event.data.src === 'string' && event.data.src.startsWith('data:image/png;base64,')) {
         iconImg.src = event.data.src;
@@ -195,10 +201,57 @@ export function launchGame(payload, onmessage, onclose) {
         dockIcon.src = event.data.src;
         dockIcon.hidden = false;
         dockRestore.textContent = title.textContent || payload.filename;
+        if (pipWin && !pipWin.closed) {
+          let link = pipWin.document.querySelector('link[rel="icon"]');
+          if (!link) { link = pipWin.document.createElement('link'); link.rel = 'icon'; pipWin.document.head.append(link); }
+          link.href = event.data.src;
+        }
       }
       if (event.data?.type === 'canvas-size' || event.data?.type === 'canvas-ready') fitSize(event.data.width, event.data.height);
       if (event.data?.type === 'canvas-ready') container.setAttribute('aria-busy', 'false');
       onmessage(event.data);
+    }
+  };
+  channel.port1.onmessage = handlePortMessage;
+  pipBtn.onclick = async () => {
+    if (!('documentPictureInPicture' in window) || destroyed || pipWin) return;
+    try {
+      const r = container.getBoundingClientRect();
+      const w = Math.max(240, Math.round(lastW || (r.width - padX)));
+      const h = Math.max(180, Math.round(lastH || (r.height - padY)));
+      pipWin = await window.documentPictureInPicture.requestWindow({ width: w, height: h });
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#e9ecf4';
+      pipWin.document.title = title.textContent || 'Pygame';
+      const style = pipWin.document.createElement('style');
+      style.textContent = `html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${bg}}iframe{width:100%;height:100%;border:0;display:block}`;
+      pipWin.document.head.append(style);
+      if (!iconImg.hidden && iconImg.src) {
+        const link = pipWin.document.createElement('link');
+        link.rel = 'icon';
+        link.href = iconImg.src;
+        pipWin.document.head.append(link);
+      }
+      // Stop in-page instance and launch cleanly inside the always-on-top OS PiP window
+      channel.port1.close();
+      iframe.src = 'about:blank';
+      container.hidden = true;
+      dock.hidden = true;
+      const pipIframe = pipWin.document.createElement('iframe');
+      pipIframe.sandbox = 'allow-scripts';
+      pipIframe.allow = 'autoplay; fullscreen';
+      pipIframe.allowFullscreen = true;
+      pipIframe.src = new URL('./game.html?token=' + payload.token, location.href).href;
+      pipWin.document.body.append(pipIframe);
+      pipChannel = new MessageChannel();
+      pipChannel.port1.onmessage = handlePortMessage;
+      pipIframe.addEventListener('load', () => {
+        if (!destroyed && pipWin && !pipWin.closed) {
+          pipIframe.contentWindow.postMessage({ type: 'start-game', theme: document.documentElement.dataset.theme || 'light', ...payload }, '*', [pipChannel.port2]);
+        }
+      }, { once: true });
+      pipWin.addEventListener('pagehide', () => { if (!destroyed) onclose(); }, { once: true });
+    } catch (_) {
+      pipWin = null;
     }
   };
   const start = () => { if (!destroyed) iframe.contentWindow.postMessage({ type: 'start-game', theme: document.documentElement.dataset.theme || 'light', ...payload }, '*', [channel.port2]); };
@@ -220,6 +273,9 @@ export function launchGame(payload, onmessage, onclose) {
       destroyed = true;
       document.removeEventListener('fullscreenchange', updateFullscreen);
       channel.port1.close();
+      pipChannel?.port1.close();
+      if (pipWin && !pipWin.closed) { try { pipWin.close(); } catch (_) {} }
+      pipWin = null;
       iframe.src = 'about:blank';
       dock.remove();
       container.remove();
