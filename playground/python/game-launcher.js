@@ -62,8 +62,12 @@ function createShell(token) {
   iframe.allow = 'autoplay; fullscreen';
   iframe.allowFullscreen = true;
   iframe.src = token ? ('./game.html?token=' + token) : './game.html?warm=1';
-  container.append(bar, iframe);
-  const shell = { container, bar, title, iconImg, full, minimize, close, iframe, loaded: false };
+  const resizeHandle = document.createElement('div');
+  resizeHandle.className = 'game-resize-handle';
+  resizeHandle.title = 'Изменить размер (с сохранением пропорций)';
+  resizeHandle.setAttribute('aria-hidden', 'true');
+  container.append(bar, iframe, resizeHandle);
+  const shell = { container, bar, title, iconImg, full, minimize, close, iframe, resizeHandle, loaded: false };
   iframe.addEventListener('load', () => {
     shell.loaded = true;
     try { iframe.contentWindow.postMessage({ type: 'set-theme', theme: document.documentElement.dataset.theme || 'light' }, '*'); } catch (_) {}
@@ -82,7 +86,7 @@ export function prewarmGame() {
 export function launchGame(payload, onmessage, onclose) {
   const shell = warmShell || createShell(payload.token);
   warmShell = null;
-  const { container, bar, title, iconImg, full, minimize, close, iframe } = shell;
+  const { container, bar, title, iconImg, full, minimize, close, iframe, resizeHandle } = shell;
   container.classList.remove('is-prewarm');
   container.removeAttribute('aria-hidden');
   container.hidden = false;
@@ -114,6 +118,8 @@ export function launchGame(payload, onmessage, onclose) {
   const restoreWindow = () => { if (!destroyed) { container.hidden = false; dock.hidden = true; } };
   dockRestore.onclick = restoreWindow;
   dockClose.onclick = onclose;
+  const padX = 26, padY = 64;
+  let aspect = 0;
   let drag = null;
   bar.onpointerdown = e => {
     if (e.target.closest('button') || document.fullscreenElement === container) return;
@@ -123,6 +129,7 @@ export function launchGame(payload, onmessage, onclose) {
     container.style.position = 'fixed';
     container.style.left = r.left + 'px';
     container.style.top = r.top + 'px';
+    iframe.style.pointerEvents = 'none';
     drag = { dx: e.clientX - r.left, dy: e.clientY - r.top };
     bar.setPointerCapture(e.pointerId);
   };
@@ -133,12 +140,40 @@ export function launchGame(payload, onmessage, onclose) {
     container.style.left = Math.max(0, Math.min(maxL, e.clientX - drag.dx)) + 'px';
     container.style.top = Math.max(0, Math.min(maxT, e.clientY - drag.dy)) + 'px';
   };
-  bar.onpointerup = () => { drag = null; };
+  bar.onpointerup = bar.onpointercancel = () => { drag = null; iframe.style.pointerEvents = ''; };
+
+  let resizing = null;
+  resizeHandle.onpointerdown = e => {
+    if (document.fullscreenElement === container) return;
+    e.stopPropagation();
+    const r = container.getBoundingClientRect();
+    container.style.transform = 'none';
+    container.style.margin = '0';
+    container.style.position = 'fixed';
+    container.style.left = r.left + 'px';
+    container.style.top = r.top + 'px';
+    const curRatio = aspect || Math.max(0.2, (r.width - padX) / Math.max(80, r.height - padY));
+    iframe.style.pointerEvents = 'none';
+    resizing = { startX: e.clientX, startW: r.width - padX, left: r.left, top: r.top, ratio: curRatio };
+    resizeHandle.setPointerCapture(e.pointerId);
+  };
+  resizeHandle.onpointermove = e => {
+    if (!resizing) return;
+    const maxW = Math.max(180, window.innerWidth - resizing.left - 16 - padX);
+    const maxH = Math.max(120, window.innerHeight - resizing.top - 16 - padY);
+    const maxByH = maxH * resizing.ratio;
+    const contentW = Math.max(180, Math.min(maxW, maxByH, resizing.startW + (e.clientX - resizing.startX)));
+    const contentH = contentW / resizing.ratio;
+    container.style.width = Math.round(contentW + padX) + 'px';
+    container.style.height = Math.round(contentH + padY) + 'px';
+  };
+  resizeHandle.onpointerup = resizeHandle.onpointercancel = () => { resizing = null; iframe.style.pointerEvents = ''; };
+
   const channel = new MessageChannel();
   let destroyed = false;
   const fitSize = (w, h) => {
     if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 1 || h <= 1 || document.fullscreenElement === container) return;
-    const padX = 26, padY = 64;
+    aspect = w / h;
     const maxW = Math.max(240, window.innerWidth - 48 - padX);
     const maxH = Math.max(180, window.innerHeight - 60 - padY);
     const scale = Math.min(1, maxW / w, maxH / h);
