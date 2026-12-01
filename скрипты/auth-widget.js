@@ -224,7 +224,7 @@
               <i class="fa-solid fa-user"></i>
               <span>Личный кабинет</span>
             </a>
-            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+            <a href="${playgroundUrl}" target="_blank" rel="noopener noreferrer" class="neu-auth-dropdown-item">
               <i class="fa-brands fa-python"></i>
               <span>Онлайн Python</span>
             </a>
@@ -269,7 +269,7 @@
               <i class="fa-solid fa-right-to-bracket"></i>
               <span>Войти</span>
             </a>
-            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+            <a href="${playgroundUrl}" target="_blank" rel="noopener noreferrer" class="neu-auth-dropdown-item">
               <i class="fa-brands fa-python"></i>
               <span>Онлайн Python</span>
             </a>
