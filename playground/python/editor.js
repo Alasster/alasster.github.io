@@ -62,11 +62,35 @@ function saveLocal() {
   });
 }
 
+function userInitials(u) {
+  if (!u) return '';
+  if (u.first_name && u.last_name) {
+    const f = String(u.first_name).trim(), l = String(u.last_name).trim();
+    if (f && l) return (Array.from(f)[0] + Array.from(l)[0]).toLocaleUpperCase('ru');
+  }
+  const name = String(u.display_name || u.username || '').trim();
+  const parts = name.split(/\s+/).filter(Boolean);
+  if (parts.length > 1) return (Array.from(parts[0])[0] + Array.from(parts[1])[0]).toLocaleUpperCase('ru');
+  if (parts.length === 1) return Array.from(parts[0].split('@')[0]).slice(0, 2).join('').toLocaleUpperCase('ru') || 'ЛК';
+  return 'ЛК';
+}
 function paintSave() {
   const dirty=projects.some(p=>p.dirty), blocked=projects.some(p=>p.blocked);
   $('saveStatus').textContent=owner==='guest' ? (localPending?'Сохраняем…':localOK?'Только до закрытия вкладки':'Не сохранено — скачай файл') :
     blocked?'Не всё сохранено в аккаунте':syncing?'Сохраняем в аккаунте…':dirty?'Есть локальные изменения':localOK?'Сохранено в аккаунте':'Сохранено в аккаунте · нет локальной копии';
-  $('accountButton').textContent=user?(user.display_name||user.username||'Аккаунт'):'Войти';
+  const accBtn = $('accountButton');
+  if (user) {
+    const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.display_name || user.username || 'Аккаунт';
+    accBtn.textContent = userInitials(user);
+    accBtn.title = fullName;
+    accBtn.setAttribute('aria-label', 'Личный кабинет — ' + fullName);
+    accBtn.classList.add('is-logged');
+  } else {
+    accBtn.textContent = 'Войти';
+    accBtn.title = 'Войти в личный кабинет';
+    accBtn.setAttribute('aria-label', 'Войти в личный кабинет');
+    accBtn.classList.remove('is-logged');
+  }
   if($('libraryDetails')){$('libraryDetails').hidden=isGuest();if(isGuest())$('libraryDetails').open=false;}
   if($('projectCreateSection'))$('projectCreateSection').hidden=isGuest();
 }
