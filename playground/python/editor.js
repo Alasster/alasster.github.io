@@ -81,15 +81,20 @@ function paintSave() {
   const accBtn = $('accountButton');
   if (user) {
     const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.display_name || user.username || 'Аккаунт';
+    const roleMap = { superadmin: 'СУПЕР-АДМИН', admin: 'АДМИНИСТРАТОР', teacher: 'УЧИТЕЛЬ', user: 'УЧЕНИК' };
     accBtn.textContent = userInitials(user);
     accBtn.title = fullName;
-    accBtn.setAttribute('aria-label', 'Личный кабинет — ' + fullName);
+    accBtn.setAttribute('aria-label', 'Профиль — ' + fullName);
     accBtn.classList.add('is-logged');
+    if ($('accountMenuName')) $('accountMenuName').textContent = fullName;
+    if ($('accountMenuRole')) $('accountMenuRole').textContent = roleMap[user.role] || '';
+    if ($('accountCabinetLink') && base) $('accountCabinetLink').href = base + '/';
   } else {
     accBtn.textContent = 'Войти';
     accBtn.title = 'Войти в личный кабинет';
     accBtn.setAttribute('aria-label', 'Войти в личный кабинет');
     accBtn.classList.remove('is-logged');
+    if ($('accountMenu')) { $('accountMenu').hidden = true; accBtn.setAttribute('aria-expanded', 'false'); }
   }
   if($('libraryDetails')){$('libraryDetails').hidden=isGuest();if(isGuest())$('libraryDetails').open=false;}
   if($('projectCreateSection'))$('projectCreateSection').hidden=isGuest();
@@ -426,7 +431,31 @@ $('downloadFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.proj
 $('saveFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.project);if(!p||runs.has(p.id))return;const bytes=encoder.encode($('fileContent').value);if(bytes.length>LIMITS.file){notice('Файл больше 2 МБ.');return;}const files={...p.files,[fileEditing.name]:toBase64(bytes)};try{p.files=normalize({code:p.code,files}).files;changed(p);$('fileDialog').close();paintFiles();}catch(error){notice(error.message);}};
 $('deleteFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.project);if(!p||runs.has(p.id))return;delete p.files[fileEditing.name];changed(p);$('fileDialog').close();paintFiles();notice('Файл удалён из проекта.');};
 $('importGuest').onclick=()=>{try{const cached=JSON.parse(readStorage('python-studio-v2:guest','null',sessionStorage));for(const row of cached?.projects||[]){if(row.deleted)continue;const p=normalize(row,true);p.archived=true;projects.push(p);changed(p);}showLibrary();notice('Гостевые работы скопированы в аккаунт. Оригиналы гостя сохранены.');}catch(_){notice('Не удалось прочитать гостевые работы.');}};
-$('accountButton').onclick=()=>{if(!base){notice('Адрес личного кабинета пока не настроен. Работы сохраняются в браузере.');return;}location.assign(base+(user?'/':'/login')+'?return_to='+encodeURIComponent(location.href));};
+function closeAccountMenu(){if($('accountMenu')){$('accountMenu').hidden=true;$('accountButton').setAttribute('aria-expanded','false');}}
+$('accountButton').onclick=e=>{
+  if(!base){notice('Адрес личного кабинета пока не настроен.');return;}
+  if(!user){location.assign(base+'/login?return_to='+encodeURIComponent(location.href));return;}
+  e.stopPropagation();
+  const menu=$('accountMenu');
+  if(!menu){location.assign(base+'/?return_to='+encodeURIComponent(location.href));return;}
+  const open=menu.hidden;
+  menu.hidden=!open;
+  $('accountButton').setAttribute('aria-expanded',String(open));
+};
+if($('accountLogoutBtn'))$('accountLogoutBtn').onclick=async()=>{
+  closeAccountMenu();
+  try{localStorage.removeItem('alasster_auth_user');localStorage.removeItem('alasster_logged_in');}catch(_){}
+  if(base){
+    try{
+      const isCross=new URL(base,location.href).origin!==location.origin;
+      if(isCross){location.assign(base+'/logout?return_to='+encodeURIComponent(location.href));return;}
+      await fetch(base+'/api/logout',{method:'POST',credentials:'include'});
+    }catch(_){}
+  }
+  await refreshAccount();
+};
+document.addEventListener('click',e=>{if(!e.target.closest('.account-control'))closeAccountMenu();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('accountMenu')&&!$('accountMenu').hidden){closeAccountMenu();$('accountButton').focus();}});
 const divider=$('paneDivider');let splitRaf=0,splitY=0;function splitAt(clientY){splitY=clientY;if(splitRaf)return;splitRaf=requestAnimationFrame(()=>{splitRaf=0;const p=active(),rect=$('panes').getBoundingClientRect();p.split=Math.max(25,Math.min(80,(splitY-rect.top)/rect.height*100));$('panes').style.setProperty('--split',p.split+'%');divider.setAttribute('aria-valuenow',Math.round(p.split));});}
 divider.onpointerdown=event=>{divider.setPointerCapture(event.pointerId);divider.onpointermove=e=>splitAt(e.clientY);divider.onpointerup=()=>{divider.onpointermove=null;changed(active());};};
 divider.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const p=active();p.split=Math.max(25,Math.min(80,p.split+(event.key==='ArrowUp'?-5:5)));changed(p);render();};
