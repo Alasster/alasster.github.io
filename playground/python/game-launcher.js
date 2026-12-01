@@ -108,7 +108,9 @@ export function launchGame(payload, onmessage, onclose) {
   dockClose.title = 'Остановить и закрыть';
   dockClose.setAttribute('aria-label', 'Остановить и закрыть');
   dock.append(dockIcon, dockRestore, dockClose);
-  document.body.append(dock);
+  const runBtn = document.getElementById('runStopBtn');
+  if (runBtn && runBtn.parentElement) runBtn.parentElement.insertBefore(dock, runBtn);
+  else document.body.append(dock);
   const restoreWindow = () => { if (!destroyed) { container.hidden = false; dock.hidden = true; } };
   dockRestore.onclick = restoreWindow;
   dockClose.onclick = onclose;
