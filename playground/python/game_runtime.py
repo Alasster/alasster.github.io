@@ -101,6 +101,33 @@ async def studio_game(source, filename):
         frame_due = True
         return orig_update(*args, **kwargs)
     pygame.display.update = paced_update
+    orig_set_caption = pygame.display.set_caption
+    def studio_set_caption(title, icontitle=None):
+        res = orig_set_caption(title) if icontitle is None else orig_set_caption(title, icontitle)
+        try:
+            cb = globals().get('__studio_set_caption')
+            if cb is not None:
+                cb(str(title))
+        except Exception:
+            pass
+        return res
+    pygame.display.set_caption = studio_set_caption
+    orig_set_icon = pygame.display.set_icon
+    def studio_set_icon(surface):
+        res = orig_set_icon(surface)
+        try:
+            cb = globals().get('__studio_set_icon')
+            if cb is not None and surface is not None:
+                import io, base64
+                buf = io.BytesIO()
+                w, h = surface.get_width(), surface.get_height()
+                scaled = pygame.transform.smoothscale(surface, (32, 32)) if (w > 64 or h > 64) else surface
+                pygame.image.save(scaled, buf, 'icon.png')
+                cb('data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode('ascii'))
+        except Exception:
+            pass
+        return res
+    pygame.display.set_icon = studio_set_icon
     for action in ('wait', 'delay'):
         original = getattr(pygame.time, action)
         def safe_delay(milliseconds, _original=original):

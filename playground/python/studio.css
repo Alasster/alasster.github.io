@@ -18,6 +18,9 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 
 .game-dialog:fullscreen{inset:0 !important;transform:none !important;width:100% !important;height:100% !important;border-radius:0;box-shadow:none}
 .game-dialog.is-prewarm{left:-9999px !important;top:-9999px !important;transform:none !important;width:320px !important;height:240px !important;opacity:0 !important;pointer-events:none !important;visibility:hidden !important;box-shadow:none !important}
+.game-bar-title{display:flex;align-items:center;gap:8px;min-width:0}
+.game-bar-title strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.game-bar-icon{width:18px;height:18px;border-radius:4px;object-fit:contain;flex-shrink:0}
 .game-minimized-pill{position:fixed;right:24px;bottom:22px;z-index:95;display:inline-flex;align-items:center;gap:4px;padding:6px 8px 6px 14px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid #ffffffa8;box-shadow:var(--raised);font-size:13px;font-weight:600}
 .game-dock-restore{border:0;background:transparent;color:var(--accent);font:inherit;padding:4px 6px;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .game-dock-restore:hover{text-decoration:underline}

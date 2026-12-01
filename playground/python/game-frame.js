@@ -77,6 +77,8 @@ window.addEventListener('message',async event=>{
     ops.write=function(stream,buffer,offset,length,position,...rest){const path=py.FS.getPath(stream.node);checkFileSize(stream,Math.max(position+length,stream.node.usedBytes||0));if(path.startsWith('/workspace/')&&Math.max(position+length,stream.node.usedBytes||0)>2097152)throw new py.FS.ErrnoError(py.ERRNO_CODES.EFBIG);const result=original.call(this,stream,buffer,offset,length,position,...rest);if(path.startsWith('/workspace/'))send({type:'files',files:snapshot()});return result;};
     installMetadataGuards(()=>send({type:'files',files:snapshot()}));
     py.globals.set('__studio_code',data.code);py.globals.set('__studio_filename',data.filename);
+    py.globals.set('__studio_set_caption',title=>send({type:'caption',title:String(title||'')}));
+    py.globals.set('__studio_set_icon',src=>send({type:'icon',src:String(src||'')}));
     canRender=true;revealCanvas();
     send({type:'ready',version:py.runPython('sys.version.split()[0]')});
     const value=await py.runPythonAsync('await studio_game(__studio_code, __studio_filename)');

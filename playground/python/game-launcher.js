@@ -40,8 +40,15 @@ function createShell(token) {
   container.setAttribute('aria-busy', 'true');
   const bar = document.createElement('div');
   bar.className = 'game-bar';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'game-bar-title';
+  const iconImg = document.createElement('img');
+  iconImg.className = 'game-bar-icon';
+  iconImg.alt = '';
+  iconImg.hidden = true;
   const title = document.createElement('strong');
   title.textContent = 'Pygame';
+  titleWrap.append(iconImg, title);
   const actions = document.createElement('div'), full = document.createElement('button'), minimize = document.createElement('button'), close = document.createElement('button');
   const control = (element, label, shape) => { element.type = 'button'; element.className = 'game-window-control'; element.title = label; element.setAttribute('aria-label', label); element.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + shape + '</svg>'; };
   control(minimize, 'Свернуть', '<path d="M6 12h12"/>');
@@ -49,14 +56,14 @@ function createShell(token) {
   control(close, 'Остановить и закрыть', '<path d="m7 7 10 10M17 7 7 17"/>');
   close.classList.add('game-close');
   actions.append(minimize, full, close);
-  bar.append(title, actions);
+  bar.append(titleWrap, actions);
   const iframe = document.createElement('iframe');
   iframe.sandbox = 'allow-scripts';
   iframe.allow = 'autoplay; fullscreen';
   iframe.allowFullscreen = true;
   iframe.src = token ? ('./game.html?token=' + token) : './game.html?warm=1';
   container.append(bar, iframe);
-  const shell = { container, bar, title, full, minimize, close, iframe, loaded: false };
+  const shell = { container, bar, title, iconImg, full, minimize, close, iframe, loaded: false };
   iframe.addEventListener('load', () => {
     shell.loaded = true;
     try { iframe.contentWindow.postMessage({ type: 'set-theme', theme: document.documentElement.dataset.theme || 'light' }, '*'); } catch (_) {}
@@ -75,7 +82,7 @@ export function prewarmGame() {
 export function launchGame(payload, onmessage, onclose) {
   const shell = warmShell || createShell(payload.token);
   warmShell = null;
-  const { container, bar, title, full, minimize, close, iframe } = shell;
+  const { container, bar, title, iconImg, full, minimize, close, iframe } = shell;
   container.classList.remove('is-prewarm');
   container.removeAttribute('aria-hidden');
   container.hidden = false;
@@ -85,6 +92,10 @@ export function launchGame(payload, onmessage, onclose) {
   const dock = document.createElement('div');
   dock.className = 'game-minimized-pill';
   dock.hidden = true;
+  const dockIcon = document.createElement('img');
+  dockIcon.className = 'game-bar-icon';
+  dockIcon.alt = '';
+  dockIcon.hidden = true;
   const dockRestore = document.createElement('button');
   dockRestore.type = 'button';
   dockRestore.className = 'game-dock-restore';
@@ -96,7 +107,7 @@ export function launchGame(payload, onmessage, onclose) {
   dockClose.textContent = '×';
   dockClose.title = 'Остановить и закрыть';
   dockClose.setAttribute('aria-label', 'Остановить и закрыть');
-  dock.append(dockRestore, dockClose);
+  dock.append(dockIcon, dockRestore, dockClose);
   document.body.append(dock);
   const restoreWindow = () => { if (!destroyed) { container.hidden = false; dock.hidden = true; } };
   dockRestore.onclick = restoreWindow;
@@ -118,6 +129,20 @@ export function launchGame(payload, onmessage, onclose) {
   };
   channel.port1.onmessage = event => {
     if (!destroyed) {
+      if (event.data?.type === 'caption') {
+        const nextTitle = (event.data.title || '').trim() || 'Pygame';
+        title.textContent = nextTitle;
+        title.title = nextTitle;
+        container.setAttribute('aria-label', nextTitle);
+        dockRestore.textContent = (dockIcon.hidden ? '▶ ' : '') + nextTitle;
+      }
+      if (event.data?.type === 'icon' && typeof event.data.src === 'string' && event.data.src.startsWith('data:image/png;base64,')) {
+        iconImg.src = event.data.src;
+        iconImg.hidden = false;
+        dockIcon.src = event.data.src;
+        dockIcon.hidden = false;
+        dockRestore.textContent = title.textContent || payload.filename;
+      }
       if (event.data?.type === 'canvas-size' || event.data?.type === 'canvas-ready') fitSize(event.data.width, event.data.height);
       if (event.data?.type === 'canvas-ready') container.setAttribute('aria-busy', 'false');
       onmessage(event.data);
