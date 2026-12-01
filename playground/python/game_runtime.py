@@ -45,27 +45,38 @@ async def studio_game(source, filename):
             return node
 
     last_yield = time.monotonic()
+    frame_due = False
 
-    async def pause():
-        nonlocal last_yield
-        last_yield = time.monotonic()
-        await asyncio.sleep(0.001)
+    async def pause(force=False):
+        nonlocal last_yield, frame_due
+        now = time.monotonic()
+        if not force and not frame_due and (now - last_yield) < 0.012:
+            return
+        frame_due = False
+        last_yield = now
+        await asyncio.sleep(0)
         last_yield = time.monotonic()
 
     suspended = set()
+    guard_ticks = 0
 
     def guard(frame, event, arg):
-        nonlocal last_yield
+        nonlocal last_yield, guard_ticks
+        guard_ticks += 1
+        if event == 'line' and (guard_ticks & 255):
+            return guard
         own = frame.f_code.co_filename == filename or frame.f_code.co_filename.startswith('/workspace/')
-        if own and event == 'call' and id(frame) in suspended:
+        if not own:
+            return guard
+        if event == 'call' and id(frame) in suspended:
             suspended.discard(id(frame))
             last_yield = time.monotonic()
-        code = frame.f_code.co_code
-        yielding = frame.f_lasti >= 0 and (code[frame.f_lasti] == dis.opmap['YIELD_VALUE'] or
-            (frame.f_lasti >= 2 and code[frame.f_lasti - 2] == dis.opmap['YIELD_VALUE']))
-        if own and event == 'return' and frame.f_code.co_flags & inspect.CO_COROUTINE and yielding:
-            suspended.add(id(frame))
-        if own and time.monotonic() - last_yield > 0.6:
+        elif event == 'return' and (frame.f_code.co_flags & inspect.CO_COROUTINE):
+            code = frame.f_code.co_code
+            if frame.f_lasti >= 0 and (code[frame.f_lasti] == dis.opmap['YIELD_VALUE'] or
+                (frame.f_lasti >= 2 and code[frame.f_lasti - 2] == dis.opmap['YIELD_VALUE'])):
+                suspended.add(id(frame))
+        if time.monotonic() - last_yield > 0.6:
             raise TimeoutError('Слишком долгое действие внутри одного кадра. Добавь await asyncio.sleep(0) в цикл игры.')
         return guard
 
@@ -78,6 +89,18 @@ async def studio_game(source, filename):
 
     time.sleep = short_sleep
     import pygame
+    orig_flip = pygame.display.flip
+    def paced_flip():
+        nonlocal frame_due
+        frame_due = True
+        return orig_flip()
+    pygame.display.flip = paced_flip
+    orig_update = pygame.display.update
+    def paced_update(*args, **kwargs):
+        nonlocal frame_due
+        frame_due = True
+        return orig_update(*args, **kwargs)
+    pygame.display.update = paced_update
     for action in ('wait', 'delay'):
         original = getattr(pygame.time, action)
         def safe_delay(milliseconds, _original=original):

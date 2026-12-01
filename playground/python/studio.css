@@ -17,6 +17,14 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 @media(max-height:600px){.studio-header{height:72px}.studio-header h1{font-size:20px}.studio-header p{font-size:12px;margin-top:3px}#workspace{height:calc(100dvh - 72px);padding-top:5px;padding-bottom:12px}.sidebar-toggle{top:87px}#panes{grid-template-rows:minmax(100px,var(--split)) 8px minmax(85px,1fr)}.editor-bar{height:45px;padding-top:7px}.output-header{height:32px}}
 
 .game-dialog:fullscreen{inset:0 !important;transform:none !important;width:100% !important;height:100% !important;border-radius:0;box-shadow:none}
+.game-dialog.is-prewarm{left:-9999px !important;top:-9999px !important;transform:none !important;width:320px !important;height:240px !important;opacity:0 !important;pointer-events:none !important;visibility:hidden !important;box-shadow:none !important}
+.game-minimized-pill{position:fixed;right:24px;bottom:22px;z-index:95;display:inline-flex;align-items:center;gap:4px;padding:6px 8px 6px 14px;border-radius:14px;background:var(--bg);color:var(--ink);border:1px solid #ffffffa8;box-shadow:var(--raised);font-size:13px;font-weight:600}
+.game-dock-restore{border:0;background:transparent;color:var(--accent);font:inherit;padding:4px 6px;cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.game-dock-restore:hover{text-decoration:underline}
+.game-dock-close{width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:17px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.game-dock-close:hover{background:#ffffff40;color:#b84b66}
+:root[data-theme="dark"] .game-minimized-pill{border-color:#ffffff18}
+:root[data-theme="dark"] .game-dock-close:hover{background:#ffffff14;color:#ff7b97}
 
 .header-actions{display:flex;align-items:center;gap:18px}
 .account-control{position:relative}
