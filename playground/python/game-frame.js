@@ -42,10 +42,14 @@ function activateGame(){
 }
 document.addEventListener('pointerdown',activateGame);
 document.addEventListener('keydown',activateGame);
+function notifyCanvasSize(){
+  if(canvas.width>1&&canvas.height>1)send({type:'canvas-size',width:canvas.width,height:canvas.height});
+}
 function revealCanvas(){
+  notifyCanvasSize();
   if(!canRender||revealed||canvas.width<=1||canvas.height<=1)return;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(revealed)return;revealed=true;document.body.classList.add('is-ready');document.getElementById('loading').hidden=true;status.textContent='Игра запущена';canvas.focus({preventScroll:true});send({type:'canvas-ready'});
+    if(revealed)return;revealed=true;document.body.classList.add('is-ready');document.getElementById('loading').hidden=true;status.textContent='Игра запущена';canvas.focus({preventScroll:true});send({type:'canvas-ready',width:canvas.width,height:canvas.height});
   }));
 }
 new MutationObserver(revealCanvas).observe(canvas,{attributes:true,attributeFilter:['width','height']});

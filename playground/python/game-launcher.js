@@ -85,7 +85,22 @@ export function launchGame(payload, onmessage, onclose) {
   bar.onpointerup = () => { drag = null; };
   const channel = new MessageChannel();
   let destroyed = false;
-  channel.port1.onmessage = event => { if (!destroyed) { if (event.data?.type === 'canvas-ready') container.setAttribute('aria-busy', 'false'); onmessage(event.data); } };
+  const fitSize = (w, h) => {
+    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 1 || h <= 1 || document.fullscreenElement === container) return;
+    const padX = 26, padY = 64;
+    const maxW = Math.max(240, window.innerWidth - 48 - padX);
+    const maxH = Math.max(180, window.innerHeight - 60 - padY);
+    const scale = Math.min(1, maxW / w, maxH / h);
+    container.style.width = Math.round(w * scale + padX) + 'px';
+    container.style.height = Math.round(h * scale + padY) + 'px';
+  };
+  channel.port1.onmessage = event => {
+    if (!destroyed) {
+      if (event.data?.type === 'canvas-size' || event.data?.type === 'canvas-ready') fitSize(event.data.width, event.data.height);
+      if (event.data?.type === 'canvas-ready') container.setAttribute('aria-busy', 'false');
+      onmessage(event.data);
+    }
+  };
   const start = () => { if (!destroyed) iframe.contentWindow.postMessage({ type: 'start-game', theme: document.documentElement.dataset.theme || 'light', ...payload }, '*', [channel.port2]); };
   if (shell.loaded) start();
   else iframe.addEventListener('load', start, { once: true });
