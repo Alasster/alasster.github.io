@@ -15,6 +15,24 @@ function checkFileSize(stream,size){const path=py.FS.getPath(stream.node);if(!pa
 let py, port, started=false, canRender=false, revealed=false;
 const canvas=document.getElementById('canvas'),status=document.getElementById('status');
 const send=data=>port?.postMessage(data);
+const runtimeTextsPromise=Promise.all([
+  fetch('./runtime.py').then(r=>r.text()),
+  fetch('./game_runtime.py').then(r=>r.text())
+]);
+const bootPromise=(async()=>{
+  const indexURL=new URL('./vendor/pyodide/',location.href).href;
+  const [instance,[rtSource,gameRtSource]]=await Promise.all([
+    loadPyodide({indexURL}),
+    runtimeTextsPromise
+  ]);
+  instance.canvas.setCanvas2D(canvas);instance._api._skip_unwind_fatal_error=true;
+  await instance.loadPackage('pygame-ce');
+  instance.FS.mkdir('/workspace');instance.FS.chdir('/workspace');
+  await instance.runPythonAsync(rtSource);
+  await instance.runPythonAsync(gameRtSource);
+  return instance;
+})();
+bootPromise.catch(()=>{});
 function encode(bytes){let text='';for(let i=0;i<bytes.length;i+=16384)text+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(text);}
 function snapshot(){const files=Object.create(null);let total=0;function walk(path,relative=''){for(const name of py.FS.readdir(path)){if(['.','..','__pycache__'].includes(name))continue;const full=path+'/'+name,key=relative+name,stat=py.FS.lstat(full);if(py.FS.isDir(stat.mode))walk(full,key+'/');else if(py.FS.isFile(stat.mode)&&stat.size<=2097152&&total+stat.size<=8388608){total+=stat.size;files[key]=encode(py.FS.readFile(full));}}}walk('/workspace');return files;}
 function activateGame(){
@@ -33,17 +51,17 @@ function revealCanvas(){
 new MutationObserver(revealCanvas).observe(canvas,{attributes:true,attributeFilter:['width','height']});
 window.addEventListener('message',async event=>{
   const data=event.data;
-  if(started||event.source!==parent||data?.type!=='start-game'||data.token!==new URL(location.href).searchParams.get('token')||!event.ports[0])return;
+  if(event.source!==parent)return;
+  if(data?.type==='set-theme'){document.documentElement.dataset.theme=data.theme==='dark'?'dark':'light';return;}
+  const urlToken=new URL(location.href).searchParams.get('token');
+  if(started||data?.type!=='start-game'||(urlToken&&data.token!==urlToken)||!event.ports[0])return;
+  if(data.theme)document.documentElement.dataset.theme=data.theme==='dark'?'dark':'light';
   started=true;port=event.ports[0];
   try{
-    const indexURL=new URL('./vendor/pyodide/',location.href).href;
-    py=await loadPyodide({indexURL});
-    py.canvas.setCanvas2D(canvas);py._api._skip_unwind_fatal_error=true;
-    await py.loadPackage('pygame-ce');
+    py=await bootPromise;
     const decoder=new TextDecoder();
     py.setStdout({write:bytes=>{send({type:'output',text:decoder.decode(bytes,{stream:true}),stream:'stdout'});return bytes.length;}});
     py.setStderr({write:bytes=>{send({type:'output',text:decoder.decode(bytes,{stream:true}),stream:'stderr'});return bytes.length;}});
-    py.FS.mkdir('/workspace');py.FS.chdir('/workspace');
     for(const [name,content]of Object.entries(data.files||{})){
       if(name.startsWith('/')||name.includes('\\')||name.split('/').some(x=>!x||x==='.'||x==='..'))continue;
       const parent=name.split('/').slice(0,-1).join('/');if(parent)py.FS.mkdirTree('/workspace/'+parent);
@@ -54,8 +72,6 @@ window.addEventListener('message',async event=>{
     const ops=py.FS.filesystems.MEMFS.ops_table.file.stream,original=ops.write;
     ops.write=function(stream,buffer,offset,length,position,...rest){const path=py.FS.getPath(stream.node);checkFileSize(stream,Math.max(position+length,stream.node.usedBytes||0));if(path.startsWith('/workspace/')&&Math.max(position+length,stream.node.usedBytes||0)>2097152)throw new py.FS.ErrnoError(py.ERRNO_CODES.EFBIG);const result=original.call(this,stream,buffer,offset,length,position,...rest);if(path.startsWith('/workspace/'))send({type:'files',files:snapshot()});return result;};
     installMetadataGuards(()=>send({type:'files',files:snapshot()}));
-    await py.runPythonAsync(await(await fetch('./runtime.py')).text());
-    const source=await(await fetch('./game_runtime.py')).text();await py.runPythonAsync(source);
     py.globals.set('__studio_code',data.code);py.globals.set('__studio_filename',data.filename);
     canRender=true;revealCanvas();
     send({type:'ready',version:py.runPython('sys.version.split()[0]')});

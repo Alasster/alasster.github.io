@@ -31,23 +31,79 @@ async def main():
 asyncio.run(main())
 `;
 
+let warmShell = null;
+function createShell(token) {
+  const container = document.createElement('section');
+  container.className = 'game-dialog';
+  container.setAttribute('role', 'dialog');
+  container.setAttribute('aria-modal', 'false');
+  container.setAttribute('aria-busy', 'true');
+  const bar = document.createElement('div');
+  bar.className = 'game-bar';
+  const title = document.createElement('strong');
+  title.textContent = 'Pygame';
+  const actions = document.createElement('div'), full = document.createElement('button'), minimize = document.createElement('button'), close = document.createElement('button');
+  const control = (element, label, shape) => { element.type = 'button'; element.className = 'game-window-control'; element.title = label; element.setAttribute('aria-label', label); element.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + shape + '</svg>'; };
+  control(minimize, 'Свернуть', '<path d="M6 12h12"/>');
+  control(full, 'На весь экран', '<rect x="5" y="5" width="14" height="14" rx="2"/>');
+  control(close, 'Остановить и закрыть', '<path d="m7 7 10 10M17 7 7 17"/>');
+  close.classList.add('game-close');
+  actions.append(minimize, full, close);
+  bar.append(title, actions);
+  const iframe = document.createElement('iframe');
+  iframe.sandbox = 'allow-scripts';
+  iframe.allow = 'autoplay; fullscreen';
+  iframe.allowFullscreen = true;
+  iframe.src = token ? ('./game.html?token=' + token) : './game.html?warm=1';
+  container.append(bar, iframe);
+  const shell = { container, bar, title, full, minimize, close, iframe, loaded: false };
+  iframe.addEventListener('load', () => {
+    shell.loaded = true;
+    try { iframe.contentWindow.postMessage({ type: 'set-theme', theme: document.documentElement.dataset.theme || 'light' }, '*'); } catch (_) {}
+  });
+  document.body.append(container);
+  return shell;
+}
+
+export function prewarmGame() {
+  if (warmShell) return;
+  warmShell = createShell('');
+  warmShell.container.hidden = true;
+}
+
 export function launchGame(payload, onmessage, onclose) {
-  const container=document.createElement('section');container.className='game-dialog';container.setAttribute('role','dialog');container.setAttribute('aria-modal','false');container.setAttribute('aria-label','Игра '+payload.filename);container.setAttribute('aria-busy','true');
-  const bar=document.createElement('div');bar.className='game-bar';const title=document.createElement('strong');title.textContent='Pygame';title.title=payload.filename;
-  const actions=document.createElement('div'), full=document.createElement('button'),minimize=document.createElement('button'),close=document.createElement('button');
-  const control=(element,label,shape)=>{element.type='button';element.className='game-window-control';element.title=label;element.setAttribute('aria-label',label);element.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg>';};
-  control(minimize,'Свернуть','<path d="M6 12h12"/>');control(full,'На весь экран','<rect x="5" y="5" width="14" height="14" rx="2"/>');control(close,'Остановить и закрыть','<path d="m7 7 10 10M17 7 7 17"/>');close.classList.add('game-close');
-  let drag=null;bar.onpointerdown=e=>{if(e.target.closest('button')||container.classList.contains('is-full'))return;const r=container.getBoundingClientRect();drag={dx:e.clientX-r.left,dy:e.clientY-r.top};bar.setPointerCapture(e.pointerId);};bar.onpointermove=e=>{if(!drag)return;container.style.margin='0';container.style.position='fixed';container.style.left=Math.max(0,e.clientX-drag.dx)+'px';container.style.top=Math.max(0,e.clientY-drag.dy)+'px';};bar.onpointerup=()=>{drag=null;};
-  actions.append(minimize,full,close);bar.append(title,actions);
-  const iframe=document.createElement('iframe');iframe.title='Pygame — '+payload.filename;iframe.sandbox='allow-scripts';iframe.allow='autoplay; fullscreen';iframe.allowFullscreen=true;
-  iframe.src='./game.html?token='+payload.token;container.append(bar,iframe);document.body.append(container);
-  const channel=new MessageChannel();let destroyed=false;
-  channel.port1.onmessage=event=>{if(!destroyed){if(event.data?.type==='canvas-ready')container.setAttribute('aria-busy','false');onmessage(event.data);}};
-  iframe.onload=()=>{if(!destroyed)iframe.contentWindow.postMessage({type:'start-game',...payload},'*',[channel.port2]);};
-  close.onclick=onclose;
-  minimize.onclick=async()=>{if(document.fullscreenElement===container){try{await document.exitFullscreen();}catch(_){}}container.hidden=true;};
-  const updateFullscreen=()=>{const label=document.fullscreenElement===container?'Выйти из полного экрана':'На весь экран';full.title=label;full.setAttribute('aria-label',label);full.setAttribute('aria-pressed',String(document.fullscreenElement===container));};
-  document.addEventListener('fullscreenchange',updateFullscreen);
-  full.onclick=()=>{const change=document.fullscreenElement===container?document.exitFullscreen?.():container.requestFullscreen?.();change?.catch(()=>{});};
-  return {show(){if(!destroyed)container.hidden=false;},destroy(){if(destroyed)return;destroyed=true;document.removeEventListener('fullscreenchange',updateFullscreen);channel.port1.close();iframe.src='about:blank';container.remove();}};
+  const shell = warmShell || createShell(payload.token);
+  warmShell = null;
+  const { container, bar, title, full, minimize, close, iframe } = shell;
+  container.hidden = false;
+  container.setAttribute('aria-label', 'Игра ' + payload.filename);
+  title.title = payload.filename;
+  iframe.title = 'Pygame — ' + payload.filename;
+  let drag = null;
+  bar.onpointerdown = e => { if (e.target.closest('button') || container.classList.contains('is-full')) return; const r = container.getBoundingClientRect(); drag = { dx: e.clientX - r.left, dy: e.clientY - r.top }; bar.setPointerCapture(e.pointerId); };
+  bar.onpointermove = e => { if (!drag) return; container.style.margin = '0'; container.style.position = 'fixed'; container.style.left = Math.max(0, e.clientX - drag.dx) + 'px'; container.style.top = Math.max(0, e.clientY - drag.dy) + 'px'; };
+  bar.onpointerup = () => { drag = null; };
+  const channel = new MessageChannel();
+  let destroyed = false;
+  channel.port1.onmessage = event => { if (!destroyed) { if (event.data?.type === 'canvas-ready') container.setAttribute('aria-busy', 'false'); onmessage(event.data); } };
+  const start = () => { if (!destroyed) iframe.contentWindow.postMessage({ type: 'start-game', theme: document.documentElement.dataset.theme || 'light', ...payload }, '*', [channel.port2]); };
+  if (shell.loaded) start();
+  else iframe.addEventListener('load', start, { once: true });
+  close.onclick = onclose;
+  minimize.onclick = async () => { if (document.fullscreenElement === container) { try { await document.exitFullscreen(); } catch (_) {} } container.hidden = true; };
+  const updateFullscreen = () => { const label = document.fullscreenElement === container ? 'Выйти из полного экрана' : 'На весь экран'; full.title = label; full.setAttribute('aria-label', label); full.setAttribute('aria-pressed', String(document.fullscreenElement === container)); };
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  full.onclick = () => { const change = document.fullscreenElement === container ? document.exitFullscreen?.() : container.requestFullscreen?.(); change?.catch(() => {}); };
+  return {
+    show() { if (!destroyed) container.hidden = false; },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      document.removeEventListener('fullscreenchange', updateFullscreen);
+      channel.port1.close();
+      iframe.src = 'about:blank';
+      container.remove();
+      setTimeout(prewarmGame, 250);
+    }
+  };
 }

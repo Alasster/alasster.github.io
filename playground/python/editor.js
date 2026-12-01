@@ -1,10 +1,11 @@
 import { LIMITS, encoder, id, datedName, validPath, toBase64, fromBase64, packText, errorExplanation, highlightPython, errorSuggestion, errorExcerpt } from './core.js';
-import { launchGame, GAME_EXAMPLE } from './game-launcher.js';
+import { launchGame, prewarmGame, GAME_EXAMPLE } from './game-launcher.js';
 
 const $ = name => document.getElementById(name);
 const editor = $('codeEditor');
 const runs = new Map(), undo = new Map(), views = new Map();
-let projects = [], activeId = '', owner = 'guest', user = null, base = '', generation = 0;
+let projects = [], userProjects = [], activeId = '', owner = 'guest', user = null, base = '', generation = 0;
+const ICONS={plus:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',folder:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',clip:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',cross:'<i data-flaticon="cross" aria-hidden="true"></i>'};
 let storageSequence=0, localTimer, localPending=false, editorPaintQueued=false;
 const cachedEngines=new Map();
 let warmWorker=null;
@@ -16,7 +17,20 @@ const state = p => { if (!views.has(p.id)) views.set(p.id, { output:'', status:'
 const button = (text, action, label) => { const b=document.createElement('button'); b.type='button'; b.textContent=text; if(label)b.setAttribute('aria-label',label); b.onclick=action; return b; };
 const dateText = stamp => new Intl.DateTimeFormat('ru-RU', {timeZone:'Asia/Qyzylorda',dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp));
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
-function readStorage(name, fallback=null) { try { const value=localStorage.getItem(name); return value===null?fallback:value; } catch (_) { localOK=false; return fallback; } }
+const isGuest = () => owner === 'guest';
+const backingStore = () => isGuest() ? sessionStorage : localStorage;
+function readStorage(name, fallback=null, store=backingStore()) { try { const value=store.getItem(name); return value===null?fallback:value; } catch (_) { localOK=false; return fallback; } }
+function clearLegacyGuestPersistence() {
+  try {
+    for (const k of ['python-studio-v2:guest', 'python_playground_code_v1', 'python_playground_vfs_v1', 'py_user_projects_guest']) {
+      localStorage.removeItem(k);
+    }
+  } catch (_) {}
+  database().then(db => {
+    const tx = db.transaction('workspaces', 'readwrite');
+    tx.objectStore('workspaces').delete('python-studio-v2:guest');
+  }).catch(() => {});
+}
 
 let workspaceDB;
 function database(){
@@ -33,6 +47,13 @@ async function writeWorkspace(storageKey,data){const db=await database();return 
 function saveLocal() {
   clearTimeout(localTimer);localPending=false;
   const data=structuredClone({projects,activeId,stamp:Date.now()}),storageKey=key(),sequence=++storageSequence;
+  if (isGuest()) {
+    let ok=false;
+    try{sessionStorage.setItem(storageKey,JSON.stringify(data));ok=true;}catch(_){}
+    localOK=ok;paintSave();
+    if(!ok)notice('Не удалось сохранить во вкладке: нет места. Скачай файл перед закрытием страницы.');
+    return;
+  }
   let immediate=false;
   try{localStorage.setItem(storageKey,JSON.stringify(data));immediate=true;}catch(_){}
   localOK=immediate;paintSave();
@@ -43,9 +64,11 @@ function saveLocal() {
 
 function paintSave() {
   const dirty=projects.some(p=>p.dirty), blocked=projects.some(p=>p.blocked);
-  $('saveStatus').textContent=owner==='guest' ? (localPending?'Сохраняем…':localOK?'Сохранено в этом браузере':'Не сохранено — скачай копию') :
+  $('saveStatus').textContent=owner==='guest' ? (localPending?'Сохраняем…':localOK?'Только до закрытия вкладки':'Не сохранено — скачай файл') :
     blocked?'Не всё сохранено в аккаунте':syncing?'Сохраняем в аккаунте…':dirty?'Есть локальные изменения':localOK?'Сохранено в аккаунте':'Сохранено в аккаунте · нет локальной копии';
   $('accountButton').textContent=user?(user.display_name||user.username||'Аккаунт'):'Войти';
+  if($('libraryDetails')){$('libraryDetails').hidden=isGuest();if(isGuest())$('libraryDetails').open=false;}
+  if($('projectCreateSection'))$('projectCreateSection').hidden=isGuest();
 }
 function changed(p) {
   p.updated_at=new Date().toISOString(); p.dirty=true; p.revision=(p.revision||0)+1; delete p.blocked;
@@ -65,7 +88,7 @@ function normalize(data, fresh=false) {
   const now=new Date().toISOString();
   return {id:fresh?id():data.id||id(), name:typeof data.name==='string'?data.name.slice(0,180):datedName(), code:data.code,
     files,stdin:typeof data.stdin==='string'?data.stdin.slice(0,LIMITS.code):'',batchMode:!!data.batchMode,
-    fontSize:[13,15,17,20,24].includes(+data.fontSize)?+data.fontSize:15,timeLimit:[10,30,60].includes(+data.timeLimit)?+data.timeLimit:30,
+    fontSize:[13,15,17,20,24,28,32,36,40,44,50].includes(+data.fontSize)?+data.fontSize:15,timeLimit:[10,30,60].includes(+data.timeLimit)?+data.timeLimit:10,
     split:Number.isFinite(+data.split)?Math.max(25,Math.min(80,+data.split)):60,
     archived:!!data.archived,deleted:!!data.deleted,version:fresh?0:data.version||0,dirty:fresh||!!data.dirty,revision:data.revision||0,
     created_at:fresh?now:data.created_at||now,updated_at:fresh?now:data.updated_at||now,blocked:data.blocked||''};
@@ -78,20 +101,24 @@ function newProject(code='', name='main.py', files={}) {
 }
 async function loadOwner(nextOwner) {
   owner=nextOwner;projects=[];activeId='';undo.clear();views.clear();
-  const stored=await readWorkspace(key());
-  try {let cached=JSON.parse(readStorage(key(),'null'));if(stored&&(!cached||(stored.stamp||0)>=(cached.stamp||0)))cached=stored;if(cached){projects=cached.projects.map(p=>normalize(p));activeId=cached.activeId;}}
-  catch(_){notice('Не удалось прочитать локальное сохранение. Старые данные не удалены.');}
-  if(!projects.length && owner==='guest') {
-    const code=readStorage('python_playground_code_v1'), raw=readStorage('python_playground_vfs_v1');
-    let files={};try{for(const [name,text]of Object.entries(JSON.parse(raw||'{}')))if(validPath(name)&&typeof text==='string')files[name]=packText(text);}catch(_){}
-    if(code!==null)newProject(code,datedName(),files);
+  if (owner==='guest') {
+    clearLegacyGuestPersistence();
+    try {
+      const cached=JSON.parse(readStorage(key(),'null',sessionStorage));
+      if(cached){projects=cached.projects.filter(p=>!p.deleted&&!p.archived).map(p=>normalize(p));activeId=cached.activeId;}
+    } catch(_){}
+  } else {
+    const stored=await readWorkspace(key());
+    try {let cached=JSON.parse(readStorage(key(),'null',localStorage));if(stored&&(!cached||(stored.stamp||0)>=(cached.stamp||0)))cached=stored;if(cached){projects=cached.projects.map(p=>normalize(p));activeId=cached.activeId;}}
+    catch(_){notice('Не удалось прочитать локальное сохранение. Старые данные не удалены.');}
   }
   if(!projects.some(p=>!p.archived&&!p.deleted)) {
-    const existing=projects.find(p=>!p.deleted);
+    const existing=owner==='guest'?null:projects.find(p=>!p.deleted);
     if(existing){existing.archived=false;activeId=existing.id;}
     else newProject();
   }
   if(!projects.some(p=>p.id===activeId&&!p.deleted&&!p.archived))activeId=projects.find(p=>!p.deleted&&!p.archived).id;
+  loadUserProjects();renderUserProjects();
   render();
 }
 function history(p) {if(!undo.has(p.id))undo.set(p.id,{entries:[{code:p.code,start:0,end:0}],index:0,last:0});return undo.get(p.id);}
@@ -108,6 +135,7 @@ function saveEditor(group=false) {
   const p=active();if(!p)return;
   if(encoder.encode(editor.value).length>LIMITS.code){editor.value=p.code;notice('Код слишком большой: максимум 256 КБ.');return;}
   remember(p,group);p.code=editor.value;state(p).line=null;changed(p);requestEditorPaint();
+  if(!isText(p)&&/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code))prewarmGame();
 }
 function replaceCode(code,start=0,end=start) {
   const p=active();remember(p);editor.value=code;editor.setSelectionRange(start,end);saveEditor();editor.focus();
@@ -149,7 +177,7 @@ function renameTab(p,label){
   field.oninput=()=>field.setCustomValidity('');field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();commit();}if(event.key==='Escape'){finished=true;paintTabs();}};field.onblur=commit;field.focus();const dot=field.value.lastIndexOf('.');if(dot>0)field.setSelectionRange(0,dot);else field.select();
 }
 function select(projectId){if(activeId===projectId){runs.get(projectId)?.game?.show();return;}const p=active();if(p)state(p).scroll=editor.scrollTop;activeId=projectId;saveLocal();render();runs.get(projectId)?.game?.show();}
-function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
+function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;if(isGuest())p.deleted=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
 function paintFiles(){if(!$('vfsBar'))return;const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
 function render(){
   const p=active();if(!p)return;history(p);
@@ -205,7 +233,9 @@ function arm(p,run){clearTimeout(run.timer);run.started=performance.now();run.ti
 function pause(run){clearTimeout(run.timer);if(run.started)run.remaining-=performance.now()-run.started;run.started=0;}
 function answer(p,value,eof=false){const run=runs.get(p.id);if(!run?.waiting)return;const seq=run.waiting;run.waiting=null;run.inputText='';state(p).output+=(eof?'[конец ввода]':value)+'\n';state(p).status='Выполняется…';navigator.serviceWorker.controller.postMessage({type:'answer',token:run.token,sequence:seq,value,eof});arm(p,run);paintOutput();}
 function prewarm(){
-  if(warmWorker||cachedEngines.has(activeId)||runs.size||isText(active()))return;
+  const p=active();
+  if(!isText(p)&&/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code||''))prewarmGame();
+  if(warmWorker||cachedEngines.has(activeId)||runs.size||isText(p))return;
   warmWorker=new Worker('./runner.js');const worker=warmWorker;
   worker.onmessage=e=>{if(e.data.type==='fatal'){worker.terminate();if(warmWorker===worker)warmWorker=null;}};
   worker.onerror=()=>{worker.terminate();if(warmWorker===worker)warmWorker=null;};worker.postMessage({type:'init'});
@@ -262,6 +292,7 @@ async function viewFile(p,name){
 }
 function validName(name){return !name.trim()||name.length>180||/[\/\\\x00-\x1f]/.test(name)?'Укажи имя без слешей и служебных символов.':null;}
 async function showLibrary(){
+  if(isGuest())return;
   const list=$('libraryList');list.replaceChildren();$('importGuest').hidden=owner==='guest';
   for(const p of projects.filter(p=>!p.deleted).sort((a,b)=>b.updated_at.localeCompare(a.updated_at))){
     const item=document.createElement('div');item.className='library-item';item.dataset.projectId=p.id;const text=document.createElement('div');text.textContent=p.name;const small=document.createElement('small');small.textContent='Изменено '+dateText(p.updated_at)+(p.dirty?' · локальная копия':'');text.append(small);const actions=document.createElement('div');actions.className='item-actions';
@@ -370,7 +401,7 @@ $('assetUpload').onchange=async event=>{if(window._uploadTargetProject){const pr
 $('downloadFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.project);if(p)download(fileEditing.name,fromBase64(p.files[fileEditing.name]));};
 $('saveFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.project);if(!p||runs.has(p.id))return;const bytes=encoder.encode($('fileContent').value);if(bytes.length>LIMITS.file){notice('Файл больше 2 МБ.');return;}const files={...p.files,[fileEditing.name]:toBase64(bytes)};try{p.files=normalize({code:p.code,files}).files;changed(p);$('fileDialog').close();paintFiles();}catch(error){notice(error.message);}};
 $('deleteFile').onclick=()=>{const p=projects.find(p=>p.id===fileEditing?.project);if(!p||runs.has(p.id))return;delete p.files[fileEditing.name];changed(p);$('fileDialog').close();paintFiles();notice('Файл удалён из проекта.');};
-$('importGuest').onclick=()=>{try{const cached=JSON.parse(readStorage('python-studio-v2:guest','null'));for(const row of cached?.projects||[]){if(row.deleted)continue;const p=normalize(row,true);p.archived=true;projects.push(p);changed(p);}showLibrary();notice('Гостевые работы скопированы в аккаунт. Оригиналы гостя сохранены.');}catch(_){notice('Не удалось прочитать гостевые работы.');}};
+$('importGuest').onclick=()=>{try{const cached=JSON.parse(readStorage('python-studio-v2:guest','null',sessionStorage));for(const row of cached?.projects||[]){if(row.deleted)continue;const p=normalize(row,true);p.archived=true;projects.push(p);changed(p);}showLibrary();notice('Гостевые работы скопированы в аккаунт. Оригиналы гостя сохранены.');}catch(_){notice('Не удалось прочитать гостевые работы.');}};
 $('accountButton').onclick=()=>{if(!base){notice('Адрес личного кабинета пока не настроен. Работы сохраняются в браузере.');return;}location.assign(base+(user?'/':'/login')+'?return_to='+encodeURIComponent(location.href));};
 const divider=$('paneDivider');let splitRaf=0,splitY=0;function splitAt(clientY){splitY=clientY;if(splitRaf)return;splitRaf=requestAnimationFrame(()=>{splitRaf=0;const p=active(),rect=$('panes').getBoundingClientRect();p.split=Math.max(25,Math.min(80,(splitY-rect.top)/rect.height*100));$('panes').style.setProperty('--split',p.split+'%');divider.setAttribute('aria-valuenow',Math.round(p.split));});}
 divider.onpointerdown=event=>{divider.setPointerCapture(event.pointerId);divider.onpointermove=e=>splitAt(e.clientY);divider.onpointerup=()=>{divider.onpointermove=null;changed(active());};};
@@ -384,7 +415,36 @@ loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=fal
 $('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};
 
 function enhanceSelect(sel){if(!sel||sel.dataset.neo)return;sel.dataset.neo='1';sel.hidden=true;const wrap=document.createElement('div');wrap.className='neo-select';const btn=document.createElement('button');btn.type='button';btn.className='neo-select-btn';const menu=document.createElement('div');menu.className='neo-select-menu';menu.hidden=true;const sync=()=>{const opt=sel.options[sel.selectedIndex];btn.innerHTML=`<span>${opt?opt.text:''}</span><span aria-hidden="true">▾</span>`;menu.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.val===sel.value)));};sel._neoSync=sync;for(const opt of sel.options){const item=document.createElement('button');item.type='button';item.textContent=opt.text;item.dataset.val=opt.value;item.onclick=()=>{sel.value=opt.value;sel.dispatchEvent(new Event('change'));sync();menu.hidden=true;};menu.append(item);}btn.onclick=e=>{e.stopPropagation();document.querySelectorAll('.neo-select-menu').forEach(m=>{if(m!==menu)m.hidden=true;});menu.hidden=!menu.hidden;};document.addEventListener('click',()=>{menu.hidden=true;});sel.addEventListener('change',sync);wrap.append(btn,menu);sel.after(wrap);sync();}
-enhanceSelect($('fontSize'));enhanceSelect($('timeLimit'));
+enhanceSelect($('themeMode'));enhanceSelect($('stylePreset'));enhanceSelect($('fontSize'));enhanceSelect($('timeLimit'));
+const STYLE_PRESETS = ['default', 'nord', 'dracula', 'monokai', 'tokyo', 'gruvbox'];
+function applyTheme(mode) {
+  const dark = mode === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || (dark ? '#1b1f2a' : '#e9ecf4'));
+  if ($('themeMode')) { $('themeMode').value = dark ? 'dark' : 'light'; $('themeMode')._neoSync?.(); }
+}
+function applyStyle(preset) {
+  const safe = STYLE_PRESETS.includes(preset) ? preset : 'default';
+  document.documentElement.dataset.style = safe;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#e9ecf4');
+  if ($('stylePreset')) { $('stylePreset').value = safe; $('stylePreset')._neoSync?.(); }
+}
+try {
+  applyStyle(localStorage.getItem('python-studio-style') || 'default');
+  applyTheme(localStorage.getItem('python-studio-theme') === 'dark' ? 'dark' : 'light');
+} catch (_) { applyStyle('default'); applyTheme('light'); }
+if ($('themeMode')) $('themeMode').onchange = () => {
+  const mode = $('themeMode').value === 'dark' ? 'dark' : 'light';
+  applyTheme(mode);
+  try { localStorage.setItem('python-studio-theme', mode); } catch (_) {}
+};
+if ($('stylePreset')) $('stylePreset').onchange = () => {
+  const preset = $('stylePreset').value;
+  applyStyle(preset);
+  try { localStorage.setItem('python-studio-style', preset); } catch (_) {}
+};
 
 function renderLibraryInline(){const box=$('libraryInline');if(!box)return;box.replaceChildren();const items=projects.filter(p=>!p.deleted).sort((a,b)=>(b.updated_at||'').localeCompare(a.updated_at||''));if(!items.length){const empty=document.createElement('small');empty.textContent='Пока нет сохранённых работ';box.append(empty);return;}for(const p of items){const row=document.createElement('div');row.className='lib-inline-row';const openBtn=button(p.name,()=>{p.archived=false;activeId=p.id;changed(p);toggleSidebar(false);render();});openBtn.className='lib-inline-name';const delBtn=button('×',()=>{stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);row.remove();if(activeId===p.id){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else newProject();}render();},'Удалить '+p.name);delBtn.className='lib-inline-del';row.append(openBtn,delBtn);box.append(row);}}
 if($('libraryDetails'))$('libraryDetails').ontoggle=()=>{if($('libraryDetails').open)renderLibraryInline();};
@@ -393,10 +453,8 @@ document.addEventListener('pointerdown',e=>{if(document.body.classList.contains(
 
 if($('createProjectBtn'))$('createProjectBtn').onclick=async()=>{const name=await ask('Новый проект','Название проекта','Мой проект',v=>!v.trim()?'Укажите название проекта.':null);if(name===null)return;const fname=name.trim().endsWith('.py')?name.trim():name.trim()+'.py';toggleSidebar(false);newProject('',fname,{});};
 
-let userProjects=[];
-function loadUserProjects(){try{userProjects=JSON.parse(localStorage.getItem('py_user_projects_'+owner)||'[]');}catch(_){userProjects=[];}}
-function saveUserProjects(){try{localStorage.setItem('py_user_projects_'+owner,JSON.stringify(userProjects));}catch(_){}}
-const ICONS={plus:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',folder:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',clip:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',cross:'<i data-flaticon="cross" aria-hidden="true"></i>'};
+function loadUserProjects(){try{userProjects=JSON.parse(backingStore().getItem('py_user_projects_'+owner)||'[]');}catch(_){userProjects=[];}}
+function saveUserProjects(){try{backingStore().setItem('py_user_projects_'+owner,JSON.stringify(userProjects));}catch(_){}}
 function buildTree(paths){const root={dirs:{},files:[]};for(const p of paths){const isDir=p.endsWith('/');const parts=(isDir?p.slice(0,-1):p).split('/').filter(Boolean);let cur=root;for(let i=0;i<parts.length;i++){const part=parts[i];if(isDir||i<parts.length-1){if(!cur.dirs[part])cur.dirs[part]={dirs:{},files:[]};cur=cur.dirs[part];}else{cur.files.push({name:part,path:p});}}}return root;}
 function renderUserProjects(){const box=$('projectsList');if(!box)return;box.replaceChildren();for(const pr of userProjects){const det=document.createElement('details');det.className='project-folder';det.open=true;const sum=document.createElement('summary');sum.className='project-summary';const title=document.createElement('span');title.className='project-title';title.textContent=pr.name;let pClickT=0;sum.onclick=e=>{if(e.target.closest('.project-actions')||e.target.tagName==='INPUT')return;e.preventDefault();clearTimeout(pClickT);pClickT=setTimeout(()=>{det.open=!det.open;},220);};title.ondblclick=e=>{clearTimeout(pClickT);e.preventDefault();e.stopPropagation();inlineRename(title,pr.name,v=>{pr.name=v;saveUserProjects();renderUserProjects();});};const acts=document.createElement('span');acts.className='project-actions';const menuBtn=button('⋯',e=>{e.preventDefault();e.stopPropagation();document.querySelectorAll('.project-menu').forEach(m=>{if(m!==menu)m.hidden=true;});menu.hidden=!menu.hidden;},'Действия с проектом');menuBtn.className='project-act-btn';const menu=document.createElement('div');menu.className='project-menu';menu.hidden=true;const mkItem=(icon,label,fn)=>{const b=button('',e=>{e.preventDefault();e.stopPropagation();menu.hidden=true;fn();});b.innerHTML=`${ICONS[icon]}<span>${label}</span>`;return b;};menu.append(mkItem('plus','Новый .py',async()=>{const fn=await ask('Новый файл в '+pr.name,'Имя файла','main.py',v=>validName(v.trim()));if(!fn)return;const f=fn.trim();if(!pr.files.includes(f))pr.files.push(f);saveUserProjects();renderUserProjects();newProject('',f,{});}),mkItem('folder','Новая папка',async()=>{const dn=await ask('Новая папка в '+pr.name,'Имя папки','Новая папка',v=>!v.trim()||v.includes('..')?'Некорректное имя.':null);if(!dn)return;const d=dn.trim().replace(/\/+$/,'')+'/';if(!pr.files.includes(d))pr.files.push(d);saveUserProjects();renderUserProjects();}),mkItem('clip','Добавить файлы…',()=>{window._uploadTargetProject=pr;$('assetUpload').click();}),mkItem('download','Скачать проект',()=>{const entries=pr.files.filter(f=>!f.endsWith('/')).map(f=>{if(pr.filesData&&pr.filesData[f])return{name:f,bytes:fromBase64(pr.filesData[f])};const ex=projects.find(x=>!x.deleted&&x.name===f.split('/').pop());return{name:f,bytes:encoder.encode(ex?ex.code:'')};});download(pr.name+'.zip',makeZip(entries),'application/zip');}),mkItem('cross','Удалить проект',async()=>{if(!await askConfirm('Удалить проект «'+pr.name+'»?'))return;userProjects=userProjects.filter(x=>x.id!==pr.id);saveUserProjects();renderUserProjects();}));acts.append(menuBtn,menu);sum.append(title,acts);const movePath=(oldPath,targetDir)=>{const base=oldPath.split('/').pop();const newPath=targetDir?targetDir+base:base;if(newPath===oldPath)return;pr.files=pr.files.filter(x=>x!==oldPath);if(!pr.files.includes(newPath))pr.files.push(newPath);if(pr.filesData&&pr.filesData[oldPath]!==undefined){pr.filesData[newPath]=pr.filesData[oldPath];delete pr.filesData[oldPath];}saveUserProjects();renderUserProjects();};const bindDrop=(el,targetDir)=>{el.ondragover=e=>{e.preventDefault();e.stopPropagation();el.classList.add('is-drop-target');};el.ondragleave=e=>{e.stopPropagation();el.classList.remove('is-drop-target');};el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('is-drop-target');const src=e.dataTransfer.getData('text/plain');if(src)movePath(src,targetDir);};};bindDrop(sum,'');const grp=document.createElement('div');grp.className='drawer-group';const filesWrap=document.createElement('div');filesWrap.className='project-files';bindDrop(filesWrap,'');const renderNode=(node,prefix,container)=>{const dirNames=Object.keys(node.dirs).sort((a,b)=>a.localeCompare(b,'ru'));for(const d of dirNames){const dirPath=prefix+d+'/';const dEl=document.createElement('details');dEl.className='tree-dir';dEl.open=true;const dSum=document.createElement('summary');dSum.className='lib-inline-row tree-dir-sum';const dLabel=document.createElement('span');dLabel.className='lib-inline-name';dLabel.textContent='📁 '+d;let dClickT=0;dSum.onclick=e=>{if(e.target.closest('.lib-inline-del')||e.target.tagName==='INPUT')return;e.preventDefault();clearTimeout(dClickT);dClickT=setTimeout(()=>{dEl.open=!dEl.open;},220);};dLabel.ondblclick=e=>{clearTimeout(dClickT);e.preventDefault();e.stopPropagation();inlineRename(dLabel,d,v=>{if(v.includes('..')||v.includes('/')){renderUserProjects();return;}const newDir=prefix+v+'/';pr.files=pr.files.map(x=>x===dirPath?newDir:x.startsWith(dirPath)?newDir+x.slice(dirPath.length):x);saveUserProjects();renderUserProjects();});};const dDel=button('×',async e=>{e.preventDefault();e.stopPropagation();if(!await askConfirm('Удалить папку «'+d+'» и все файлы в ней?'))return;pr.files=pr.files.filter(x=>x!==dirPath&&!x.startsWith(dirPath));saveUserProjects();renderUserProjects();});dDel.className='lib-inline-del';dSum.append(dLabel,dDel);bindDrop(dSum,dirPath);const dBody=document.createElement('div');dBody.className='tree-children';bindDrop(dBody,dirPath);renderNode(node.dirs[d],dirPath,dBody);dEl.append(dSum,dBody);container.append(dEl);}const sortedFiles=[...node.files].sort((a,b)=>a.name.localeCompare(b.name,'ru'));for(const f of sortedFiles){const row=document.createElement('div');row.className='lib-inline-row';row.draggable=true;row.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('text/plain',f.path);};let clickT=0;const openF=button(f.name,()=>{clearTimeout(clickT);clickT=setTimeout(()=>{const ex=projects.find(x=>!x.deleted&&x.name===f.name);if(ex){ex.archived=false;activeId=ex.id;render();}else newProject('',f.name,{});toggleSidebar(false);},220);});openF.className='lib-inline-name';openF.ondblclick=e=>{clearTimeout(clickT);e.preventDefault();e.stopPropagation();inlineRename(openF,f.name,v=>{if(validName(v)){renderUserProjects();return;}const newPath=prefix+v;pr.files=pr.files.map(x=>x===f.path?newPath:x);if(pr.filesData&&pr.filesData[f.path]!==undefined){pr.filesData[newPath]=pr.filesData[f.path];delete pr.filesData[f.path];}const ex=projects.find(x=>!x.deleted&&x.name===f.name);if(ex){ex.name=v;changed(ex);render();}saveUserProjects();renderUserProjects();});};const delF=button('×',async()=>{if(!await askConfirm('Удалить файл «'+f.name+'»?'))return;pr.files=pr.files.filter(x=>x!==f.path);saveUserProjects();renderUserProjects();});delF.className='lib-inline-del';row.append(openF,delF);container.append(row);}};renderNode(buildTree(pr.files),'',filesWrap);grp.append(filesWrap);det.append(sum,grp);box.append(det);}}
 document.addEventListener('click',()=>document.querySelectorAll('.project-menu').forEach(m=>{m.hidden=true;}));

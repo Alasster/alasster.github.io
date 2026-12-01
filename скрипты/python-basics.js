@@ -275,9 +275,15 @@ function initNavigation() {
           </svg>
         </button>
         <div class="python-account-menu" id="pythonAccountMenu" hidden>
-          <div class="python-account-heading"><strong id="pythonAccountName"></strong><span id="pythonAccountRole"></span></div>
+          <div class="python-account-heading" id="pythonAccountHeading"><strong id="pythonAccountName"></strong><span id="pythonAccountRole"></span></div>
+          <a id="pythonLoginLink" class="python-account-action" href="https://cabinet.alasster.site/login" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Войти
+          </a>
           <a id="pythonCabinetLink" class="python-account-action" href="https://cabinet.alasster.site/">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Личный кабинет
+          </a>
+          <a id="pythonPlaygroundLink" class="python-account-action" href="../playground/python/">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>Онлайн Python
           </a>
           <button type="button" class="python-account-action" id="pythonLogoutButton">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M14 8l4 4-4 4M8 12h13"/></svg>Выйти из аккаунта
@@ -288,9 +294,11 @@ function initNavigation() {
     `;
     const updateAccountLink = () => {
       const link = document.getElementById('pythonCabinetLink');
+      const loginLink = document.getElementById('pythonLoginLink');
       const local = ['localhost', '127.0.0.1'].includes(location.hostname);
       const base = window.AlassterBackend?.url || window.ALASSTER_CABINET_URL || (local ? 'http://127.0.0.1:8010' : 'https://cabinet.alasster.site');
       if (link) link.href = new URL('/', base).href;
+      if (loginLink) loginLink.href = new URL(`/login?return_to=${encodeURIComponent(location.href)}`, base).href;
     };
     updateAccountLink();
     window.addEventListener('alasster-backend-state', updateAccountLink);
@@ -301,13 +309,25 @@ function initNavigation() {
     const guestIcon = accountLink.innerHTML;
     const updateAccountIdentity = user => {
       accountUser = user;
+      const heading = document.getElementById('pythonAccountHeading');
+      const loginLink = document.getElementById('pythonLoginLink');
+      const cabinetLink = document.getElementById('pythonCabinetLink');
+      const logoutBtn = document.getElementById('pythonLogoutButton');
       if (!user) {
         closeAccountMenu();
         accountLink.innerHTML = guestIcon;
-        accountLink.title = 'Войти в личный кабинет';
+        accountLink.title = 'Войти или открыть Онлайн Python';
         accountLink.setAttribute('aria-label', accountLink.title);
+        if (heading) heading.hidden = true;
+        if (loginLink) loginLink.hidden = false;
+        if (cabinetLink) cabinetLink.hidden = true;
+        if (logoutBtn) logoutBtn.hidden = true;
         return;
       }
+      if (heading) heading.hidden = false;
+      if (loginLink) loginLink.hidden = true;
+      if (cabinetLink) cabinetLink.hidden = false;
+      if (logoutBtn) logoutBtn.hidden = false;
       const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || user.display_name || user.username || '';
       const parts = fullName.trim().split(/\s+/).filter(Boolean);
       const initials = parts.length > 1
@@ -324,13 +344,9 @@ function initNavigation() {
     if (window.PythonProgress) PythonProgress.onAccountChange = updateAccountIdentity;
     accountLink.addEventListener('click', () => {
       updateAccountLink();
-      if (!accountUser) {
-        location.assign(new URL(`/login?return_to=${encodeURIComponent(location.href)}`, document.getElementById('pythonCabinetLink').href).href);
-        return;
-      }
       accountMenu.hidden = !accountMenu.hidden;
       accountLink.setAttribute('aria-expanded', String(!accountMenu.hidden));
-      window.PythonProgress?.refreshAccount();
+      if (accountUser) window.PythonProgress?.refreshAccount();
     });
     document.getElementById('pythonLogoutButton').addEventListener('click', () => {
       closeAccountMenu();

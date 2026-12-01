@@ -172,6 +172,14 @@
     } catch (e) {}
   }
 
+  function getPythonPlaygroundUrl() {
+    try {
+      const script = document.querySelector('script[src*="скрипты/"], script[src*="%D1%81%D0%BA%D1%80%D0%B8%D0%BF%D1%82%D1%8B/"]');
+      if (script && script.src) return new URL('../playground/python/', script.src).href;
+    } catch (_) {}
+    return new URL('/playground/python/', window.location.origin).href;
+  }
+
   function renderAuthButton(user) {
     const container = document.getElementById('auth-nav-container');
     if (!container) return;
@@ -180,6 +188,7 @@
     const currentUrl = window.location.origin + window.location.pathname + window.location.search;
     const loginUrl = `${base}/login?return_to=${encodeURIComponent(currentUrl)}`;
     const cabinetUrl = `${base}/`;
+    const playgroundUrl = getPythonPlaygroundUrl();
 
     if (user) {
       let displayName = user.display_name;
@@ -215,6 +224,10 @@
               <i class="fa-solid fa-user"></i>
               <span>Личный кабинет</span>
             </a>
+            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+              <i class="fa-solid fa-code"></i>
+              <span>Онлайн Python</span>
+            </a>
             <div class="neu-auth-dropdown-divider"></div>
             <button type="button" class="neu-auth-dropdown-item neu-auth-logout-btn" id="neu-logout-btn">
               <i class="fa-solid fa-arrow-right-from-bracket"></i>
@@ -248,11 +261,32 @@
     } else {
       container.innerHTML = `
         <div class="neu-auth-wrapper">
-          <a href="${loginUrl}" class="neu-auth-btn" id="neu-auth-trigger" aria-label="Войти в личный кабинет" title="Войти в личный кабинет">
+          <button type="button" class="neu-auth-btn" id="neu-auth-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Меню входа и компилятора" title="Войти или открыть Онлайн Python">
             <span class="neu-auth-avatar neu-auth-login-mark" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
-          </a>
+          </button>
+          <div class="neu-auth-dropdown" id="neu-auth-dropdown">
+            <a href="${loginUrl}" class="neu-auth-dropdown-item">
+              <i class="fa-solid fa-right-to-bracket"></i>
+              <span>Войти</span>
+            </a>
+            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+              <i class="fa-solid fa-code"></i>
+              <span>Онлайн Python</span>
+            </a>
+          </div>
         </div>
       `;
+
+      const trigger = document.getElementById('neu-auth-trigger');
+      const dropdown = document.getElementById('neu-auth-dropdown');
+      if (trigger && dropdown) {
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = dropdown.classList.contains('is-open');
+          dropdown.classList.toggle('is-open', !isOpen);
+          trigger.setAttribute('aria-expanded', String(!isOpen));
+        });
+      }
     }
   }
 

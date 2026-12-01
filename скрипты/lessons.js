@@ -15062,6 +15062,8 @@ const slides = [...document.querySelectorAll('.slide')];
 
     const cabinetUrl = `${base}/`;
 
+      const playgroundUrl = (() => { try { const sc = document.querySelector('script[src*="скрипты/"], script[src*="%D1%81%D0%BA%D1%80%D0%B8%D0%BF%D1%82%D1%8B/"]'); if (sc && sc.src) return new URL('../playground/python/', sc.src).href; } catch (_) {} return new URL('/playground/python/', window.location.origin).href; })();
+
 
 
     if (user) {
@@ -15132,6 +15134,14 @@ const slides = [...document.querySelectorAll('.slide')];
 
             </a>
 
+            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+
+              <i class="fa-solid fa-code"></i>
+
+              <span>Онлайн Python</span>
+
+            </a>
+
             <div class="neu-auth-dropdown-divider"></div>
 
             <button type="button" class="neu-auth-dropdown-item neu-auth-logout-btn" id="neu-logout-btn">
@@ -15198,15 +15208,55 @@ const slides = [...document.querySelectorAll('.slide')];
 
         <div class="neu-auth-wrapper">
 
-          <a href="${loginUrl}" class="neu-auth-btn" id="neu-auth-trigger" aria-label="Войти в личный кабинет" title="Войти в личный кабинет">
+          <button type="button" class="neu-auth-btn" id="neu-auth-trigger" aria-haspopup="true" aria-expanded="false" aria-label="Меню входа и компилятора" title="Войти или открыть Онлайн Python">
 
             <span class="neu-auth-avatar neu-auth-login-mark" aria-hidden="true"><i class="fa-solid fa-user"></i></span>
 
-          </a>
+          </button>
+
+          <div class="neu-auth-dropdown" id="neu-auth-dropdown">
+
+            <a href="${loginUrl}" class="neu-auth-dropdown-item">
+
+              <i class="fa-solid fa-right-to-bracket"></i>
+
+              <span>Войти</span>
+
+            </a>
+
+            <a href="${playgroundUrl}" class="neu-auth-dropdown-item">
+
+              <i class="fa-solid fa-code"></i>
+
+              <span>Онлайн Python</span>
+
+            </a>
+
+          </div>
 
         </div>
 
       `;
+
+      const trigger = document.getElementById('neu-auth-trigger');
+
+      const dropdown = document.getElementById('neu-auth-dropdown');
+
+      if (trigger && dropdown) {
+
+        trigger.addEventListener('click', (e) => {
+
+          e.stopPropagation();
+
+          const isOpen = dropdown.classList.contains('is-open');
+
+          dropdown.classList.toggle('is-open', !isOpen);
+
+          trigger.setAttribute('aria-expanded', String(!isOpen));
+
+        });
+
+      }
 
     }
 
