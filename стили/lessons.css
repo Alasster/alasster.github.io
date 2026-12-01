@@ -22203,16 +22203,16 @@ body.lesson-page .lesson-row-card:hover .lesson-badge-id {
 }
 
 .neu-auth-logout-btn {
-  color: var(--rose) !important;
+  color: #dc2626 !important;
 }
 
 .neu-auth-logout-btn i {
-  color: var(--rose) !important;
+  color: #dc2626 !important;
 }
 
 .neu-auth-logout-btn:hover {
   background: rgba(239, 68, 68, 0.08) !important;
-  color: var(--rose) !important;
+  color: #b91c1c !important;
 }
 
 /* Enhanced SVG Diagrams & Viewports for Neumorphism */
