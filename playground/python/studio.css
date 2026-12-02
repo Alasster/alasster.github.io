@@ -30,8 +30,8 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 :root[data-theme="dark"] .game-dock-close:hover{background:#ffffff14;color:#ff7b97}
 
 .header-actions{display:flex;align-items:center;gap:14px}
-.pip-button{width:42px;height:42px;border-radius:14px;background:var(--bg);box-shadow:var(--raised);color:var(--accent)}
-.pip-button:hover{background:var(--bg);box-shadow:var(--pressed)}
+.pip-button{width:34px;height:34px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
+.pip-button:hover{background:transparent;box-shadow:none;color:var(--accent)}
 body.is-pip .studio-header{height:58px;padding:0 16px;gap:10px}
 body.is-pip .studio-header h1{font-size:17px}
 body.is-pip .studio-header p,body.is-pip #pipStudioBtn,body.is-pip #saveStatus{display:none}
