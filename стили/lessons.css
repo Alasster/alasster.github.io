@@ -22117,6 +22117,11 @@ body.lesson-page .lesson-row-card:hover .lesson-badge-id {
   transform: rotate(180deg);
 }
 
+/* Lesson pages use this stylesheet independently of the home page. */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .neu-auth-pip-btn { display: none !important; }
+}
+
 .neu-auth-dropdown {
   position: absolute;
   top: calc(100% + 12px);
