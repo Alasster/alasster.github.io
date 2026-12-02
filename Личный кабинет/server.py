@@ -333,6 +333,16 @@ async def security_headers(request: Request, call_next):
 
     response = await call_next(request)
 
+    # Migrate existing logins without overwriting login/logout Set-Cookie headers.
+    user = getattr(request.state, "authenticated_user", None)
+    token = request.cookies.get(SESSION_COOKIE)
+    has_session_cookie = any(
+        value.startswith(SESSION_COOKIE + "=")
+        for value in response.headers.getlist("set-cookie")
+    )
+    if user is not None and user["role"] != "superadmin" and token and not has_session_cookie:
+        set_session_cookie(response, request, token, user)
+
     path_lower = request.url.path.lower()
     is_static = path_lower.startswith(("/static/", "/generator/static/")) or any(path_lower.endswith(ext) for ext in (".css", ".js", ".png", ".jpg", ".svg", ".woff", ".woff2", ".ttf", ".ico"))
     if is_static:
@@ -824,6 +834,16 @@ def is_local_request(request: Request) -> bool:
 
 _USER_SESSION_CACHE: dict[str, tuple[float, Any]] = {}
 _LAST_SEEN_THROTTLE: dict[str, float] = {}
+
+def set_session_cookie(response: Response, request: Request, token: str, user) -> None:
+    """Only superadmins keep their login across browser sessions."""
+    is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        SESSION_COOKIE, token,
+        max_age=SESSION_TTL if user["role"] == "superadmin" else None,
+        httponly=True, samesite="lax", secure=is_https, path="/",
+    )
+
 
 def get_user_from_request(request: Request) -> sqlite3.Row | None:
     if hasattr(request.state, "authenticated_user"):
@@ -2097,7 +2117,7 @@ def dashboard(request: Request):
 
         is_https = (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto") == "https")
 
-        resp.set_cookie(SESSION_COOKIE, query_token, max_age=SESSION_TTL, httponly=True, samesite="lax", secure=is_https)
+        set_session_cookie(resp, request, query_token, user)
 
     return resp
 
@@ -2571,7 +2591,7 @@ def login(payload: LoginRequest, request: Request, response: Response):
 
         token,
 
-        max_age=SESSION_TTL,
+        max_age=SESSION_TTL if user["role"] == "superadmin" else None,
 
         httponly=True,
 
