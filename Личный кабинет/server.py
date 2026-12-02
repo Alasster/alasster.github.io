@@ -344,6 +344,13 @@ async def security_headers(request: Request, call_next):
 
     response = await call_next(request)
 
+    # The sandboxed Pygame frame has an opaque origin. Only the public studio
+    # assets may be fetched from it; authenticated APIs retain their CORS policy.
+    if request.url.path.startswith("/site/playground/python/"):
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        if "Access-Control-Allow-Credentials" in response.headers:
+            del response.headers["Access-Control-Allow-Credentials"]
+
     # Migrate existing logins without overwriting login/logout Set-Cookie headers.
     user = getattr(request.state, "authenticated_user", None)
     token = request.cookies.get(SESSION_COOKIE)

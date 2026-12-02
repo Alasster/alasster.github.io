@@ -86,6 +86,11 @@ class SessionPolicyTests(unittest.TestCase):
                 req.scope['path'] = '/site/' + relative
                 res = asyncio.run(namespace['security_headers'](req, next_response))
                 self.assertEqual(res.status_code, 200 if relative in allowed else 404)
+                if relative in allowed:
+                    self.assertEqual(res.headers['Access-Control-Allow-Origin'], '*')
+                    self.assertNotIn('Access-Control-Allow-Credentials', res.headers)
+        res = asyncio.run(namespace['security_headers'](request(), next_response))
+        self.assertNotIn('Access-Control-Allow-Origin', res.headers)
 
 
 if __name__ == '__main__':
