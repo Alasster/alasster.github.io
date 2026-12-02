@@ -1841,3 +1841,13 @@ body {
 .editor-input::-webkit-scrollbar { width: 6px; height: 6px; }
 .editor-input::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
 
+.right-panel.has-python-studio{padding:0;gap:0;min-height:0}
+.has-python-studio .lesson-studio-frame{display:block;width:100%;height:100%;flex:1 1 auto;min-height:0;border:0}
+.has-python-studio .lesson-studio-progress{flex:0 0 auto;overflow:visible}
+.lesson-studio-progress:empty{display:none}
+.lesson-studio-return{margin:8px 12px;padding:9px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);cursor:pointer}
+body:has(#divider.dragging) .lesson-studio-frame{pointer-events:none}
+@media(max-width:820px){
+  .right-panel.has-python-studio{height:780px!important;min-height:600px;padding:0}
+}
+

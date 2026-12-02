@@ -7,8 +7,7 @@
   <title>8. Условия</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
   <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../стили/python-basics.css?v=2026-11-15-v15">
-  <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js" defer></script>
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
   <script src="../скрипты/analytics.js" defer></script>
 </head>
 <body>
@@ -277,58 +276,13 @@
   <!-- DIVIDER -->
   <div class="divider" id="divider"></div>
 
-  <!-- RIGHT: COMPILER -->
-  <div class="right-panel" id="rightPanel">
-    <div class="right-header">
-      <div class="right-header-title">
-        🐍 Python — компилятор
-        <span class="live-badge">LIVE</span>
-        <span id="pyStatus" class="py-status">Загрузка анализатора...</span>
-      </div>
-      <div class="rh-actions">
-        <div class="font-size-wrap" id="fontSizeWrap">
-          <button class="font-size-btn" onclick="toggleFontMenu()" id="fontSizeLabel">Аа 13px ▾</button>
-          <div class="font-size-dropdown" id="fontSizeMenu">
-            <button class="font-size-opt" onclick="setFontSize(11)">Аа 11px — мелкий</button>
-            <button class="font-size-opt active" onclick="setFontSize(13)">Аа 13px — обычный</button>
-            <button class="font-size-opt" onclick="setFontSize(15)">Аа 15px — крупный</button>
-            <button class="font-size-opt" onclick="setFontSize(17)">Аа 17px — большой</button>
-            <button class="font-size-opt" onclick="setFontSize(20)">Аа 20px — очень большой</button>
-          </div>
-        </div>
-        <button class="rh-btn run-btn" id="runStopBtn" onclick="toggleRunStop()"><i class="pb-icon" data-flaticon="play"></i> Запустить</button>
-      </div>
-    </div>
-    <div class="compiler-wrap">
-      <div class="editor-area">
-        <div class="editor-gutter" id="gutter"></div>
-        <div class="editor-wrap">
-          <div class="editor-highlight" id="editorHighlight" aria-hidden="true"></div>
-          <textarea class="editor-input" id="codeEditor" spellcheck="false" autocorrect="off" autocapitalize="off"
-            oninput="onEditorInput()"
-            onkeydown="handleKeyDown(event)"
-            onscroll="syncScroll()"># Моя первая программа
-print("Hello, World!")
-</textarea>
-        </div>
-      </div>
-      <div class="output-area">
-        <div class="output-header">
-          <span>Вывод (Python Shell)</span>
-          <span class="output-status" id="outputStatus"></span>
-        </div>
-        <div class="output-body" id="output">
-          <span class="out-hint">Нажми <i class="pb-icon" data-flaticon="play"></i> Запустить (или Ctrl+Enter), чтобы увидеть результат</span>
-        </div>
-      </div>
-    </div>
-  </div>
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
 
 </div>
 
-<script src="https://skulpt.org/js/skulpt.min.js" type="text/javascript"></script>
-<script src="https://skulpt.org/js/skulpt-stdlib.js" type="text/javascript"></script>
-<script src="../скрипты/python-progress.js?v=2026-11-15-v3"></script>
-<script src="../скрипты/python-basics.js?v=20261201-py6"></script>
+<script src="../скрипты/python-progress.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
 </body>
 </html>

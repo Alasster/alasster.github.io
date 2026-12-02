@@ -263,6 +263,7 @@
       try { return localStorage.getItem(`py-editor-v1:${owner}:L${lesson}`) ?? (owner === 'guest' ? localStorage.getItem(`py_code_L${lesson}`) : null); }
       catch (_) { return null; }
     },
+    owner() { return owner; },
     edit(code) {
       try { localStorage.setItem(`py-editor-v1:${owner}:L${lesson}`, code); } catch (_) {}
       if (!active) return;

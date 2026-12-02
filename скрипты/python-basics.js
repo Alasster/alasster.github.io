@@ -468,7 +468,7 @@ function initContentWidgets() {
     header.innerHTML = `
       <span class="code-block-lang">${langText}</span>
       <div class="code-block-actions">
-        <button class="run-inline-btn" onclick="runCodeFromBlock('${pre.id}', ${!isErrorExample})" title="Отправить этот код в компилятор справа"><i class="pb-icon" data-flaticon="play"></i> В редактор</button>
+        <button class="run-inline-btn" onclick="runCodeFromBlock('${pre.id}', ${!isErrorExample})" title="Открыть этот код в Python мастерской"><i class="pb-icon" data-flaticon="play"></i> В редактор</button>
         <button class="copy-btn" onclick="copyCode(this, '${pre.id}')">Копировать</button>
       </div>
     `;
@@ -565,6 +565,7 @@ function startTaskInEditor(taskNum, taskText, taskId) {
   onEditorInput();
   ta.focus();
   ta.setSelectionRange(ta.value.length, ta.value.length);
+  window.PythonLessonStudio?.focus();
 }
 
 function copyCode(btn, preId) {
@@ -595,6 +596,7 @@ function runCodeFromBlock(preId, autoRun = true) {
     runCode();
   } else {
     ta.focus();
+    window.PythonLessonStudio?.focus();
   }
 }
 
@@ -843,6 +845,7 @@ function clearErrorHighlight() {
 }
 
 function updateGutter() {
+  if (window.PythonLessonStudio) { PythonLessonStudio.sync(); return; }
   const ta = document.getElementById("codeEditor");
   const g = document.getElementById("gutter");
   if (!ta || !g) return;
@@ -855,6 +858,7 @@ function updateGutter() {
 }
 
 function syncScroll() {
+  if (window.PythonLessonStudio) return;
   const ta = document.getElementById("codeEditor");
   const hl = document.getElementById("editorHighlight");
   const g = document.getElementById("gutter");
@@ -869,6 +873,7 @@ function escHtml(s) {
 }
 
 function highlight() {
+  if (window.PythonLessonStudio) return;
   const ta = document.getElementById("codeEditor");
   const hl = document.getElementById("editorHighlight");
   if (!ta || !hl) return;
@@ -1245,6 +1250,7 @@ function stopCodeExecution() {
 }
 
 async function runCode() {
+  if (window.PythonLessonStudio) { PythonLessonStudio.run(); return; }
   window.PythonProgress?.flush();
   const ta = document.getElementById("codeEditor");
   const outEl = document.getElementById("output");
@@ -1441,13 +1447,15 @@ window.quiz = quiz;
 // ── INITIALIZATION ──
 function initPythonBasicsApp() {
   initNavigation();
+  loadVfsFromStorage();
+  window.PythonLessonStudio?.init(currentLesson);
   window.PythonProgress?.init(currentLesson.num);
   initContentWidgets();
-  initCompilerPanel();
+  if (!window.PythonLessonStudio) initCompilerPanel();
   initDivider();
   updateGutter();
   highlight();
-  initPyodide();
+  if (!window.PythonLessonStudio) initPyodide();
 }
 
 if (document.readyState === "loading") {

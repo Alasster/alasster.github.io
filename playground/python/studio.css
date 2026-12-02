@@ -241,6 +241,17 @@ body.is-pip #workspace{height:calc(100dvh - 58px);padding:6px 12px 12px 42px}
 *::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--accent) 58%,transparent);border:2px solid transparent;background-clip:content-box}
 *::-webkit-scrollbar-thumb:active{background:color-mix(in srgb,var(--accent) 80%,transparent);border:2px solid transparent;background-clip:content-box}
 
+/* Compact header for the workshop embedded in a lesson. */
+body.is-embedded .studio-header{height:64px;padding:0 16px;gap:10px}
+body.is-embedded .studio-header h1{font-size:18px}
+body.is-embedded .studio-header p,body.is-embedded .home-button,body.is-embedded .account-control{display:none}
+body.is-embedded #workspace{height:calc(100dvh - 64px);padding:8px 12px 14px 40px}
+body.is-embedded.is-guest #workspace{padding-left:12px}
+body.is-embedded .sidebar-toggle{left:5px;top:76px}
+body.is-embedded .header-actions{gap:10px}
+body.is-embedded #saveStatus{display:none}
+body.is-embedded-desktop:not(.is-pip) #pipStudioBtn{display:inline-flex!important}
+
 /* Prevent focus zoom on mobile while keeping code, highlighting and gutter aligned. */
 @media (max-width:900px), (hover:none) and (pointer:coarse){
   input,textarea,select{font-size:max(16px,1em)}
@@ -250,3 +261,4 @@ body.is-pip #workspace{height:calc(100dvh - 58px);padding:6px 12px 12px 42px}
   }
   input.tab-name-input,#liveInput{font-size:16px}
 }
+body.is-embedded-desktop #codeEditor,body.is-embedded-desktop #editorHighlight,body.is-embedded-desktop #gutter{font-size:var(--editor-font-size);line-height:var(--editor-line-height)}

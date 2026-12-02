@@ -14,6 +14,57 @@ const isText=p=>!p || !/\.py$/i.test(p.name);
 let localOK = true, syncing = false, syncTimer, refreshBusy = false, paintScheduled = false, fileEditing = null;
 const key = () => `python-studio-v2:${owner}`;
 const active = () => projects.find(p => p.id === activeId);
+const lessonSubscribers = new Set();
+let lessonNoticeQueued = false;
+let lessonPaused = false;
+function publishLessonState() {
+  if (!lessonSubscribers.size || lessonNoticeQueued) return;
+  lessonNoticeQueued = true;
+  queueMicrotask(() => {
+    lessonNoticeQueued = false;
+    const p = active();
+    if (p) for (const callback of lessonSubscribers) callback({owner, project:p.id, code:p.code});
+  });
+}
+window.PythonStudio = {
+  ready: false,
+  get owner() { return owner; },
+  subscribe(callback) { lessonSubscribers.add(callback); return () => lessonSubscribers.delete(callback); },
+  setLessonCode(number, code, lessonFiles = {}) {
+    if (!Number.isInteger(number) || number < 1 || number > 17 || typeof code !== 'string' || encoder.encode(code).length > LIMITS.code) throw Error('Некорректный код урока');
+    const storageKey = `python-studio-lesson:${owner}:${number}`;
+    const projectId = readStorage(storageKey);
+    let p = projects.find(item => item.id === projectId && !item.deleted);
+    if (!p) {
+      const files = Object.fromEntries(Object.entries(lessonFiles).filter(([name, value]) => validPath(name) && typeof value === 'string').map(([name, value]) => [name, packText(value)]));
+      p = newProject(code, `Урок ${number}.py`, files);
+      if (!p) throw Error('Нет места для нового проекта урока');
+      try { backingStore().setItem(storageKey, p.id); } catch (_) {}
+    } else {
+      if (runs.has(p.id) && p.code !== code) stop(p);
+      const needsSave = p.archived || p.code !== code;
+      p.archived = false;
+      if (needsSave) { p.code = code; changed(p); }
+      activeId = p.id;
+      render();
+    }
+    saveLocal();
+    return p.id;
+  },
+  run: () => runActive(),
+  focus: () => editor.focus({preventScroll:true}),
+  flush: () => saveLocal(),
+  pause() {
+    for (const p of projects) stop(p);
+    clearEngines(); saveLocal(); lessonPaused = true; generation++;
+    clearTimeout(localTimer); clearTimeout(syncTimer);
+  },
+  async resume() {
+    lessonPaused = false;
+    await loadOwner(owner);
+    refreshAccount();
+  }
+};
 const state = p => { if (!views.has(p.id)) views.set(p.id, { output:'', status:'Готово', error:null, line:null, scroll:0 }); return views.get(p.id); };
 const button = (text, action, label) => { const b=document.createElement('button'); b.type='button'; b.textContent=text; if(label)b.setAttribute('aria-label',label); b.onclick=action; return b; };
 const dateText = stamp => new Intl.DateTimeFormat('ru-RU', {timeZone:'Asia/Qyzylorda',dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp));
@@ -46,6 +97,7 @@ async function readWorkspace(storageKey){try{const db=await database();return aw
 async function writeWorkspace(storageKey,data){const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('workspaces','readwrite');tx.objectStore('workspaces').put(data,storageKey);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
 
 function saveLocal() {
+  if (lessonPaused) return;
   clearTimeout(localTimer);localPending=false;
   const data=structuredClone({projects,activeId,stamp:Date.now()}),storageKey=key(),sequence=++storageSequence;
   if (isGuest()) {
@@ -113,6 +165,7 @@ function paintSave() {
   syncGuestSettingsUI();
 }
 function changed(p) {
+  publishLessonState();
   p.updated_at=new Date().toISOString(); p.dirty=true; p.revision=(p.revision||0)+1; delete p.blocked;
   localPending=true;clearTimeout(localTimer);localTimer=setTimeout(saveLocal,180);paintSave();scheduleSync();
 }
@@ -222,6 +275,7 @@ function select(projectId){if(activeId===projectId){runs.get(projectId)?.game?.s
 function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;if(isGuest())p.deleted=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
 function paintFiles(){if(!$('vfsBar'))return;const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
 function render(){
+  publishLessonState();
   const p=active();if(!p)return;history(p);
   const same=editor.dataset.project===p.id,selection=[editor.selectionStart,editor.selectionEnd],scroll=editor.scrollTop;
   if(editor.value!==p.code)editor.value=p.code;
@@ -357,14 +411,14 @@ async function showHistory(p){
 }
 const projectPayload=p=>Object.fromEntries(['name','code','files','stdin','batchMode','fontSize','timeLimit','split','archived','deleted'].map(k=>[k,p[k]]));
 async function request(path,options={}){return fetch(base+path,{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(15000),...options});}
-function scheduleSync(delay=800){clearTimeout(syncTimer);if(owner!=='guest')syncTimer=setTimeout(syncCloud,delay);}
+function scheduleSync(delay=800){clearTimeout(syncTimer);if(!lessonPaused&&owner!=='guest')syncTimer=setTimeout(syncCloud,delay);}
 function conflict(p,remote){
   const copy=normalize(p,true);copy.name=('Локальная копия '+p.name).slice(0,180);copy.archived=false;projects.push(copy);if(activeId===p.id)activeId=copy.id;
   const index=projects.indexOf(p);if(remote)projects[index]=normalize({...remote,dirty:false});else projects.splice(index,1);
   notice('Работа изменена на другом устройстве. Твой вариант сохранён отдельной вкладкой — ничего не затёрто.');
 }
 async function syncCloud(){
-  if(syncing||owner==='guest'||!base)return;syncing=true;paintSave();const g=generation,currentOwner=owner;
+  if(lessonPaused||syncing||owner==='guest'||!base)return;syncing=true;paintSave();const g=generation,currentOwner=owner;
   try{
     for(const p of [...projects]){
       if(!p.dirty||p.blocked)continue;const revision=p.revision,body=JSON.stringify({user_id:Number(currentOwner),version:p.version,project:projectPayload(p)});
@@ -381,7 +435,7 @@ async function syncCloud(){
   finally{syncing=false;paintSave();if(g===generation&&projects.some(p=>p.dirty&&!p.blocked))scheduleSync(15000);}
 }
 async function refreshAccount(){
-  if(refreshBusy||!base)return;refreshBusy=true;const g=generation;
+  if(lessonPaused||refreshBusy||!base)return;refreshBusy=true;const g=generation;
   try{
     const response=await request('/api/me');if(g!==generation)return;
     if(!response.ok&&response.status!==401)throw Error('offline');
@@ -474,9 +528,17 @@ if($('accountLogoutBtn'))$('accountLogoutBtn').onclick=async()=>{
 if (new URLSearchParams(location.search).get('pip') === '1') {
   document.body.classList.add('is-pip');
 }
+if (new URLSearchParams(location.search).get('embedded') === '1') {
+  document.body.classList.add('is-embedded');
+}
 let studioPipWin = null;
 if ($('pipStudioBtn')) {
   $('pipStudioBtn').onclick = async () => {
+    if (window.parent !== window && window.parent.PythonLessonStudio) {
+      try { await window.parent.PythonLessonStudio.openPip(); }
+      catch (_) { notice('Не удалось открыть PiP. Разреши всплывающие окна и попробуй ещё раз.'); }
+      return;
+    }
     try { saveLocal(); } catch (_) {}
     const pipUrl = new URL('./index.html?pip=1', location.href).href;
     if ('documentPictureInPicture' in window) {
@@ -590,9 +652,9 @@ divider.onpointerdown=event=>{divider.setPointerCapture(event.pointerId);divider
 divider.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const p=active();p.split=Math.max(25,Math.min(80,p.split+(event.key==='ArrowUp'?-5:5)));changed(p);render();};
 window.addEventListener('focus',refreshAccount);window.addEventListener('online',()=>{refreshAccount();scheduleSync(0);});window.addEventListener('storage',event=>{if(event.key==='alasster_auth_user'||event.key==='alasster_logged_in')refreshAccount();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(localPending)saveLocal();scheduleSync(0);}else refreshAccount();});
-window.addEventListener('beforeunload',event=>{if(localPending)saveLocal();if(!localOK||projects.some(p=>p.dirty&&owner!=='guest')){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(lessonPaused)return;if(localPending)saveLocal();if(!localOK||projects.some(p=>p.dirty&&owner!=='guest')){event.preventDefault();event.returnValue='';}});
 $('workspace').inert=true;$('addTab').disabled=true;if($('openLibrary'))$('openLibrary').disabled=true;
-loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
+loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;window.PythonStudio.ready=true;if(window.parent!==window)window.parent.PythonLessonStudio?.connect(window);connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
 $('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};
 
