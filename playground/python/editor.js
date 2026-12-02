@@ -277,6 +277,7 @@ function answer(p,value,eof=false){const run=runs.get(p.id);if(!run?.waiting)ret
 function prewarm(){
   const p=active();
   if(!isText(p)&&/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code||''))prewarmGame();
+  if(!isText(p))inputService().catch(()=>{});
   if(warmWorker||cachedEngines.has(activeId)||runs.size||isText(p))return;
   warmWorker=new Worker('./runner.js');const worker=warmWorker;
   worker.onmessage=e=>{if(e.data.type==='fatal'){worker.terminate();if(warmWorker===worker)warmWorker=null;}};
@@ -318,7 +319,10 @@ async function runActive(){
     if(/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code)){
       run.game=launchGame(payload,data=>handle(p,run,data),()=>stop(p));
     }else{
-      await registerRun(run.token);if(runs.get(p.id)!==run){navigator.serviceWorker.controller.postMessage({type:'cancel',token:run.token});return;}
+      if(/\binput\s*\(/.test(p.code)){
+        await registerRun(run.token);
+        if(runs.get(p.id)!==run){navigator.serviceWorker.controller.postMessage({type:'cancel',token:run.token});return;}
+      }
       run.worker=cachedEngines.get(p.id)||warmWorker||new Worker('./runner.js');cachedEngines.delete(p.id);if(run.worker===warmWorker)warmWorker=null;
       run.worker.onmessage=e=>handle(p,run,e.data);run.worker.onerror=e=>handle(p,run,{type:'fatal',message:e.message});run.worker.postMessage({type:'run',...payload});
     }

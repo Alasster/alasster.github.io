@@ -74,7 +74,11 @@ function stdin() {
 }
 function boot() {
   return bootPromise ||= (async () => {
-    py = await loadPyodide({ indexURL: new URL('./vendor/pyodide/', self.location.href).href });
+    const [loadedPy, runtime] = await Promise.all([
+      loadPyodide({ indexURL: new URL('./vendor/pyodide/', self.location.href).href }),
+      fetch('./runtime.py').then(r => r.text())
+    ]);
+    py = loadedPy;
     py.setStdout({ write: bytes => write(bytes, 'stdout') });
     py.setStderr({ write: bytes => write(bytes, 'stderr') });
     py.FS.mkdir('/workspace'); py.FS.chdir('/workspace');
@@ -91,7 +95,6 @@ function boot() {
       return result;
     };
     installMetadataGuards(checkpoint);
-    const runtime = await (await fetch('./runtime.py')).text();
     await py.runPythonAsync(runtime);
     send({ type: 'booted', version: py.runPython('sys.version.split()[0]') });
   })();
