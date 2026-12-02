@@ -19,7 +19,7 @@ export function errorExplanation(error) {
   if(type==='NameError') {
     const name=q[0]||'', builtins=['print','input','int','float','str','len','range','list','sum','max','min'];
     const suggestion=errorSuggestion(error);
-    if(suggestion)return `Название «${name}» не найдено. Возможно, ты имел в виду «${suggestion}».`;
+    if(suggestion)return `Функция «${name}» не найдена. Возможно, ты имел в виду «${suggestion}».`;
     if(builtins.includes(name.toLowerCase()) && name!==name.toLowerCase()) return `Напиши ${name.toLowerCase()} вместо ${name}: здесь важен размер букв.`;
     if(/[а-яё]/i.test(name)&&/[a-z]/i.test(name)) return `В названии «${name}» смешаны русские и английские буквы. Проверь раскладку клавиатуры.`;
     return `Название «${name}» не найдено. Проверь его написание и создай значение до этой строки.`;
@@ -66,7 +66,7 @@ export function errorExplanation(error) {
     if(m.includes('unsupported operand')||m.includes('concatenate')||m.includes('not supported between')) return 'Это действие не подходит для этих значений. Проверь, где у тебя число, а где текст; input() всегда возвращает текст.';
     return 'Команда получила значение неподходящего вида. Проверь, что ей нужно: число, текст или список.';
   }
-  if(type==='AttributeError') {const missing=message.match(/has no attribute ['"]([^'"]+)['"]/i)?.[1]||q.at(-1)||'?';return `У этого значения нет действия или свойства «${missing}». Проверь название и само значение перед точкой.`;}
+  if(type==='AttributeError') {const missing=message.match(/has no attribute ['"]([^'"]+)['"]/i)?.[1]||q.at(-1)||'?';const suggestion=errorSuggestion(error);if(suggestion)return `Функция «${missing}» не найдена. Возможно, ты имел в виду «${suggestion}».`;return `У этого значения нет действия или свойства «${missing}». Проверь название и само значение перед точкой.`;}
   if(type==='ModuleNotFoundError'||type==='ImportError') return 'Не удалось подключить библиотеку. Проверь её имя. Свой файл .py можно добавить через «Добавить файлы»; другие библиотеки здесь могут быть недоступны.';
   if(type==='FileNotFoundError') return 'Файл не найден. Добавь его через «Добавить файлы» или проверь имя, папку и размер букв.';
   if(type==='FileExistsError') return 'Файл с таким именем уже есть. Выбери другое имя; режим x создаёт только новые файлы.';
