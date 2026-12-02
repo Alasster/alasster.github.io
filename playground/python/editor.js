@@ -99,7 +99,14 @@ function paintSave() {
   }
   const guest = isGuest();
   document.body.classList.toggle('is-guest', guest);
-  if (guest) toggleSidebar(false);
+  if (guest) {
+    toggleSidebar(false);
+    document.documentElement.dataset.style = 'default';
+    const cur = active();
+    if (cur && cur.timeLimit !== 10) cur.timeLimit = 10;
+  } else {
+    try { applyStyle(localStorage.getItem('python-studio-style') || 'default'); } catch (_) {}
+  }
   if ($('guestSettingsControl')) $('guestSettingsControl').hidden = !guest;
   if ($('libraryDetails')) { $('libraryDetails').hidden = guest; if (guest) $('libraryDetails').open = false; }
   if ($('projectCreateSection')) $('projectCreateSection').hidden = guest;
