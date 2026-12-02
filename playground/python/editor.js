@@ -454,6 +454,53 @@ if($('accountLogoutBtn'))$('accountLogoutBtn').onclick=async()=>{
   }
   await refreshAccount();
 };
+if (new URLSearchParams(location.search).get('pip') === '1') {
+  document.body.classList.add('is-pip');
+}
+let studioPipWin = null;
+if ($('pipStudioBtn')) {
+  $('pipStudioBtn').onclick = async () => {
+    saveLocal();
+    const pipUrl = new URL('./index.html?pip=1', location.href).href;
+    if ('documentPictureInPicture' in window) {
+      if (studioPipWin && !studioPipWin.closed) { studioPipWin.focus(); return; }
+      try {
+        const pip = await window.documentPictureInPicture.requestWindow({ width: 560, height: 680 });
+        studioPipWin = pip;
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#e9ecf4';
+        pip.document.title = 'Python мастерская';
+        const st = pip.document.createElement('style');
+        st.textContent = `html,body{margin:0;width:100%;height:100%;overflow:hidden;background:${bg}}iframe{width:100%;height:100%;border:0;display:block}`;
+        pip.document.head.append(st);
+        try {
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const k = sessionStorage.key(i);
+            if (k) pip.sessionStorage.setItem(k, sessionStorage.getItem(k));
+          }
+        } catch (_) {}
+        const frame = pip.document.createElement('iframe');
+        frame.src = pipUrl;
+        frame.allow = 'autoplay; fullscreen; clipboard-read; clipboard-write';
+        frame.allowFullscreen = true;
+        pip.document.body.append(frame);
+        pip.addEventListener('pagehide', () => {
+          studioPipWin = null;
+          try {
+            const gKey = 'python-studio-v2:guest';
+            const updated = pip.sessionStorage.getItem(gKey);
+            if (updated) sessionStorage.setItem(gKey, updated);
+          } catch (_) {}
+          if (isGuest()) loadOwner('guest');
+          else refreshAccount();
+        }, { once: true });
+        return;
+      } catch (_) {
+        studioPipWin = null;
+      }
+    }
+    window.open(pipUrl, 'python-studio-pip', 'popup,width=560,height=680');
+  };
+}
 document.addEventListener('click',e=>{if(!e.target.closest('.account-control'))closeAccountMenu();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('accountMenu')&&!$('accountMenu').hidden){closeAccountMenu();$('accountButton').focus();}});
 const divider=$('paneDivider');let splitRaf=0,splitY=0;function splitAt(clientY){splitY=clientY;if(splitRaf)return;splitRaf=requestAnimationFrame(()=>{splitRaf=0;const p=active(),rect=$('panes').getBoundingClientRect();p.split=Math.max(25,Math.min(80,(splitY-rect.top)/rect.height*100));$('panes').style.setProperty('--split',p.split+'%');divider.setAttribute('aria-valuenow',Math.round(p.split));});}

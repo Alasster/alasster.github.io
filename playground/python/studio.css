@@ -29,7 +29,15 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 :root[data-theme="dark"] .game-minimized-pill{background:#242a38;border-color:#ffffff16;box-shadow:2px 2px 5px #11141d,-1.5px -1.5px 4px #2c3345}
 :root[data-theme="dark"] .game-dock-close:hover{background:#ffffff14;color:#ff7b97}
 
-.header-actions{display:flex;align-items:center;gap:18px}
+.header-actions{display:flex;align-items:center;gap:14px}
+.pip-button{width:42px;height:42px;border-radius:14px;background:var(--bg);box-shadow:var(--raised);color:var(--accent)}
+.pip-button:hover{background:var(--bg);box-shadow:var(--pressed)}
+body.is-pip .studio-header{height:58px;padding:0 16px;gap:10px}
+body.is-pip .studio-header h1{font-size:17px}
+body.is-pip .studio-header p,body.is-pip #pipStudioBtn,body.is-pip #saveStatus{display:none}
+body.is-pip .home-button,body.is-pip #accountButton.is-logged{width:34px;height:34px;border-radius:11px;font-size:14px}
+body.is-pip .sidebar-toggle{left:8px;top:70px;width:30px}
+body.is-pip #workspace{height:calc(100dvh - 58px);padding:6px 12px 12px 42px}
 .account-control{position:relative}
 .account-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:75;min-width:220px;padding:10px;border:1px solid #ffffffc8;border-radius:18px;background:#f4f6fb;box-shadow:8px 12px 32px #4c577a2b;display:grid;gap:4px}
 .account-menu[hidden]{display:none}
