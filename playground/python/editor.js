@@ -460,7 +460,7 @@ if (new URLSearchParams(location.search).get('pip') === '1') {
 let studioPipWin = null;
 if ($('pipStudioBtn')) {
   $('pipStudioBtn').onclick = async () => {
-    saveLocal();
+    try { saveLocal(); } catch (_) {}
     const pipUrl = new URL('./index.html?pip=1', location.href).href;
     if ('documentPictureInPicture' in window) {
       if (studioPipWin && !studioPipWin.closed) { studioPipWin.focus(); return; }
@@ -498,7 +498,8 @@ if ($('pipStudioBtn')) {
         studioPipWin = null;
       }
     }
-    window.open(pipUrl, 'python-studio-pip', 'popup,width=560,height=680');
+    const popup = window.open(pipUrl, 'python-studio-pip', 'popup,width=560,height=680');
+    if (!popup) notice('Разрешите всплывающие окна в браузере, чтобы открыть отдельное окно.');
   };
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.account-control'))closeAccountMenu();});
