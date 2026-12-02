@@ -42,6 +42,12 @@ def studio_error(exc, source, filename):
     text = lines[line - 1] if line and file == filename and line <= len(lines) else (
         getattr(exc, 'text', None) or (linecache.getline(file, line) if line else '') or (frame.line if frame else ''))
     text = text.rstrip('\r\n')
+    if isinstance(exc, IndentationError) and not text.strip():
+        ref = re.search(r'on line (\d+)', str(exc))
+        if ref:
+            ref_line = int(ref.group(1))
+            if 1 <= ref_line <= len(lines):
+                line = ref_line
     if isinstance(exc, SyntaxError):
         column = max(0, (exc.offset or 1) - 1)
         end_column = max(column + 1, (exc.end_offset or column + 2) - 1)

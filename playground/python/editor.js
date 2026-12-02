@@ -1,4 +1,4 @@
-import { LIMITS, encoder, id, datedName, validPath, toBase64, fromBase64, packText, errorExplanation, highlightPython, errorSuggestion, errorExcerpt } from './core.js?v=20261202-err1';
+import { LIMITS, encoder, id, datedName, validPath, toBase64, fromBase64, packText, errorExplanation, highlightPython, errorSuggestion, errorExcerpt } from './core.js?v=20261202-err2';
 import { launchGame, prewarmGame, GAME_EXAMPLE } from './game-launcher.js';
 
 const $ = name => document.getElementById(name);
