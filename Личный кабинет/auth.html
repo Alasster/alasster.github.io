@@ -39,9 +39,9 @@
           <div class="auth-view is-active" data-auth-view="login" aria-labelledby="login-title">
             <h2 id="login-title">Вход в аккаунт</h2>
             <div class="alert alert-error" data-auth-alert="login" role="alert" hidden></div>
-            <form id="login-form" novalidate>
-              <input class="field" id="login-username" name="username" type="email" autocomplete="username" aria-label="Email" required autofocus placeholder="Введите email">
-              <input class="field" id="login-password" name="password" type="password" autocomplete="current-password" aria-label="Пароль" required placeholder="Введите пароль">
+            <form id="login-form" novalidate autocomplete="off" data-lpignore="true" data-1p-ignore>
+              <input class="field" id="login-username" name="username" type="email" autocomplete="off" data-lpignore="true" data-1p-ignore autocapitalize="none" spellcheck="false" aria-label="Email" required autofocus placeholder="Введите email">
+              <input class="field" id="login-password" name="password" type="password" autocomplete="off" data-lpignore="true" data-1p-ignore aria-label="Пароль" required placeholder="Введите пароль">
               <button class="button button-primary" id="login-submit" type="submit">Войти в кабинет</button>
               <div class="auth-forgot-row">
                 <button class="auth-link-forgot" type="button" data-auth-switch="reset">Забыли пароль?</button>
