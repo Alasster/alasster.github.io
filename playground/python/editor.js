@@ -4,6 +4,7 @@ import { launchGame, prewarmGame, GAME_EXAMPLE } from './game-launcher.js';
 const $ = name => document.getElementById(name);
 const editor = $('codeEditor');
 const runs = new Map(), undo = new Map(), views = new Map();
+const FONT_SIZES = [13, 15, 17, 20, 24, 28, 32, 36, 40, 44, 50];
 let projects = [], userProjects = [], activeId = '', owner = 'guest', user = null, base = '', generation = 0;
 const ICONS={plus:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',folder:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',clip:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',cross:'<i data-flaticon="cross" aria-hidden="true"></i>'};
 let storageSequence=0, localTimer, localPending=false, editorPaintQueued=false;
@@ -96,8 +97,13 @@ function paintSave() {
     accBtn.classList.remove('is-logged');
     if ($('accountMenu')) { $('accountMenu').hidden = true; accBtn.setAttribute('aria-expanded', 'false'); }
   }
-  if($('libraryDetails')){$('libraryDetails').hidden=isGuest();if(isGuest())$('libraryDetails').open=false;}
-  if($('projectCreateSection'))$('projectCreateSection').hidden=isGuest();
+  const guest = isGuest();
+  document.body.classList.toggle('is-guest', guest);
+  if (guest) toggleSidebar(false);
+  if ($('guestSettingsControl')) $('guestSettingsControl').hidden = !guest;
+  if ($('libraryDetails')) { $('libraryDetails').hidden = guest; if (guest) $('libraryDetails').open = false; }
+  if ($('projectCreateSection')) $('projectCreateSection').hidden = guest;
+  syncGuestSettingsUI();
 }
 function changed(p) {
   p.updated_at=new Date().toISOString(); p.dirty=true; p.revision=(p.revision||0)+1; delete p.blocked;
@@ -502,7 +508,71 @@ if ($('pipStudioBtn')) {
     if (!popup) notice('Разрешите всплывающие окна в браузере, чтобы открыть отдельное окно.');
   };
 }
-document.addEventListener('click',e=>{if(!e.target.closest('.account-control'))closeAccountMenu();});
+function syncGuestSettingsUI() {
+  const menu = $('guestSettingsMenu');
+  if (!menu) return;
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const style = document.documentElement.dataset.style || 'default';
+  const p = active();
+  menu.querySelectorAll('[data-gs-theme]').forEach(b => b.classList.toggle('is-active', b.dataset.gsTheme === theme));
+  menu.querySelectorAll('[data-gs-style]').forEach(b => b.classList.toggle('is-active', b.dataset.gsStyle === style));
+  if (p) {
+    if ($('gsFontVal')) $('gsFontVal').textContent = p.fontSize + ' px';
+    if ($('gsFontDec')) $('gsFontDec').disabled = p.fontSize <= FONT_SIZES[0];
+    if ($('gsFontInc')) $('gsFontInc').disabled = p.fontSize >= FONT_SIZES[FONT_SIZES.length - 1];
+    menu.querySelectorAll('[data-gs-time]').forEach(b => b.classList.toggle('is-active', Number(b.dataset.gsTime) === p.timeLimit));
+  }
+}
+function closeGuestSettings() {
+  if ($('guestSettingsMenu')) {
+    $('guestSettingsMenu').hidden = true;
+    $('guestSettingsBtn')?.setAttribute('aria-expanded', 'false');
+  }
+}
+if ($('guestSettingsBtn') && $('guestSettingsMenu')) {
+  $('guestSettingsBtn').onclick = e => {
+    e.stopPropagation();
+    closeAccountMenu();
+    const open = $('guestSettingsMenu').hidden;
+    $('guestSettingsMenu').hidden = !open;
+    $('guestSettingsBtn').setAttribute('aria-expanded', String(open));
+    if (open) syncGuestSettingsUI();
+  };
+  $('guestSettingsMenu').querySelectorAll('[data-gs-theme]').forEach(btn => {
+    btn.onclick = () => {
+      const mode = btn.dataset.gsTheme === 'dark' ? 'dark' : 'light';
+      applyTheme(mode);
+      try { localStorage.setItem('python-studio-theme', mode); } catch (_) {}
+      syncGuestSettingsUI();
+    };
+  });
+  $('guestSettingsMenu').querySelectorAll('[data-gs-style]').forEach(btn => {
+    btn.onclick = () => {
+      const preset = btn.dataset.gsStyle;
+      applyStyle(preset);
+      try { localStorage.setItem('python-studio-style', preset); } catch (_) {}
+      syncGuestSettingsUI();
+    };
+  });
+  $('guestSettingsMenu').querySelectorAll('[data-gs-time]').forEach(btn => {
+    btn.onclick = () => {
+      const p = active(); if (!p) return;
+      p.timeLimit = Number(btn.dataset.gsTime);
+      changed(p); render(); syncGuestSettingsUI();
+    };
+  });
+  const stepFont = delta => {
+    const p = active(); if (!p) return;
+    const i = FONT_SIZES.indexOf(p.fontSize);
+    const nextIdx = Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? 1 : i) + delta));
+    p.fontSize = FONT_SIZES[nextIdx];
+    changed(p); render(); syncGuestSettingsUI();
+  };
+  if ($('gsFontDec')) $('gsFontDec').onclick = () => stepFont(-1);
+  if ($('gsFontInc')) $('gsFontInc').onclick = () => stepFont(1);
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.account-control'))closeAccountMenu();if(!e.target.closest('.guest-settings-control'))closeGuestSettings();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('guestSettingsMenu')&&!$('guestSettingsMenu').hidden){closeGuestSettings();$('guestSettingsBtn')?.focus();}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('accountMenu')&&!$('accountMenu').hidden){closeAccountMenu();$('accountButton').focus();}});
 const divider=$('paneDivider');let splitRaf=0,splitY=0;function splitAt(clientY){splitY=clientY;if(splitRaf)return;splitRaf=requestAnimationFrame(()=>{splitRaf=0;const p=active(),rect=$('panes').getBoundingClientRect();p.split=Math.max(25,Math.min(80,(splitY-rect.top)/rect.height*100));$('panes').style.setProperty('--split',p.split+'%');divider.setAttribute('aria-valuenow',Math.round(p.split));});}
 divider.onpointerdown=event=>{divider.setPointerCapture(event.pointerId);divider.onpointermove=e=>splitAt(e.clientY);divider.onpointerup=()=>{divider.onpointermove=null;changed(active());};};

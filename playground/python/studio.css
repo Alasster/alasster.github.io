@@ -32,6 +32,32 @@ dialog{color:var(--ink);background:#edf0f7;border:1px solid #fff;border-radius:2
 .header-actions{display:flex;align-items:center;gap:14px}
 .pip-button{width:34px;height:34px;border:0;border-radius:10px;background:transparent;box-shadow:none;color:var(--muted)}
 .pip-button:hover{background:transparent;box-shadow:none;color:var(--accent)}
+body.is-guest #sidebarToggle,body.is-guest #sidebar,body.is-guest #sidebarBackdrop{display:none!important}
+body.is-guest #workspace{padding-left:28px}
+body.is-pip.is-guest #workspace{padding-left:12px}
+@media(max-width:650px){body.is-guest #workspace{padding-left:12px}}
+.guest-settings-control{position:relative}
+.guest-settings-menu{position:absolute;right:0;top:calc(100% + 10px);z-index:76;width:248px;padding:12px;border:1px solid #ffffffc8;border-radius:18px;background:#f4f6fb;box-shadow:8px 12px 32px #4c577a2b;display:grid;gap:12px}
+.guest-settings-menu[hidden]{display:none}
+.gs-row{display:grid;gap:6px}
+.gs-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);padding:0 2px}
+.gs-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:12px;background:var(--bg);box-shadow:var(--pressed)}
+.gs-seg button{border:0;border-radius:9px;padding:6px 8px;background:transparent;color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer}
+.gs-seg button:hover{color:var(--ink)}
+.gs-seg button.is-active{background:#ffffff;color:var(--accent);box-shadow:1.5px 1.5px 4px #b9bfce66,-1.5px -1.5px 4px #ffffffd8}
+.gs-stepper{display:flex;align-items:center;justify-content:space-between;padding:4px 6px;border-radius:12px;background:var(--bg);box-shadow:var(--pressed)}
+.gs-stepper button{width:30px;height:28px;border:0;border-radius:8px;background:#ffffff;color:var(--ink);font-size:16px;font-weight:600;box-shadow:1.5px 1.5px 4px #b9bfce66,-1.5px -1.5px 4px #ffffffd8;cursor:pointer;display:grid;place-items:center}
+.gs-stepper button:hover{color:var(--accent)}
+.gs-stepper span{font-size:13.5px;font-weight:700;color:var(--ink);min-width:44px;text-align:center}
+.gs-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.gs-pills button{border:0;border-radius:9px;padding:6px 4px;background:var(--bg);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.gs-pills button:hover{color:var(--ink)}
+.gs-pills button.is-active{background:#dad7ef;color:var(--accent)}
+:root[data-theme="dark"] .guest-settings-menu{background:#232938;border-color:#ffffff18;box-shadow:0 14px 36px #00000077}
+:root[data-theme="dark"] .gs-seg button.is-active,
+:root[data-theme="dark"] .gs-stepper button{background:#2d3446;color:var(--accent);box-shadow:2px 2px 5px #11141d,-1.5px -1.5px 4px #353e54}
+:root[data-theme="dark"] .gs-stepper button{color:var(--ink)}
+:root[data-theme="dark"] .gs-pills button.is-active{background:#37335c;color:#cbc3ff}
 body.is-pip .studio-header{height:58px;padding:0 16px;gap:10px}
 body.is-pip .studio-header h1{font-size:17px}
 body.is-pip .studio-header p,body.is-pip #pipStudioBtn,body.is-pip #saveStatus{display:none}
