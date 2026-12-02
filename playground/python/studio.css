@@ -1,5 +1,7 @@
 @font-face{font-family:StudioIcons;src:url('../../стили/vendor/flaticon/uicons-regular-rounded.woff2') format('woff2');font-display:block}
 [data-flaticon]{display:inline-flex;font-style:normal;line-height:1;align-items:center;justify-content:center}
+/* PiP is a desktop action; keep settings and other header controls visible. */
+@media (max-width:900px), (hover:none) and (pointer:coarse){#pipStudioBtn{display:none!important}}
 [data-flaticon]::before{font-family:StudioIcons!important;font-style:normal;font-weight:400;-webkit-font-smoothing:antialiased}
 [data-flaticon=home]::before{content:'\f7b8'}[data-flaticon=settings-sliders]::before{content:'\fbd1'}[data-flaticon=play]::before{content:'\fa9e'}[data-flaticon=cross]::before{content:'\f4f7'}
 :root{--bg:#e9ecf4;--ink:#30394e;--muted:#7d8598;--accent:#6b5cce;--editor-font-size:15px;--editor-line-height:25px;--pressed:inset 6px 6px 15px #b9bfce75,inset -6px -6px 15px #ffffffb0;--raised:5px 5px 12px #bbc1cf80,-5px -5px 12px #ffffffd0}

@@ -5,6 +5,11 @@
 
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
+/* Hide desktop PiP actions on phones and tablets, including landscape. */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .neu-auth-pip-btn { display: none !important; }
+}
+
 :root {
   --page: #e7ebf3;
   --surface: #e7ebf3;
