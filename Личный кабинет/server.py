@@ -299,9 +299,20 @@ async def security_headers(request: Request, call_next):
 
         public_roots = {"index.html", "9 класс", "10 ЕМН", "10 ОГН", "11 класс", "Python основы", "скрипты", "стили", "Файлы"}
 
-        if (parts[0] not in public_roots or any(p.startswith(".") for p in parts)
+        # The lesson studio also runs under /site/. Expose only its browser assets,
+        # including the Python sources fetched by Pyodide, never preview/tests.
+        studio_path = relative.removeprefix("playground/python/") if relative.startswith("playground/python/") else None
+        studio_asset = studio_path is not None and (
+            studio_path in {"", "index.html", "editor.js", "core.js", "editor.css", "studio.css",
+                            "runner.js", "runtime.py", "input-service.js", "game.html",
+                            "game-frame.js", "game-launcher.js", "game_runtime.py"}
+            or studio_path.startswith("vendor/")
+        )
 
-                or Path(relative).suffix.lower() in {".py", ".sqlite3", ".db", ".sqlite", ".env", ".bak", ".bat", ".ps1"}):
+        if ((parts[0] not in public_roots and not studio_asset) or any(p.startswith(".") for p in parts)
+
+                or Path(relative).suffix.lower() in {".sqlite3", ".db", ".sqlite", ".env", ".bak", ".bat", ".ps1"}
+                or (Path(relative).suffix.lower() == ".py" and not studio_asset)):
 
             return Response(status_code=404)
 

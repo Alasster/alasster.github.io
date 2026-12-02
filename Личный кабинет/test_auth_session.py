@@ -70,6 +70,23 @@ class SessionPolicyTests(unittest.TestCase):
             res = asyncio.run(namespace['security_headers'](req, next_response))
             self.assertNotIn('set-cookie', res.headers)
 
+    def test_studio_assets_are_public_but_server_files_stay_private(self):
+        async def next_response(req):
+            return Response()
+        allowed = ('playground/python/', 'playground/python/index.html',
+                   'playground/python/runtime.py', 'playground/python/game_runtime.py',
+                   'playground/python/vendor/pyodide/pyodide.asm.wasm')
+        blocked = ('playground/python/preview.py', 'playground/python/tests/test_studio.py',
+                   'playground/python/ARCHITECTURE.txt', 'playground/python/.env',
+                   'playground/python/vendor/../preview.py', 'playground/python/vendor/cabinet.sqlite',
+                   'server.py', '.git/config')
+        for relative in allowed + blocked:
+            with self.subTest(path=relative):
+                req = request()
+                req.scope['path'] = '/site/' + relative
+                res = asyncio.run(namespace['security_headers'](req, next_response))
+                self.assertEqual(res.status_code, 200 if relative in allowed else 404)
+
 
 if __name__ == '__main__':
     unittest.main()
