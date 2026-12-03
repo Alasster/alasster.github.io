@@ -361,7 +361,7 @@ function prewarm(){
   worker.onmessage=e=>{if(e.data.type==='fatal'){worker.terminate();if(warmWorker===worker)warmWorker=null;}};
   worker.onerror=()=>{worker.terminate();if(warmWorker===worker)warmWorker=null;};worker.postMessage({type:'init'});
 }
-function clearEngines(){for(const worker of cachedEngines.values())worker.terminate();cachedEngines.clear();warmWorker?.terminate();warmWorker=null;}
+function clearEngines(keepWarm=false){for(const worker of cachedEngines.values())worker.terminate();cachedEngines.clear();if(!keepWarm){warmWorker?.terminate();warmWorker=null;}}
 function finish(p,run,reuse=false){
   clearTimeout(run.timer);clearTimeout(run.loadTimer);
   if(run.worker){
@@ -401,7 +401,12 @@ async function runActive(){
         await registerRun(run.token);
         if(runs.get(p.id)!==run){navigator.serviceWorker.controller.postMessage({type:'cancel',token:run.token});return;}
       }
-      run.worker=cachedEngines.get(p.id)||warmWorker||new Worker('./runner.js');cachedEngines.delete(p.id);if(run.worker===warmWorker)warmWorker=null;
+      let worker=cachedEngines.get(p.id);
+      if(worker)cachedEngines.delete(p.id);
+      else if(warmWorker){worker=warmWorker;warmWorker=null;}
+      else if(cachedEngines.size){const idleKey=cachedEngines.keys().next().value;worker=cachedEngines.get(idleKey);cachedEngines.delete(idleKey);}
+      else worker=new Worker('./runner.js');
+      run.worker=worker;
       run.worker.onmessage=e=>handle(p,run,e.data);run.worker.onerror=e=>handle(p,run,{type:'fatal',message:e.message});run.worker.postMessage({type:'run',...payload});
     }
   }catch(error){handle(p,run,{type:'fatal',message:error.message});}
@@ -464,7 +469,7 @@ async function refreshAccount(){
     const response=await request('/api/me');if(g!==generation)return;
     if(!response.ok&&response.status!==401)throw Error('offline');
     const next=response.ok?await response.json():null,nextOwner=next?String(next.id):'guest';user=next;
-    if(owner!==nextOwner){for(const p of projects)stop(p);clearEngines();saveLocal();for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close('cancel');fileEditing=null;$('fileContent').value='';notice('');generation++;await loadOwner(nextOwner);}
+    if(owner!==nextOwner){for(const p of projects)stop(p);clearEngines(true);saveLocal();for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close('cancel');fileEditing=null;$('fileContent').value='';notice('');generation++;await loadOwner(nextOwner);}
     if(next && !isEmbedded){const expected=generation,r=await request('/api/python-studio');if(expected!==generation)return;if(r.status===404){notice('Сохранения аккаунта ещё не установлены на этом сервере. Пока сохраняем в браузере.');return;}if(!r.ok)throw Error('offline');const data=await r.json();if(String(data.user_id)!==owner)throw Error('account');
       for(const remote of data.projects){const local=projects.find(p=>p.id===remote.id);if(!local)projects.push(normalize({...remote,dirty:false}));else if(local.dirty&&local.version!==remote.version)conflict(local,remote);else if(!local.dirty&&!runs.has(local.id)&&!document.querySelector('dialog[open]')){const i=projects.indexOf(local);projects[i]=normalize({...remote,dirty:false});}}
       if(!projects.some(p=>p.id===activeId&&!p.archived&&!p.deleted)){const next=projects.find(p=>!p.archived&&!p.deleted);if(next)activeId=next.id;else newProject();}saveLocal();render();scheduleSync();
@@ -679,7 +684,9 @@ window.addEventListener('focus',refreshAccount);window.addEventListener('online'
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(localPending)saveLocal();scheduleSync(0);}else refreshAccount();});
 window.addEventListener('beforeunload',event=>{if(lessonPaused)return;if(localPending)saveLocal();if(!localOK||(!isEmbedded&&projects.some(p=>p.dirty&&owner!=='guest'))){event.preventDefault();event.returnValue='';}});
 $('workspace').inert=true;$('addTab').disabled=true;if($('openLibrary'))$('openLibrary').disabled=true;
-loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;window.PythonStudio.ready=true;if(window.parent!==window)window.parent.PythonLessonStudio?.connect(window);connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
+let initialOwner='guest';
+try{const cachedUser=JSON.parse(localStorage.getItem('alasster_auth_user')||'null');if(cachedUser?.id){user=cachedUser;initialOwner=String(cachedUser.id);}}catch(_){}
+loadOwner(initialOwner).then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;window.PythonStudio.ready=true;if(window.parent!==window)window.parent.PythonLessonStudio?.connect(window);connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
 $('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};
 
