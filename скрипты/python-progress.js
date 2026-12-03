@@ -15,7 +15,15 @@
     try { localStorage.setItem(storageKey(), JSON.stringify(tasks)); return true; }
     catch (_) { show('Не удалось сохранить копию в браузере. Не закрывай страницу до синхронизации.'); return false; }
   }
-  function show(text) { if (message) message.textContent = text; }
+  function setStatusVisible(visible) {
+    if (!status) return;
+    status.hidden = !visible;
+    status.style.display = visible ? 'flex' : 'none';
+  }
+  function show(text, visible = false) {
+    if (message) message.textContent = text;
+    if (visible) setStatusVisible(true);
+  }
   function task(id) { return tasks[id] || (tasks[id] = empty()); }
   function cachedActive() {
     try {
@@ -24,7 +32,6 @@
     } catch (_) { return null; }
   }
   function paint() {
-    if (loginButton) loginButton.style.display = owner === 'guest' ? '' : 'none';
     bindings.forEach(({ li, button, number }, id) => {
       const done = owner === 'guest' ? guestDone(number) : !!task(id).done;
       li.classList.toggle('task-done', done);
@@ -34,7 +41,7 @@
     const conflictId = Object.keys(tasks).find(id => tasks[id].conflict);
     if (conflictId) {
       const number = bindings.get(conflictId)?.number;
-      show(`Задача ${number || conflictId}: на другом устройстве есть другая версия. Твой черновик сохранён в браузере.`);
+      show(`Задача ${number || conflictId}: на другом устройстве есть другая версия. Твой черновик сохранён в браузере.`, true);
       const mine = document.createElement('button');
       mine.type = 'button'; mine.textContent = 'Сохранить мой вариант';
       const cloud = document.createElement('button');
@@ -51,14 +58,11 @@
         persist(); paint(); restoreActive(conflictId);
       };
       controls.append(mine, cloud);
-    } else if (owner === 'guest') {
-      show('Сохраняется в этом браузере. Войди, чтобы продолжить на другом устройстве.');
-    } else if (!verified) {
-      show('Подключаем сохранения аккаунта… Локальная копия остаётся в браузере.');
-    } else if (Object.values(tasks).some(row => row.dirty)) {
-      show('Есть изменения для синхронизации. Локальная копия сохранена.');
+    } else if (active && task(active).tooLarge) {
+      show('Код больше 32 КБ: сохранён только в этом браузере.', true);
     } else {
-      show(active ? 'Сохранено в аккаунте' : 'Задания синхронизированы. Выбери «Решать в редакторе».');
+      show('', false);
+      setStatusVisible(false);
     }
   }
   function guestDone(number) {
@@ -200,23 +204,11 @@
         active = cachedActive();
         if (active) restoreActive(active);
         status = document.createElement('div'); status.className = 'python-progress-status';
-        status.style.cssText = 'padding:8px 12px;font-family:inherit;font-size:12px;line-height:1.5;display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+        status.hidden = true;
+        status.style.cssText = 'padding:8px 12px;font-family:inherit;font-size:12px;line-height:1.5;display:none;gap:8px;flex-wrap:wrap;align-items:center';
         message = document.createElement('span'); message.setAttribute('role', 'status');
         controls = document.createElement('span'); controls.style.cssText = 'display:inline-flex;gap:8px;flex-wrap:wrap';
         status.append(message, controls);
-        const reconnect = document.createElement('button');
-        reconnect.type = 'button'; reconnect.className = 'task-check-btn';
-        reconnect.textContent = 'Синхронизировать'; reconnect.onclick = () => connect();
-        const login = document.createElement('a');
-        loginButton = login;
-        login.className = 'task-check-btn'; login.textContent = 'Войти';
-        login.href = '/';
-        login.addEventListener('click', async event => {
-          event.preventDefault();
-          const url = base || await window.AlassterBackend?.configReady;
-          if (url) location.assign(`${url}/login?return_to=${encodeURIComponent(location.href)}`);
-        });
-        status.append(reconnect, login);
         document.querySelector('.compiler-wrap')?.prepend(status);
         paint(); connect();
       });
@@ -272,7 +264,7 @@
       row.code = code; row.dirty = owner !== 'guest';
       row.tooLarge = encoder.encode(code).length > MAX_BYTES;
       persist(); paint();
-      if (row.tooLarge) show('Код больше 32 КБ: сохранён только в этом браузере.');
+      if (row.tooLarge) show('Код больше 32 КБ: сохранён только в этом браузере.', true);
       else schedule();
     },
     refreshAccount: connect,

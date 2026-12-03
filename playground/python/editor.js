@@ -2,9 +2,21 @@ import { LIMITS, encoder, id, datedName, validPath, toBase64, fromBase64, packTe
 import { launchGame, prewarmGame, GAME_EXAMPLE } from './game-launcher.js';
 
 const $ = name => document.getElementById(name);
+const urlParams = new URLSearchParams(location.search);
+const isEmbedded = urlParams.get('embedded') === '1';
+const embeddedLesson = urlParams.get('lesson') || '0';
+if (urlParams.get('pip') === '1') document.body.classList.add('is-pip');
+if (isEmbedded) document.body.classList.add('is-embedded');
 const editor = $('codeEditor');
 const runs = new Map(), undo = new Map(), views = new Map();
 const FONT_SIZES = [13, 15, 17, 20, 24, 28, 32, 36, 40, 44, 50];
+function defaultFontSize() {
+  try {
+    const v = Number(localStorage.getItem('python-studio-font-size'));
+    if (FONT_SIZES.includes(v)) return v;
+  } catch (_) {}
+  return 15;
+}
 let projects = [], userProjects = [], activeId = '', owner = 'guest', user = null, base = '', generation = 0;
 const ICONS={plus:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',folder:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',clip:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>',download:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>',cross:'<i data-flaticon="cross" aria-hidden="true"></i>'};
 let storageSequence=0, localTimer, localPending=false, editorPaintQueued=false;
@@ -12,7 +24,7 @@ const cachedEngines=new Map();
 let warmWorker=null;
 const isText=p=>!p || !/\.py$/i.test(p.name);
 let localOK = true, syncing = false, syncTimer, refreshBusy = false, paintScheduled = false, fileEditing = null;
-const key = () => `python-studio-v2:${owner}`;
+const key = () => isEmbedded ? `python-studio-embedded:${owner}:L${embeddedLesson}` : `python-studio-v2:${owner}`;
 const active = () => projects.find(p => p.id === activeId);
 const lessonSubscribers = new Set();
 let lessonNoticeQueued = false;
@@ -37,8 +49,19 @@ window.PythonStudio = {
     let p = projects.find(item => item.id === projectId && !item.deleted);
     if (!p) {
       const files = Object.fromEntries(Object.entries(lessonFiles).filter(([name, value]) => validPath(name) && typeof value === 'string').map(([name, value]) => [name, packText(value)]));
-      p = newProject(code, `Урок ${number}.py`, files);
-      if (!p) throw Error('Нет места для нового проекта урока');
+      const blank = isEmbedded && projects.length === 1 && !projects[0].deleted && !projects[0].archived && projects[0].name === 'main.py' && !projects[0].code && !Object.keys(projects[0].files || {}).length ? projects[0] : null;
+      if (blank) {
+        blank.name = `Урок ${number}.py`;
+        blank.code = code;
+        blank.files = files;
+        p = blank;
+        activeId = p.id;
+        changed(p);
+        render();
+      } else {
+        p = newProject(code, `Урок ${number}.py`, files);
+        if (!p) throw Error('Нет места для нового проекта урока');
+      }
       try { backingStore().setItem(storageKey, p.id); } catch (_) {}
     } else {
       if (runs.has(p.id) && p.code !== code) stop(p);
@@ -70,7 +93,7 @@ const button = (text, action, label) => { const b=document.createElement('button
 const dateText = stamp => new Intl.DateTimeFormat('ru-RU', {timeZone:'Asia/Qyzylorda',dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp));
 function notice(text) { $('notice').textContent=text; $('notice').hidden=!text; }
 const isGuest = () => owner === 'guest';
-const backingStore = () => isGuest() ? sessionStorage : localStorage;
+const backingStore = () => (isGuest() || isEmbedded) ? sessionStorage : localStorage;
 function readStorage(name, fallback=null, store=backingStore()) { try { const value=store.getItem(name); return value===null?fallback:value; } catch (_) { localOK=false; return fallback; } }
 function clearLegacyGuestPersistence() {
   try {
@@ -100,11 +123,11 @@ function saveLocal() {
   if (lessonPaused) return;
   clearTimeout(localTimer);localPending=false;
   const data=structuredClone({projects,activeId,stamp:Date.now()}),storageKey=key(),sequence=++storageSequence;
-  if (isGuest()) {
+  if (isGuest() || isEmbedded) {
     let ok=false;
     try{sessionStorage.setItem(storageKey,JSON.stringify(data));ok=true;}catch(_){}
     localOK=ok;paintSave();
-    if(!ok)notice('Не удалось сохранить во вкладке: нет места. Скачай файл перед закрытием страницы.');
+    if(!ok && !isEmbedded)notice('Не удалось сохранить во вкладке: нет места. Скачай файл перед закрытием страницы.');
     return;
   }
   let immediate=false;
@@ -150,8 +173,9 @@ function paintSave() {
     if ($('accountMenu')) { $('accountMenu').hidden = true; accBtn.setAttribute('aria-expanded', 'false'); }
   }
   const guest = isGuest();
+  const minimalUI = guest || isEmbedded;
   document.body.classList.toggle('is-guest', guest);
-  if (guest) {
+  if (minimalUI) {
     toggleSidebar(false);
     document.documentElement.dataset.style = 'default';
     const cur = active();
@@ -159,9 +183,9 @@ function paintSave() {
   } else {
     try { applyStyle(localStorage.getItem('python-studio-style') || 'default'); } catch (_) {}
   }
-  if ($('guestSettingsControl')) $('guestSettingsControl').hidden = !guest;
-  if ($('libraryDetails')) { $('libraryDetails').hidden = guest; if (guest) $('libraryDetails').open = false; }
-  if ($('projectCreateSection')) $('projectCreateSection').hidden = guest;
+  if ($('guestSettingsControl')) $('guestSettingsControl').hidden = !minimalUI;
+  if ($('libraryDetails')) { $('libraryDetails').hidden = minimalUI; if (minimalUI) $('libraryDetails').open = false; }
+  if ($('projectCreateSection')) $('projectCreateSection').hidden = minimalUI;
   syncGuestSettingsUI();
 }
 function changed(p) {
@@ -183,7 +207,7 @@ function normalize(data, fresh=false) {
   const now=new Date().toISOString();
   return {id:fresh?id():data.id||id(), name:typeof data.name==='string'?data.name.slice(0,180):datedName(), code:data.code,
     files,stdin:typeof data.stdin==='string'?data.stdin.slice(0,LIMITS.code):'',batchMode:!!data.batchMode,
-    fontSize:[13,15,17,20,24,28,32,36,40,44,50].includes(+data.fontSize)?+data.fontSize:15,timeLimit:[10,30,60].includes(+data.timeLimit)?+data.timeLimit:10,
+    fontSize:FONT_SIZES.includes(+data.fontSize)?+data.fontSize:defaultFontSize(),timeLimit:[10,30,60].includes(+data.timeLimit)?+data.timeLimit:10,
     split:Number.isFinite(+data.split)?Math.max(25,Math.min(80,+data.split)):60,
     archived:!!data.archived,deleted:!!data.deleted,version:fresh?0:data.version||0,dirty:fresh||!!data.dirty,revision:data.revision||0,
     created_at:fresh?now:data.created_at||now,updated_at:fresh?now:data.updated_at||now,blocked:data.blocked||''};
@@ -196,8 +220,8 @@ function newProject(code='', name='main.py', files={}) {
 }
 async function loadOwner(nextOwner) {
   owner=nextOwner;projects=[];activeId='';undo.clear();views.clear();
-  if (owner==='guest') {
-    clearLegacyGuestPersistence();
+  if (owner==='guest' || isEmbedded) {
+    if (owner==='guest') clearLegacyGuestPersistence();
     try {
       const cached=JSON.parse(readStorage(key(),'null',sessionStorage));
       if(cached){projects=cached.projects.filter(p=>!p.deleted&&!p.archived).map(p=>normalize(p));activeId=cached.activeId;}
@@ -208,7 +232,7 @@ async function loadOwner(nextOwner) {
     catch(_){notice('Не удалось прочитать локальное сохранение. Старые данные не удалены.');}
   }
   if(!projects.some(p=>!p.archived&&!p.deleted)) {
-    const existing=owner==='guest'?null:projects.find(p=>!p.deleted);
+    const existing=(owner==='guest'||isEmbedded)?null:projects.find(p=>!p.deleted);
     if(existing){existing.archived=false;activeId=existing.id;}
     else newProject();
   }
@@ -272,7 +296,7 @@ function renameTab(p,label){
   field.oninput=()=>field.setCustomValidity('');field.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();commit();}if(event.key==='Escape'){finished=true;paintTabs();}};field.onblur=commit;field.focus();const dot=field.value.lastIndexOf('.');if(dot>0)field.setSelectionRange(0,dot);else field.select();
 }
 function select(projectId){if(activeId===projectId){runs.get(projectId)?.game?.show();return;}const p=active();if(p)state(p).scroll=editor.scrollTop;activeId=projectId;saveLocal();render();runs.get(projectId)?.game?.show();}
-function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;if(isGuest())p.deleted=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
+function closeTab(projectId){const p=projects.find(x=>x.id===projectId);stop(p);cachedEngines.get(projectId)?.terminate();cachedEngines.delete(projectId);const openTabs=projects.filter(x=>!x.archived&&!x.deleted);if(openTabs.length<=1){p.name='main.py';p.code='';p.output=[];p.error=null;changed(p);render();return;}p.archived=true;if(isGuest()||isEmbedded)p.deleted=true;changed(p);if(activeId===projectId){const next=projects.find(x=>!x.archived&&!x.deleted);if(next)activeId=next.id;else{newProject();return;}}render();}
 function paintFiles(){if(!$('vfsBar'))return;const p=active();$('vfsBar').replaceChildren();for(const name of Object.keys(p.files).sort())$('vfsBar').append(button(name,()=>viewFile(p,name)));}
 function render(){
   publishLessonState();
@@ -411,14 +435,14 @@ async function showHistory(p){
 }
 const projectPayload=p=>Object.fromEntries(['name','code','files','stdin','batchMode','fontSize','timeLimit','split','archived','deleted'].map(k=>[k,p[k]]));
 async function request(path,options={}){return fetch(base+path,{credentials:'include',cache:'no-store',signal:AbortSignal.timeout(15000),...options});}
-function scheduleSync(delay=800){clearTimeout(syncTimer);if(!lessonPaused&&owner!=='guest')syncTimer=setTimeout(syncCloud,delay);}
+function scheduleSync(delay=800){clearTimeout(syncTimer);if(!lessonPaused&&!isEmbedded&&owner!=='guest')syncTimer=setTimeout(syncCloud,delay);}
 function conflict(p,remote){
   const copy=normalize(p,true);copy.name=('Локальная копия '+p.name).slice(0,180);copy.archived=false;projects.push(copy);if(activeId===p.id)activeId=copy.id;
   const index=projects.indexOf(p);if(remote)projects[index]=normalize({...remote,dirty:false});else projects.splice(index,1);
   notice('Работа изменена на другом устройстве. Твой вариант сохранён отдельной вкладкой — ничего не затёрто.');
 }
 async function syncCloud(){
-  if(lessonPaused||syncing||owner==='guest'||!base)return;syncing=true;paintSave();const g=generation,currentOwner=owner;
+  if(lessonPaused||isEmbedded||syncing||owner==='guest'||!base)return;syncing=true;paintSave();const g=generation,currentOwner=owner;
   try{
     for(const p of [...projects]){
       if(!p.dirty||p.blocked)continue;const revision=p.revision,body=JSON.stringify({user_id:Number(currentOwner),version:p.version,project:projectPayload(p)});
@@ -441,7 +465,7 @@ async function refreshAccount(){
     if(!response.ok&&response.status!==401)throw Error('offline');
     const next=response.ok?await response.json():null,nextOwner=next?String(next.id):'guest';user=next;
     if(owner!==nextOwner){for(const p of projects)stop(p);clearEngines();saveLocal();for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close('cancel');fileEditing=null;$('fileContent').value='';notice('');generation++;await loadOwner(nextOwner);}
-    if(next){const expected=generation,r=await request('/api/python-studio');if(expected!==generation)return;if(r.status===404){notice('Сохранения аккаунта ещё не установлены на этом сервере. Пока сохраняем в браузере.');return;}if(!r.ok)throw Error('offline');const data=await r.json();if(String(data.user_id)!==owner)throw Error('account');
+    if(next && !isEmbedded){const expected=generation,r=await request('/api/python-studio');if(expected!==generation)return;if(r.status===404){notice('Сохранения аккаунта ещё не установлены на этом сервере. Пока сохраняем в браузере.');return;}if(!r.ok)throw Error('offline');const data=await r.json();if(String(data.user_id)!==owner)throw Error('account');
       for(const remote of data.projects){const local=projects.find(p=>p.id===remote.id);if(!local)projects.push(normalize({...remote,dirty:false}));else if(local.dirty&&local.version!==remote.version)conflict(local,remote);else if(!local.dirty&&!runs.has(local.id)&&!document.querySelector('dialog[open]')){const i=projects.indexOf(local);projects[i]=normalize({...remote,dirty:false});}}
       if(!projects.some(p=>p.id===activeId&&!p.archived&&!p.deleted)){const next=projects.find(p=>!p.archived&&!p.deleted);if(next)activeId=next.id;else newProject();}saveLocal();render();scheduleSync();
     }else paintSave();
@@ -639,6 +663,7 @@ if ($('guestSettingsBtn') && $('guestSettingsMenu')) {
     const i = FONT_SIZES.indexOf(p.fontSize);
     const nextIdx = Math.max(0, Math.min(FONT_SIZES.length - 1, (i < 0 ? 1 : i) + delta));
     p.fontSize = FONT_SIZES[nextIdx];
+    try { localStorage.setItem('python-studio-font-size', String(p.fontSize)); } catch (_) {}
     changed(p); render(); syncGuestSettingsUI();
   };
   if ($('gsFontDec')) $('gsFontDec').onclick = () => stepFont(-1);
@@ -652,7 +677,7 @@ divider.onpointerdown=event=>{divider.setPointerCapture(event.pointerId);divider
 divider.onkeydown=event=>{if(!['ArrowUp','ArrowDown'].includes(event.key))return;event.preventDefault();const p=active();p.split=Math.max(25,Math.min(80,p.split+(event.key==='ArrowUp'?-5:5)));changed(p);render();};
 window.addEventListener('focus',refreshAccount);window.addEventListener('online',()=>{refreshAccount();scheduleSync(0);});window.addEventListener('storage',event=>{if(event.key==='alasster_auth_user'||event.key==='alasster_logged_in')refreshAccount();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(localPending)saveLocal();scheduleSync(0);}else refreshAccount();});
-window.addEventListener('beforeunload',event=>{if(lessonPaused)return;if(localPending)saveLocal();if(!localOK||projects.some(p=>p.dirty&&owner!=='guest')){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(lessonPaused)return;if(localPending)saveLocal();if(!localOK||(!isEmbedded&&projects.some(p=>p.dirty&&owner!=='guest'))){event.preventDefault();event.returnValue='';}});
 $('workspace').inert=true;$('addTab').disabled=true;if($('openLibrary'))$('openLibrary').disabled=true;
 loadOwner('guest').then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;window.PythonStudio.ready=true;if(window.parent!==window)window.parent.PythonLessonStudio?.connect(window);connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
@@ -697,8 +722,8 @@ document.addEventListener('pointerdown',e=>{if(document.body.classList.contains(
 
 if($('createProjectBtn'))$('createProjectBtn').onclick=async()=>{const name=await ask('Новый проект','Название проекта','Мой проект',v=>!v.trim()?'Укажите название проекта.':null);if(name===null)return;const fname=name.trim().endsWith('.py')?name.trim():name.trim()+'.py';toggleSidebar(false);newProject('',fname,{});};
 
-function loadUserProjects(){try{userProjects=JSON.parse(backingStore().getItem('py_user_projects_'+owner)||'[]');}catch(_){userProjects=[];}}
-function saveUserProjects(){try{backingStore().setItem('py_user_projects_'+owner,JSON.stringify(userProjects));}catch(_){}}
+function loadUserProjects(){if(isEmbedded){userProjects=[];return;}try{userProjects=JSON.parse(backingStore().getItem('py_user_projects_'+owner)||'[]');}catch(_){userProjects=[];}}
+function saveUserProjects(){if(isEmbedded)return;try{backingStore().setItem('py_user_projects_'+owner,JSON.stringify(userProjects));}catch(_){}}
 function buildTree(paths){const root={dirs:{},files:[]};for(const p of paths){const isDir=p.endsWith('/');const parts=(isDir?p.slice(0,-1):p).split('/').filter(Boolean);let cur=root;for(let i=0;i<parts.length;i++){const part=parts[i];if(isDir||i<parts.length-1){if(!cur.dirs[part])cur.dirs[part]={dirs:{},files:[]};cur=cur.dirs[part];}else{cur.files.push({name:part,path:p});}}}return root;}
 function renderUserProjects(){const box=$('projectsList');if(!box)return;box.replaceChildren();for(const pr of userProjects){const det=document.createElement('details');det.className='project-folder';det.open=true;const sum=document.createElement('summary');sum.className='project-summary';const title=document.createElement('span');title.className='project-title';title.textContent=pr.name;let pClickT=0;sum.onclick=e=>{if(e.target.closest('.project-actions')||e.target.tagName==='INPUT')return;e.preventDefault();clearTimeout(pClickT);pClickT=setTimeout(()=>{det.open=!det.open;},220);};title.ondblclick=e=>{clearTimeout(pClickT);e.preventDefault();e.stopPropagation();inlineRename(title,pr.name,v=>{pr.name=v;saveUserProjects();renderUserProjects();});};const acts=document.createElement('span');acts.className='project-actions';const menuBtn=button('⋯',e=>{e.preventDefault();e.stopPropagation();document.querySelectorAll('.project-menu').forEach(m=>{if(m!==menu)m.hidden=true;});menu.hidden=!menu.hidden;},'Действия с проектом');menuBtn.className='project-act-btn';const menu=document.createElement('div');menu.className='project-menu';menu.hidden=true;const mkItem=(icon,label,fn)=>{const b=button('',e=>{e.preventDefault();e.stopPropagation();menu.hidden=true;fn();});b.innerHTML=`${ICONS[icon]}<span>${label}</span>`;return b;};menu.append(mkItem('plus','Новый .py',async()=>{const fn=await ask('Новый файл в '+pr.name,'Имя файла','main.py',v=>validName(v.trim()));if(!fn)return;const f=fn.trim();if(!pr.files.includes(f))pr.files.push(f);saveUserProjects();renderUserProjects();newProject('',f,{});}),mkItem('folder','Новая папка',async()=>{const dn=await ask('Новая папка в '+pr.name,'Имя папки','Новая папка',v=>!v.trim()||v.includes('..')?'Некорректное имя.':null);if(!dn)return;const d=dn.trim().replace(/\/+$/,'')+'/';if(!pr.files.includes(d))pr.files.push(d);saveUserProjects();renderUserProjects();}),mkItem('clip','Добавить файлы…',()=>{window._uploadTargetProject=pr;$('assetUpload').click();}),mkItem('download','Скачать проект',()=>{const entries=pr.files.filter(f=>!f.endsWith('/')).map(f=>{if(pr.filesData&&pr.filesData[f])return{name:f,bytes:fromBase64(pr.filesData[f])};const ex=projects.find(x=>!x.deleted&&x.name===f.split('/').pop());return{name:f,bytes:encoder.encode(ex?ex.code:'')};});download(pr.name+'.zip',makeZip(entries),'application/zip');}),mkItem('cross','Удалить проект',async()=>{if(!await askConfirm('Удалить проект «'+pr.name+'»?'))return;userProjects=userProjects.filter(x=>x.id!==pr.id);saveUserProjects();renderUserProjects();}));acts.append(menuBtn,menu);sum.append(title,acts);const movePath=(oldPath,targetDir)=>{const base=oldPath.split('/').pop();const newPath=targetDir?targetDir+base:base;if(newPath===oldPath)return;pr.files=pr.files.filter(x=>x!==oldPath);if(!pr.files.includes(newPath))pr.files.push(newPath);if(pr.filesData&&pr.filesData[oldPath]!==undefined){pr.filesData[newPath]=pr.filesData[oldPath];delete pr.filesData[oldPath];}saveUserProjects();renderUserProjects();};const bindDrop=(el,targetDir)=>{el.ondragover=e=>{e.preventDefault();e.stopPropagation();el.classList.add('is-drop-target');};el.ondragleave=e=>{e.stopPropagation();el.classList.remove('is-drop-target');};el.ondrop=e=>{e.preventDefault();e.stopPropagation();el.classList.remove('is-drop-target');const src=e.dataTransfer.getData('text/plain');if(src)movePath(src,targetDir);};};bindDrop(sum,'');const grp=document.createElement('div');grp.className='drawer-group';const filesWrap=document.createElement('div');filesWrap.className='project-files';bindDrop(filesWrap,'');const renderNode=(node,prefix,container)=>{const dirNames=Object.keys(node.dirs).sort((a,b)=>a.localeCompare(b,'ru'));for(const d of dirNames){const dirPath=prefix+d+'/';const dEl=document.createElement('details');dEl.className='tree-dir';dEl.open=true;const dSum=document.createElement('summary');dSum.className='lib-inline-row tree-dir-sum';const dLabel=document.createElement('span');dLabel.className='lib-inline-name';dLabel.textContent='📁 '+d;let dClickT=0;dSum.onclick=e=>{if(e.target.closest('.lib-inline-del')||e.target.tagName==='INPUT')return;e.preventDefault();clearTimeout(dClickT);dClickT=setTimeout(()=>{dEl.open=!dEl.open;},220);};dLabel.ondblclick=e=>{clearTimeout(dClickT);e.preventDefault();e.stopPropagation();inlineRename(dLabel,d,v=>{if(v.includes('..')||v.includes('/')){renderUserProjects();return;}const newDir=prefix+v+'/';pr.files=pr.files.map(x=>x===dirPath?newDir:x.startsWith(dirPath)?newDir+x.slice(dirPath.length):x);saveUserProjects();renderUserProjects();});};const dDel=button('×',async e=>{e.preventDefault();e.stopPropagation();if(!await askConfirm('Удалить папку «'+d+'» и все файлы в ней?'))return;pr.files=pr.files.filter(x=>x!==dirPath&&!x.startsWith(dirPath));saveUserProjects();renderUserProjects();});dDel.className='lib-inline-del';dSum.append(dLabel,dDel);bindDrop(dSum,dirPath);const dBody=document.createElement('div');dBody.className='tree-children';bindDrop(dBody,dirPath);renderNode(node.dirs[d],dirPath,dBody);dEl.append(dSum,dBody);container.append(dEl);}const sortedFiles=[...node.files].sort((a,b)=>a.name.localeCompare(b.name,'ru'));for(const f of sortedFiles){const row=document.createElement('div');row.className='lib-inline-row';row.draggable=true;row.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('text/plain',f.path);};let clickT=0;const openF=button(f.name,()=>{clearTimeout(clickT);clickT=setTimeout(()=>{const ex=projects.find(x=>!x.deleted&&x.name===f.name);if(ex){ex.archived=false;activeId=ex.id;render();}else newProject('',f.name,{});toggleSidebar(false);},220);});openF.className='lib-inline-name';openF.ondblclick=e=>{clearTimeout(clickT);e.preventDefault();e.stopPropagation();inlineRename(openF,f.name,v=>{if(validName(v)){renderUserProjects();return;}const newPath=prefix+v;pr.files=pr.files.map(x=>x===f.path?newPath:x);if(pr.filesData&&pr.filesData[f.path]!==undefined){pr.filesData[newPath]=pr.filesData[f.path];delete pr.filesData[f.path];}const ex=projects.find(x=>!x.deleted&&x.name===f.name);if(ex){ex.name=v;changed(ex);render();}saveUserProjects();renderUserProjects();});};const delF=button('×',async()=>{if(!await askConfirm('Удалить файл «'+f.name+'»?'))return;pr.files=pr.files.filter(x=>x!==f.path);saveUserProjects();renderUserProjects();});delF.className='lib-inline-del';row.append(openF,delF);container.append(row);}};renderNode(buildTree(pr.files),'',filesWrap);grp.append(filesWrap);det.append(sum,grp);box.append(det);}}
 document.addEventListener('click',()=>document.querySelectorAll('.project-menu').forEach(m=>{m.hidden=true;}));

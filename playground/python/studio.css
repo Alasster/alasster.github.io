@@ -245,9 +245,8 @@ body.is-pip #workspace{height:calc(100dvh - 58px);padding:6px 12px 12px 42px}
 body.is-embedded .studio-header{height:64px;padding:0 16px;gap:10px}
 body.is-embedded .studio-header h1{font-size:18px}
 body.is-embedded .studio-header p,body.is-embedded .home-button,body.is-embedded .account-control{display:none}
-body.is-embedded #workspace{height:calc(100dvh - 64px);padding:8px 12px 14px 40px}
-body.is-embedded.is-guest #workspace{padding-left:12px}
-body.is-embedded .sidebar-toggle{left:5px;top:76px}
+body.is-embedded #sidebarToggle,body.is-embedded #sidebar,body.is-embedded #sidebarBackdrop{display:none!important}
+body.is-embedded #workspace{height:calc(100dvh - 64px);padding:8px 12px 14px 12px}
 body.is-embedded .header-actions{gap:10px}
 body.is-embedded #saveStatus{display:none}
 body.is-embedded-desktop:not(.is-pip) #pipStudioBtn{display:inline-flex!important}
