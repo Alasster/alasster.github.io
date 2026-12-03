@@ -1,8 +1,13 @@
-/* Only the editor's scoped input endpoint is intercepted. No asset/offline cache. */
+/* Scoped input endpoint + cache-first for immutable vendor/pyodide runtime assets. */
 'use strict';
+const VENDOR_CACHE = 'pyodide-vendor-v1';
 const runs = new Map();
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  const keys = await caches.keys();
+  await Promise.all(keys.filter(k => k.startsWith('pyodide-vendor-') && k !== VENDOR_CACHE).map(k => caches.delete(k)));
+  await self.clients.claim();
+})()));
 self.addEventListener('message', event => {
   const data = event.data || {};
   if (data.type === 'register' && /^[a-f0-9-]{36}$/.test(data.token)) {
@@ -25,8 +30,21 @@ self.addEventListener('message', event => {
 });
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  const vendorPrefix = new URL('vendor/pyodide/', self.registration.scope).pathname;
+  if (event.request.method === 'GET' && url.pathname.startsWith(vendorPrefix)) {
+    event.respondWith((async () => {
+      const cache = await caches.open(VENDOR_CACHE);
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response.ok) cache.put(event.request, response.clone()).catch(() => {});
+      return response;
+    })());
+    return;
+  }
   const prefix = new URL('.studio-input/', self.registration.scope).pathname;
-  if (url.origin !== self.location.origin || !url.pathname.startsWith(prefix)) return;
+  if (!url.pathname.startsWith(prefix)) return;
   event.respondWith((async () => {
     const [token, sequence] = url.pathname.slice(prefix.length).split('/');
     const run = runs.get(token);

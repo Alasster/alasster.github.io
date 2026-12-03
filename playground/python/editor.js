@@ -357,7 +357,7 @@ function prewarm(){
   if(!isText(p)&&/(?:^|\n)\s*(?:import\s+[^\n#;]*\bpygame\b|from\s+pygame\b)/m.test(p.code||''))prewarmGame();
   if(!isText(p))inputService().catch(()=>{});
   if(warmWorker||cachedEngines.has(activeId)||runs.size||isText(p))return;
-  warmWorker=new Worker('./runner.js');const worker=warmWorker;
+  warmWorker=new Worker('./runner.js?v=20261203-fast2');const worker=warmWorker;
   worker.onmessage=e=>{if(e.data.type==='fatal'){worker.terminate();if(warmWorker===worker)warmWorker=null;}};
   worker.onerror=()=>{worker.terminate();if(warmWorker===worker)warmWorker=null;};worker.postMessage({type:'init'});
 }
@@ -405,7 +405,7 @@ async function runActive(){
       if(worker)cachedEngines.delete(p.id);
       else if(warmWorker){worker=warmWorker;warmWorker=null;}
       else if(cachedEngines.size){const idleKey=cachedEngines.keys().next().value;worker=cachedEngines.get(idleKey);cachedEngines.delete(idleKey);}
-      else worker=new Worker('./runner.js');
+      else worker=new Worker('./runner.js?v=20261203-fast2');
       run.worker=worker;
       run.worker.onmessage=e=>handle(p,run,e.data);run.worker.onerror=e=>handle(p,run,{type:'fatal',message:e.message});run.worker.postMessage({type:'run',...payload});
     }
@@ -686,6 +686,9 @@ window.addEventListener('beforeunload',event=>{if(lessonPaused)return;if(localPe
 $('workspace').inert=true;$('addTab').disabled=true;if($('openLibrary'))$('openLibrary').disabled=true;
 let initialOwner='guest';
 try{const cachedUser=JSON.parse(localStorage.getItem('alasster_auth_user')||'null');if(cachedUser?.id){user=cachedUser;initialOwner=String(cachedUser.id);}}catch(_){}
+// Start Pyodide & input service worker immediately without waiting for IndexedDB/account fetch.
+inputService().catch(()=>{});
+if(!warmWorker){warmWorker=new Worker('./runner.js?v=20261203-fast2');const w=warmWorker;w.onmessage=e=>{if(e.data.type==='fatal'){w.terminate();if(warmWorker===w)warmWorker=null;}};w.onerror=()=>{w.terminate();if(warmWorker===w)warmWorker=null;};w.postMessage({type:'init'});}
 loadOwner(initialOwner).then(()=>{$('workspace').inert=false;$('addTab').disabled=false;if($('openLibrary'))$('openLibrary').disabled=false;window.PythonStudio.ready=true;if(window.parent!==window)window.parent.PythonLessonStudio?.connect(window);connectAccount();}).catch(error=>notice('Не удалось открыть сохранения. '+error.message));
 
 $('clearLibrary').onclick=()=>{for(const p of projects){if(!p.deleted){stop(p);cachedEngines.get(p.id)?.terminate();cachedEngines.delete(p.id);p.deleted=true;p.archived=true;changed(p);}}$('libraryList').replaceChildren();newProject();};

@@ -132,10 +132,11 @@ self.onmessage = async event => {
     send({ type: 'ready', version: py.runPython('sys.version.split()[0]') });
     const value = await py.runPythonAsync('await studio_execute(__studio_source, __studio_filename, None)');
     const result = value.toJs({ dict_converter: Object.fromEntries }); value.destroy();
+    flush();
     // Collect cyclic user namespaces now, flushing native Python file objects before saving.
     py.runPython('studio_reset()');
     const reusable = py.runPython('not any(getattr(stream, "closed", False) for stream in _studio_streams)');
-    flush(); checkpoint(); send({ type: 'done', result, reusable });
+    checkpoint(); send({ type: 'done', result, reusable });
   } catch (error) {
     flush(); if (py) checkpoint();
     send({ type: 'fatal', message: String(error) });
