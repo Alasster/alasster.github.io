@@ -218,8 +218,47 @@ function newProject(code='', name='main.py', files={}) {
   let suffix=2;while(projects.some(p=>!p.archived&&!p.deleted&&p.name===name))name=stem+' ('+suffix+++')'+ext;
   const p=normalize({code,name,files},true); projects.push(p); activeId=p.id;changed(p);render();return p;
 }
+const legacyLessonIds = new Set();
+function collectLegacyLessonIds() {
+  if (isEmbedded) return;
+  const prefix = `python-studio-lesson:${owner}:`;
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && k.startsWith(prefix)) {
+          const pid = store.getItem(k);
+          if (pid) legacyLessonIds.add(pid);
+        }
+      }
+    } catch (_) {}
+  }
+}
+function purgeLegacyLessonTabs() {
+  if (isEmbedded || !legacyLessonIds.size) return false;
+  let removed = false;
+  for (const p of projects) {
+    if (legacyLessonIds.has(p.id) && !p.deleted) {
+      p.deleted = true; p.archived = true; p.dirty = owner !== 'guest'; p.revision = (p.revision || 0) + 1;
+      removed = true;
+    }
+  }
+  const prefix = `python-studio-lesson:${owner}:`;
+  for (const store of [localStorage, sessionStorage]) {
+    try {
+      const toRemove = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && k.startsWith(prefix)) toRemove.push(k);
+      }
+      for (const k of toRemove) store.removeItem(k);
+    } catch (_) {}
+  }
+  return removed;
+}
 async function loadOwner(nextOwner) {
-  owner=nextOwner;projects=[];activeId='';undo.clear();views.clear();
+  owner=nextOwner;projects=[];activeId='';undo.clear();views.clear();legacyLessonIds.clear();
+  collectLegacyLessonIds();
   if (owner==='guest' || isEmbedded) {
     if (owner==='guest') clearLegacyGuestPersistence();
     try {
@@ -231,12 +270,14 @@ async function loadOwner(nextOwner) {
     try {let cached=JSON.parse(readStorage(key(),'null',localStorage));if(stored&&(!cached||(stored.stamp||0)>=(cached.stamp||0)))cached=stored;if(cached){projects=cached.projects.map(p=>normalize(p));activeId=cached.activeId;}}
     catch(_){notice('Не удалось прочитать локальное сохранение. Старые данные не удалены.');}
   }
+  const purged = purgeLegacyLessonTabs();
   if(!projects.some(p=>!p.archived&&!p.deleted)) {
     const existing=(owner==='guest'||isEmbedded)?null:projects.find(p=>!p.deleted);
     if(existing){existing.archived=false;activeId=existing.id;}
     else newProject();
   }
   if(!projects.some(p=>p.id===activeId&&!p.deleted&&!p.archived))activeId=projects.find(p=>!p.deleted&&!p.archived).id;
+  if(purged){saveLocal();scheduleSync(0);}
   loadUserProjects();renderUserProjects();
   render();
 }
@@ -471,7 +512,17 @@ async function refreshAccount(){
     const next=response.ok?await response.json():null,nextOwner=next?String(next.id):'guest';user=next;
     if(owner!==nextOwner){for(const p of projects)stop(p);clearEngines(true);saveLocal();for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close('cancel');fileEditing=null;$('fileContent').value='';notice('');generation++;await loadOwner(nextOwner);}
     if(next && !isEmbedded){const expected=generation,r=await request('/api/python-studio');if(expected!==generation)return;if(r.status===404){notice('Сохранения аккаунта ещё не установлены на этом сервере. Пока сохраняем в браузере.');return;}if(!r.ok)throw Error('offline');const data=await r.json();if(String(data.user_id)!==owner)throw Error('account');
-      for(const remote of data.projects){const local=projects.find(p=>p.id===remote.id);if(!local)projects.push(normalize({...remote,dirty:false}));else if(local.dirty&&local.version!==remote.version)conflict(local,remote);else if(!local.dirty&&!runs.has(local.id)&&!document.querySelector('dialog[open]')){const i=projects.indexOf(local);projects[i]=normalize({...remote,dirty:false});}}
+      for(const remote of data.projects){
+        if(legacyLessonIds.has(remote.id)){
+          const existing=projects.find(p=>p.id===remote.id);
+          if(!remote.deleted){
+            const del=normalize({...remote,deleted:true,archived:true,dirty:true});
+            if(existing)projects[projects.indexOf(existing)]=del;else projects.push(del);
+          }
+          continue;
+        }
+        const local=projects.find(p=>p.id===remote.id);if(!local)projects.push(normalize({...remote,dirty:false}));else if(local.dirty&&local.version!==remote.version)conflict(local,remote);else if(!local.dirty&&!runs.has(local.id)&&!document.querySelector('dialog[open]')){const i=projects.indexOf(local);projects[i]=normalize({...remote,dirty:false});}
+      }
       if(!projects.some(p=>p.id===activeId&&!p.archived&&!p.deleted)){const next=projects.find(p=>!p.archived&&!p.deleted);if(next)activeId=next.id;else newProject();}saveLocal();render();scheduleSync();
     }else paintSave();
   }catch(_){paintSave();}
