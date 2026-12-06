@@ -739,7 +739,7 @@ function filterAndRenderTests() {
 
     card.style.height = "100%";
 
-    const lettersStr = (t.class_letters || []).length > 0 ? ` (${t.class_letters.join(", ")})` : "";
+    const lettersStr = (t.class_letters || []).length > 4 ? ` (${t.class_letters[0]}–${t.class_letters[t.class_letters.length - 1]})` : ((t.class_letters || []).length > 0 ? ` (${t.class_letters.join(", ")})` : "");
 
     const variantStr = t.variant ? ` · Вар. ${t.variant}` : "";
 
@@ -1007,7 +1007,7 @@ async function openTestEditor(testId) {
 
     document.getElementById("editor-test-title").textContent = activeTest.title;
 
-    const lettersStr = (activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "";
+    const lettersStr = (activeTest.class_letters || []).length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
     document.getElementById("editor-test-badge").textContent = `${activeTest.exam_type} · ${activeTest.grade_level} класс${lettersStr}`;
 
@@ -8043,7 +8043,7 @@ window.deleteBackup = deleteBackup;
         const old1 = list.find(t => t.title === "СОР №1 «Логические основы компьютера»" && (!t.tasks || t.tasks.length === 0));
         if (old1) await fetch(`/api/tests/${old1.id}`, { method: "DELETE" });
         const existing2 = list.find(t => t.title === TITLE);
-        if (existing2 && existing2.tasks && existing2.tasks.length > 0) return;
+        if (existing2 && ((existing2.tasks_count || 0) > 0 || (existing2.tasks && existing2.tasks.length > 0))) return;
         if (existing2) await fetch(`/api/tests/${existing2.id}`, { method: "DELETE" });
       }
       const createRes = await fetch("/api/tests", {
