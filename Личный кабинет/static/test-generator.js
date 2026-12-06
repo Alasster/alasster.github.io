@@ -1007,9 +1007,9 @@ async function openTestEditor(testId) {
 
     const titleEl = document.getElementById("editor-test-title");
     titleEl.textContent = activeTest.title;
-    titleEl.title = "Нажмите, чтобы изменить название";
+    titleEl.title = "Двойной клик — изменить название";
     titleEl.style.cursor = "pointer";
-    titleEl.onclick = () => {
+    titleEl.ondblclick = () => {
       if (titleEl.querySelector("input")) return;
       const inp = document.createElement("input");
       inp.type = "text";
