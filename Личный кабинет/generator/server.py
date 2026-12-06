@@ -681,6 +681,54 @@ async def duplicate_test(test_id: str, teacher: dict = Depends(get_current_teach
     return {"id": new_test_id, "message": "Работа успешно скопирована"}
 
 # --- Tasks Management ---
+@app.post("/api/tests/{test_id}/materials/sor9-q2")
+async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_teacher)):
+    """Append the lesson 1–5 bank once; preserve existing teacher tasks."""
+    with open(os.path.join(os.path.dirname(__file__), "materials", "sor9_q2.json"), encoding="utf-8") as source:
+        bank = [TaskItem(**item) for item in json.load(source)]
+    now = datetime.now().isoformat()
+    async with get_db() as db:
+        cursor = await db.execute("SELECT * FROM tests WHERE id = ? AND teacher_id = ?", (test_id, teacher["id"]))
+        test = await cursor.fetchone()
+        if not test:
+            raise HTTPException(status_code=404, detail="Работа не найдена")
+        if str(test["grade_level"]).split()[0] != "9" or test["exam_type"] != "СОР":
+            raise HTTPException(status_code=400, detail="Банк предназначен для СОР 9 класса")
+        # Serialize competing imports on this test before checking existing content.
+        await db.execute("UPDATE tests SET updated_at = ? WHERE id = ?", (now, test_id))
+        cursor = await db.execute("SELECT * FROM tasks WHERE test_id = ?", (test_id,))
+        existing = await cursor.fetchall()
+        # Replace only the editor's untouched initial placeholder, never authored tasks.
+        if len(existing) == 1:
+            item = existing[0]
+            if (item["question_text"] == "Текст нового задания" and item["question_type"] == "single_choice"
+                    and item["max_score"] == 1 and not item["image_url"] and not item["descriptor"]
+                    and json.loads(item["options_json"] or "[]") == ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"]
+                    and json.loads(item["answer_key_json"] or "null") == "Вариант 1"):
+                await db.execute("DELETE FROM tasks WHERE id = ?", (item["id"],))
+                existing = []
+        texts = {row["question_text"] for row in existing}
+        order = max((row["order_index"] for row in existing), default=0)
+        added = 0
+        for task in bank:
+            if task.question_text in texts:
+                continue
+            order += 1
+            await db.execute("""
+                INSERT INTO tasks (id, test_id, order_index, question_text, question_type,
+                    options_json, max_score, descriptor, check_method, tolerance,
+                    answer_key_json, comment_explanation, categories_json, variant, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (str(uuid.uuid4()), test_id, order, task.question_text, task.question_type,
+                  json.dumps(task.options, ensure_ascii=False), task.max_score, task.descriptor,
+                  task.check_method, task.tolerance, json.dumps(task.answer_key, ensure_ascii=False),
+                  task.comment_explanation, json.dumps(task.categories, ensure_ascii=False), "1", now))
+            added += 1
+        await db.execute("UPDATE tests SET quarter = 2 WHERE id = ?", (test_id,))
+        await sync_launches_for_test(db, test_id)
+        await db.commit()
+    return {"added": added, "quarter": 2}
+
 @app.post("/api/tests/{test_id}/tasks")
 async def create_task(test_id: str, task: TaskItem, teacher: dict = Depends(get_current_teacher), after_task_id: Optional[str] = None):
     task_id = str(uuid.uuid4())

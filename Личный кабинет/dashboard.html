@@ -668,6 +668,16 @@
 
           </div>
 
+          <button type="button" id="sor9-bank-button" class="btn btn-secondary" onclick="addSor9Bank()" hidden style="margin-bottom: 1.1rem;">Добавить 20 заданий · 9 класс · 2 четверть</button>
+          <div class="form-group" style="margin-bottom: 1.1rem;">
+            <label class="form-label" for="editor-quarter-select">Четверть:</label>
+            <select id="editor-quarter-select" class="form-control" onchange="if (activeTest) activeTest.quarter = Number(this.value)">
+              <option value="1">1 четверть</option>
+              <option value="2">2 четверть</option>
+              <option value="3">3 четверть</option>
+              <option value="4">4 четверть</option>
+            </select>
+          </div>
           <!-- Время выполнения -->
 
           <div class="form-group" style="margin-bottom: 1.1rem;">
@@ -2154,7 +2164,7 @@
 
   <script src="/static/vendor/auto-render.min.js"></script>
 
-  <script src="/static/test-generator.js?v=neu-34"></script>
+  <script src="/static/test-generator.js?v=neu-36"></script>
 
     <!-- Modal: ImgBB Links Modal -->
 

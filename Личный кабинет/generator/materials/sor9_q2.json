@@ -1,0 +1,344 @@
+[
+  {
+    "question_text": "Какое предложение НЕ является логическим высказыванием?",
+    "question_type": "single_choice",
+    "answer_key": "Откройте тетради!",
+    "options": [
+      "12 делится на 3",
+      "2 + 2 = 5",
+      "Откройте тетради!",
+      "Земля вращается вокруг Солнца",
+      "9 меньше 4"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 1. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"Откройте тетради!\""
+  },
+  {
+    "question_text": "Выберите все операции, результат которых равен 1 при A = 1, B = 0.",
+    "question_type": "multi_choice",
+    "answer_key": [
+      "A ∨ B",
+      "A ⊕ B"
+    ],
+    "options": [
+      "A ∧ B",
+      "A ∨ B",
+      "A ⊕ B",
+      "A → B",
+      "A ↔ B"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 1. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"A ∨ B\", \"A ⊕ B\"]"
+  },
+  {
+    "question_text": "Как называется операция НЕ? Запишите одно слово.",
+    "question_type": "short_text",
+    "answer_key": [
+      "инверсия",
+      "отрицание"
+    ],
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 1. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"инверсия\", \"отрицание\"]"
+  },
+  {
+    "question_text": "При A = 0 и B = 0 эквивалентность A ↔ B равна 1.",
+    "question_type": "true_false",
+    "answer_key": "Верно",
+    "options": [
+      "Верно",
+      "Неверно"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 1. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"Верно\""
+  },
+  {
+    "question_text": "Сколько строк без заголовка содержит таблица истинности с четырьмя переменными?",
+    "question_type": "number",
+    "answer_key": 16,
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 2. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: 16"
+  },
+  {
+    "question_text": "Восстановите порядок вычисления Y = ¬A ∨ (B ∧ C). Сначала вычислите отрицание, затем выражение в скобках.",
+    "question_type": "ordering",
+    "answer_key": [
+      "Вычислить ¬A",
+      "Вычислить B ∧ C",
+      "Вычислить ¬A ∨ (B ∧ C)"
+    ],
+    "options": [
+      "Вычислить ¬A ∨ (B ∧ C)",
+      "Вычислить ¬A",
+      "Вычислить B ∧ C"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 2. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"Вычислить ¬A\", \"Вычислить B ∧ C\", \"Вычислить ¬A ∨ (B ∧ C)\"]"
+  },
+  {
+    "question_text": "Для каждой строки укажите, верно ли записано значение Y = ¬A ∧ B.",
+    "question_type": "boolean_matrix",
+    "answer_key": {
+      "A=0, B=0: Y=0": "Верно",
+      "A=0, B=1: Y=0": "Неверно",
+      "A=1, B=0: Y=1": "Неверно",
+      "A=1, B=1: Y=0": "Верно"
+    },
+    "options": [
+      "Верно",
+      "Неверно"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 2. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: {\"A=0, B=0: Y=0\": \"Верно\", \"A=0, B=1: Y=0\": \"Неверно\", \"A=1, B=0: Y=1\": \"Неверно\", \"A=1, B=1: Y=0\": \"Верно\"}"
+  },
+  {
+    "question_text": "Выберите столбец A ⊕ B для строк 00, 01, 10, 11.",
+    "question_type": "single_choice",
+    "answer_key": "0 1 1 0",
+    "options": [
+      "0 1 1 0",
+      "1 0 0 1",
+      "0 0 0 1",
+      "0 1 1 1",
+      "1 1 1 0"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 2. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"0 1 1 0\""
+  },
+  {
+    "question_text": "Сопоставьте элемент и условие единицы на его выходе.",
+    "question_type": "matching",
+    "answer_key": {
+      "И": "Оба входа равны 1",
+      "ИЛИ": "Хотя бы один вход равен 1",
+      "XOR": "Входы различны"
+    },
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 3. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: {\"И\": \"Оба входа равны 1\", \"ИЛИ\": \"Хотя бы один вход равен 1\", \"XOR\": \"Входы различны\"}"
+  },
+  {
+    "question_text": "Выберите название элемента, который меняет входной сигнал на противоположный.",
+    "question_type": "dropdown",
+    "answer_key": "НЕ",
+    "options": [
+      "И",
+      "ИЛИ",
+      "НЕ",
+      "XOR"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 3. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"НЕ\""
+  },
+  {
+    "question_text": "Распределите элементы по числу входов: используйте обычные двухвходовые И, ИЛИ, XOR и одновходовый НЕ.",
+    "question_type": "group_classification",
+    "answer_key": {
+      "НЕ": "Один вход",
+      "И": "Два входа",
+      "ИЛИ": "Два входа",
+      "XOR": "Два входа"
+    },
+    "options": [
+      "И",
+      "НЕ",
+      "ИЛИ",
+      "XOR"
+    ],
+    "categories": [
+      "Один вход",
+      "Два входа"
+    ],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 3. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: {\"НЕ\": \"Один вход\", \"И\": \"Два входа\", \"ИЛИ\": \"Два входа\", \"XOR\": \"Два входа\"}"
+  },
+  {
+    "question_text": "Исключите обозначение, которое НЕ является логической операцией.",
+    "question_type": "odd_one_out",
+    "answer_key": [
+      "Сложение (+)"
+    ],
+    "options": [
+      "И (∧)",
+      "ИЛИ (∨)",
+      "НЕ (¬)",
+      "Сложение (+)"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 3. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"Сложение (+)\"]"
+  },
+  {
+    "question_text": "Чтобы построить схему Y = ¬(A ∧ B), сначала нужен элемент [1], затем элемент [2].",
+    "question_type": "word_bank_cloze",
+    "answer_key": {
+      "1": "И",
+      "2": "НЕ"
+    },
+    "options": [
+      "ИЛИ",
+      "НЕ",
+      "XOR",
+      "И"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 4. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: {\"1\": \"И\", \"2\": \"НЕ\"}"
+  },
+  {
+    "question_text": "Последним действием в выражении ¬(A ∧ B) ∨ C является: И ИЛИ НЕ XOR",
+    "question_type": "highlight_words",
+    "answer_key": [
+      "ИЛИ"
+    ],
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 4. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"ИЛИ\"]"
+  },
+  {
+    "question_text": "Сколько элементов И, НЕ, ИЛИ нужно для прямой реализации Y = ¬(A ∧ B) ∨ B без упрощения? Каждый знак операции — отдельный элемент.",
+    "question_type": "number",
+    "answer_key": 3,
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 4. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: 3"
+  },
+  {
+    "question_text": "Восстановите порядок построения схемы Y = (A ∨ ¬B) ∧ A.",
+    "question_type": "ordering",
+    "answer_key": [
+      "Инвертировать B",
+      "Подать A и ¬B на ИЛИ",
+      "Подать выход ИЛИ и A на И"
+    ],
+    "options": [
+      "Подать выход ИЛИ и A на И",
+      "Инвертировать B",
+      "Подать A и ¬B на ИЛИ"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 4. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: [\"Инвертировать B\", \"Подать A и ¬B на ИЛИ\", \"Подать выход ИЛИ и A на И\"]"
+  },
+  {
+    "question_text": "Сколько наборов входных сигналов нужно проверить для схемы с тремя независимыми входами A, B, C?",
+    "question_type": "number",
+    "answer_key": 8,
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 5. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: 8"
+  },
+  {
+    "question_text": "При A=1, B=0, C=1 выражение (A ⊕ B) ↔ ¬C равно 1.",
+    "question_type": "true_false",
+    "answer_key": "Неверно",
+    "options": [
+      "Верно",
+      "Неверно"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 5. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"Неверно\""
+  },
+  {
+    "question_text": "Для A=1, B=1, C=0 сопоставьте сигнал схемы с его значением.",
+    "question_type": "matching",
+    "answer_key": {
+      "S1 = A ∧ B": "1",
+      "S2 = ¬S1": "0"
+    },
+    "options": [],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 5. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: {\"S1 = A ∧ B\": \"1\", \"S2 = ¬S1\": \"0\"}"
+  },
+  {
+    "question_text": "Какое действие выполняется последним в ((¬A ∨ B) ∧ C) ⊕ (A ↔ B)?",
+    "question_type": "single_choice",
+    "answer_key": "XOR (⊕)",
+    "options": [
+      "НЕ (¬)",
+      "ИЛИ (∨)",
+      "И (∧)",
+      "XOR (⊕)",
+      "Эквивалентность (↔)"
+    ],
+    "categories": [],
+    "max_score": 1,
+    "variant": "1",
+    "check_method": "all_or_nothing",
+    "descriptor": "Урок 5. Правильно выполняет задание.",
+    "comment_explanation": "Правильный ответ: \"XOR (⊕)\""
+  }
+]

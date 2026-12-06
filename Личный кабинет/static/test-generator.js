@@ -650,6 +650,17 @@ async function loadTests() {
       throw new Error(`Ошибка загрузки (${res.status}): ${errTxt}`);
     }
     currentTests = await res.json();
+    // Complete the specific unfinished lesson 1–5 work; the server deduplicates imports.
+    const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
+      && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
+      && Number(t.task_count || 0) <= 1);
+    if (sor9 && !isArchiveView) {
+      const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
+      if (!imported.ok) throw new Error("Не удалось загрузить банк заданий СОР 9 класса");
+      const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
+      if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
+      currentTests = await refreshed.json();
+    }
     filterAndRenderTests();
   } catch (err) {
     console.error("loadTests error:", err);
@@ -1037,13 +1048,14 @@ async function openTestEditor(testId) {
       inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { done = true; titleEl.textContent = activeTest.title; } };
       inp.onblur = commit;
     };
-    const timeInput = document.getElementById("editor-time-limit");
-    const settingsHost = timeInput ? timeInput.parentElement.parentElement : null;
+    const timeInput = document.getElementById("editor-test-duration");
+    const settingsHost = timeInput ? timeInput.closest(".form-group") : null;
     if (settingsHost && !document.getElementById("editor-quarter-select")) {
       const wrap = document.createElement("div");
       wrap.style.cssText = "margin-bottom:12px;";
       const lbl = document.createElement("label");
       lbl.textContent = "Четверть:";
+      lbl.htmlFor = "editor-quarter-select";
       lbl.style.cssText = "display:block;font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px;";
       const qSel = document.createElement("select");
       qSel.id = "editor-quarter-select";
@@ -1054,20 +1066,17 @@ async function openTestEditor(testId) {
         opt.textContent = q + " четверть";
         qSel.appendChild(opt);
       });
-      qSel.onchange = async () => {
-        const q = Number(qSel.value);
-        activeTest.quarter = q;
-        await fetch(`/api/tests/${activeTest.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ quarter: q })
-        });
-      };
+      qSel.onchange = () => { activeTest.quarter = Number(qSel.value); };
       wrap.append(lbl, qSel);
-      settingsHost.prepend(wrap);
+      settingsHost.before(wrap);
     }
     const qSelEl = document.getElementById("editor-quarter-select");
-    if (qSelEl) qSelEl.value = String(activeTest.quarter || 2);
+    if (qSelEl) {
+      qSelEl.value = String(activeTest.quarter || 1);
+      qSelEl.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    document.getElementById("sor9-bank-button").hidden = !/^9(?:\s|$)/.test(activeTest.grade_level) || activeTest.exam_type !== "СОР";
 
     const lettersStr = (activeTest.class_letters || []).length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
@@ -3494,6 +3503,8 @@ async function saveTestGeneralSettings() {
 
   if (!activeTest) return;
 
+  activeTest.quarter = Number(document.getElementById("editor-quarter-select").value);
+
   if (!(await saveCurrentTask(true))) return;
 
   activeTest.instructions = document.getElementById("editor-inst-text").value.trim();
@@ -3543,6 +3554,10 @@ async function saveTestGeneralSettings() {
         section: activeTest.section,
 
         instructions: activeTest.instructions,
+        learning_objectives: activeTest.learning_objectives,
+        assessment_criteria: activeTest.assessment_criteria,
+        variant: activeTest.variant,
+        is_archived: activeTest.is_archived,
 
         shuffle_options: document.getElementById("editor-shuffle-options").checked,
 
@@ -3556,7 +3571,7 @@ async function saveTestGeneralSettings() {
 
         duration_minutes: activeTest.duration_minutes,
 
-        has_variants: true
+        has_variants: activeTest.has_variants
 
       })
 
@@ -8068,106 +8083,19 @@ window.deleteBackup = deleteBackup;
   });
 })();
 
-(function () {
-  const TITLE = "Суммативная работа за раздел «Логические основы компьютера»";
-  const LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "К", "Л", "М", "Н"];
-  const TASKS = [
-    { title: "Урок 1 · Высказывание", task_type: "single", points: 1, prompt: "Какое из предложений НЕ является логическим высказыванием?", options: ["Число 12 делится на 3", "Сегодня идёт дождь", "Откройте тетради!", "2 + 2 = 5"], correct: "Откройте тетради!" },
-    { title: "Урок 1 · И (∧)", task_type: "single", points: 1, prompt: "При A = 1, B = 0 вычислите значение выражения A ∧ B.", options: ["0", "1", "2", "Не определено"], correct: "0" },
-    { title: "Урок 1 · Импликация (→)", task_type: "single", points: 1, prompt: "При A = 1, B = 0 вычислите значение выражения A → B.", options: ["0", "1", "2", "Не определено"], correct: "0" },
-    { title: "Урок 1 · Эквивалентность (↔)", task_type: "single", points: 1, prompt: "При A = 0, B = 0 вычислите значение выражения A ↔ B.", options: ["1", "0", "2", "Не определено"], correct: "1" },
-    { title: "Урок 2 · Число строк", task_type: "single", points: 1, prompt: "Сколько строк (без шапки) содержит таблица истинности для выражения с 4 переменными?", options: ["4", "8", "16", "32"], correct: "16" },
-    { title: "Урок 2 · Приоритет операций", task_type: "single", points: 1, prompt: "Какая операция выполняется первой в выражении без скобок: ¬A ∨ B ∧ C?", options: ["¬A (инверсия)", "B ∧ C (конъюнкция)", "¬A ∨ B (дизъюнкция)", "Все одновременно"], correct: "¬A (инверсия)" },
-    { title: "Урок 2 · Таблица ¬A ∧ B", task_type: "single", points: 2, prompt: "Укажите столбец значений Y = ¬A ∧ B для наборов (0,0), (0,1), (1,0), (1,1):", options: ["0 1 0 0", "1 0 0 0", "0 0 1 0", "0 1 1 0"], correct: "0 1 0 0" },
-    { title: "Урок 2 · Таблица A ⊕ B", task_type: "single", points: 2, prompt: "Укажите столбец значений Y = A ⊕ B (XOR) для наборов (0,0), (0,1), (1,0), (1,1):", options: ["0 1 1 0", "1 0 0 1", "0 1 1 1", "0 0 0 1"], correct: "0 1 1 0" },
-    { title: "Урок 3 · Элемент И", task_type: "single", points: 1, prompt: "Какой логический элемент выдаёт 1 только тогда, когда на ОБОИХ входах подана 1?", options: ["И (∧)", "ИЛИ (∨)", "НЕ (¬)", "XOR (⊕)"], correct: "И (∧)" },
-    { title: "Урок 3 · Элемент ИЛИ", task_type: "single", points: 1, prompt: "На вход элемента ИЛИ (∨) поданы сигналы A = 0, B = 1. Какой сигнал будет на выходе?", options: ["1", "0", "2", "Не определено"], correct: "1" },
-    { title: "Урок 3 · Схема ¬(A ∨ B)", task_type: "single", points: 2, prompt: "Определите сигнал Y на выходе схемы ¬(A ∨ B) при A = 0, B = 1.", options: ["0", "1", "Равен A", "Не определено"], correct: "0" },
-    { title: "Урок 3 · Схема (A ∧ ¬B) ∨ B", task_type: "single", points: 2, prompt: "Определите сигнал Y на выходе схемы (A ∧ ¬B) ∨ B при A = 1, B = 0.", options: ["1", "0", "Равен B", "Не определено"], correct: "1" },
-    { title: "Урок 4 · Главное действие", task_type: "single", points: 1, prompt: "Какой элемент при построении схемы ставится ближе всего к выходу Y?", options: ["Главное (последнее) действие", "Выражение в первых скобках", "Инверсия входной переменной", "Вход A"], correct: "Главное (последнее) действие" },
-    { title: "Урок 4 · Число элементов", task_type: "single", points: 1, prompt: "Сколько логических элементов потребуется для схемы по формуле ¬(A ∧ B) ∨ B?", options: ["2", "3", "4", "5"], correct: "3" },
-    { title: "Урок 4 · Порядок действий", task_type: "single", points: 2, prompt: "Укажите правильный порядок действий для схемы (A ∨ ¬B) ∧ A:", options: ["¬B → A ∨ ¬B → (A ∨ ¬B) ∧ A", "A ∨ ¬B → ¬B → ∧ A", "∧ A → ¬B → A ∨ ¬B", "Все одновременно"], correct: "¬B → A ∨ ¬B → (A ∨ ¬B) ∧ A" },
-    { title: "Урок 4 · Сигнал S1 и Y", task_type: "single", points: 2, prompt: "В схеме Y = (A ∧ B) ⊕ A при A = 1, B = 0 чему равны S1 = A ∧ B и Y?", options: ["S1 = 0, Y = 1", "S1 = 1, Y = 0", "S1 = 0, Y = 0", "S1 = 1, Y = 1"], correct: "S1 = 0, Y = 1" },
-    { title: "Урок 5 · Наборы для 3 входов", task_type: "single", points: 1, prompt: "Сколько различных наборов (строк) в таблице истинности для схемы с тремя входами A, B, C?", options: ["4", "6", "8", "16"], correct: "8" },
-    { title: "Урок 5 · (A ⊕ B) ↔ ¬C", task_type: "single", points: 2, prompt: "Вычислите Y = (A ⊕ B) ↔ ¬C при A = 1, B = 0, C = 1.", options: ["0", "1", "2", "Не определено"], correct: "0" },
-    { title: "Урок 5 · ¬(A ∧ B) ∨ (B ↔ C)", task_type: "single", points: 2, prompt: "Вычислите Y = ¬(A ∧ B) ∨ (B ↔ C) при A = 1, B = 1, C = 0.", options: ["0", "1", "2", "Не определено"], correct: "0" },
-    { title: "Урок 5 · Главное действие (3 пер.)", task_type: "single", points: 2, prompt: "В выражении ((¬A ∨ B) ∧ C) ⊕ (A ↔ B) укажите главное (последнее) действие.", options: ["XOR (⊕)", "ЭКВ (↔)", "И (∧)", "НЕ (¬)"], correct: "XOR (⊕)" }
-  ];
-  let seeded = false;
-  async function seedSor9() {
-    if (seeded) return;
-    seeded = true;
-    try {
-      const listRes = await fetch("/api/tests");
-      if (!listRes.ok) return;
-      let targetId = null;
-      if (Array.isArray(list)) {
-        const existing2 = list.find(t => t.title === TITLE || (t.grade_level === "9 класс" && Number(t.quarter) === 2 && t.exam_type === "СОР"));
-        if (existing2) {
-          if ((existing2.tasks_count || 0) >= 20) return;
-          targetId = existing2.id;
-        }
-      }
-      if (!targetId) {
-        const createRes = await fetch("/api/tests", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: TITLE,
-            exam_type: "СОР",
-            subject: "Информатика",
-            grade_level: "9 класс",
-            quarter: 2,
-            section: "Раздел 2. Логические основы компьютера (Уроки 1–5)",
-            variant: "1",
-            has_variants: true,
-            bg_color: "#FCE8E6",
-            class_letters: LETTERS
-          })
-        });
-        if (!createRes.ok) return;
-        const created = await createRes.json();
-        targetId = created.id;
-      }
-      for (let i = 0; i < TASKS.length; i++) {
-        const t = TASKS[i];
-        const tr = await fetch(`/api/tests/${targetId}/tasks`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: t.title,
-            task_type: t.task_type,
-            points: t.points,
-            prompt: t.prompt,
-            options: t.options || [],
-            correct_answer: t.correct,
-            variant: "1",
-            order_index: i + 1
-          })
-        });
-        if (tr.ok) {
-          const createdTask = await tr.json();
-          if (createdTask && createdTask.id) {
-            await fetch(`/api/tasks/${createdTask.id}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                ...createdTask,
-                title: t.title,
-                task_type: t.task_type,
-                points: t.points,
-                prompt: t.prompt,
-                options: t.options || [],
-                correct_answer: t.correct,
-                variant: "1",
-                order_index: i + 1
-              })
-            });
-          }
-        }
-      }
-      if (typeof loadTests === "function") loadTests();
-    } catch (_) {}
-  }
-  window.addEventListener("DOMContentLoaded", () => setTimeout(seedSor9, 800));
-})();
+async function addSor9Bank() {
+  if (!activeTest || !(await saveEditorTasks())) return;
+  const button = document.getElementById("sor9-bank-button");
+  button.disabled = true;
+  try {
+    const res = await fetch(`/api/tests/${activeTest.id}/materials/sor9-q2`, { method: "POST" });
+    if (!res.ok) {
+      const error = await res.json();
+      throw new Error(error.detail || "Не удалось добавить задания");
+    }
+    await openTestEditor(activeTest.id);
+    await loadTests();
+  } catch (err) { alert(err.message); }
+  finally { button.disabled = false; }
+}
+window.addSor9Bank = addSor9Bank;

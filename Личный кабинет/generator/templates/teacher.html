@@ -244,6 +244,13 @@
 
           <!-- Время выполнения -->
           <div class="form-group" style="margin-bottom: 1.1rem;">
+            <label class="form-label" for="editor-quarter-select">Четверть:</label>
+            <select id="editor-quarter-select" class="form-control" style="margin-bottom: 1rem;" onchange="if (activeTest) activeTest.quarter = Number(this.value)">
+              <option value="1">1 четверть</option>
+              <option value="2">2 четверть</option>
+              <option value="3">3 четверть</option>
+              <option value="4">4 четверть</option>
+            </select>
             <label class="form-label" for="editor-test-duration" style="display: flex; align-items: center; gap: 0.35rem; font-weight: 700;">
               <span>⏱ Время выполнения (минут):</span>
             </label>
@@ -842,7 +849,7 @@
   <!-- KaTeX скрипты -->
   <script src="/generator/static/vendor/katex.min.js"></script>
   <script src="/generator/static/vendor/auto-render.min.js"></script>
-  <script src="/generator/static/js/teacher.js?v=cabinet-integration-1"></script>
+  <script src="/generator/static/js/teacher.js?v=cabinet-integration-2"></script>
 </body>
 </html>
 

@@ -523,6 +523,8 @@ async function openTestEditor(testId) {
     document.getElementById("editor-shuffle-options").checked = !!activeTest.shuffle_options;
 
     // Продолжительность (минут)
+    const quarterInput = document.getElementById("editor-quarter-select");
+    if (quarterInput) quarterInput.value = String(activeTest.quarter || 1);
     const durInput = document.getElementById("editor-test-duration");
     if (durInput) {
       durInput.value = (activeTest.duration_minutes !== undefined && activeTest.duration_minutes !== null) ? activeTest.duration_minutes : 45;
@@ -1484,6 +1486,7 @@ async function deleteCurrentTask() {
 }
 
 async function saveTestGeneralSettings() {
+  if (activeTest) activeTest.quarter = Number(document.getElementById("editor-quarter-select").value);
   if (!activeTest) return;
   if (!(await saveEditorTasks())) return;
   activeTest.instructions = document.getElementById("editor-inst-text").value.trim();
