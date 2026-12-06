@@ -2388,10 +2388,7 @@ function renderLiveStudentsTable() {
       <td>${varBadge}</td>
       <td><span style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;">${escapeHtml(s.device_label || 'Сеть')}</span></td>
       <td>
-        <span class="badge badge-${s.status}">${getStatusLabel(s.status)}</span>
-        ${s.is_away ? '<div style="margin-top: 4px;"><span class="badge" style="background: #fef3c7; color: #b45309; font-weight: 800; font-size: 0.72rem; border: 1px solid rgba(217, 119, 6, 0.4); padding: 2px 7px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;">👀 Свернул окно</span></div>' : ''}
-        ${s.tab_switches_count > 0 ? `<div style="margin-top: 4px;"><span class="badge" style="background: #fee2e2; color: #dc2626; font-weight: 800; font-size: 0.72rem; border: 1px solid rgba(220, 38, 38, 0.4); padding: 2px 7px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px;" title="Количество уходов с вкладки или переключений окон (Alt+Tab / рабочий стол / другие приложения)">⚠️ Уходов: ${s.tab_switches_count}</span></div>` : ''}
-        ${s.is_duplicate_flag ? '<br><small>Повторный вход с устройства/IP: проверьте ученика</small>' : ''}
+        ${LiveStatusBadges.render(s,getStatusLabel(s.status))}
       </td>
       <td>${connHtml}</td>
       <td>${s.answered_count || 0} / ${s.task_count || 0} (${s.progress_pct || 0}%)</td>

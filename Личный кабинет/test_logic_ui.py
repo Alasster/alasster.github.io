@@ -49,6 +49,25 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
         page.close()
 
+    def test_live_monitoring_indicators_are_small_inline_with_tooltips(self):
+        for source in ('static/test-generator.js','generator/static/js/teacher.js'):
+            page=self.make_page()
+            page.evaluate("document.body.insertAdjacentHTML('beforeend','<table><tbody id=\"live-students-tbody\"></tbody></table><span id=\"cnt-total\"></span><span id=\"cnt-waiting\"></span><span id=\"cnt-progress\"></span><span id=\"cnt-submitted\"></span>')")
+            page.add_script_tag(content=(ROOT/'generator/static/js/live-status-badges.js').read_text(encoding='utf-8'))
+            page.add_script_tag(content=(ROOT/source).read_text(encoding='utf-8'))
+            page.evaluate("activeLaunch={id:'run',status:'active'};activeLaunchStudents=[{id:'pupil',student_name:'Test',student_class:'9 А',status:'in_progress',is_away:true,tab_switches_count:10,is_online:true,task_count:6,answered_count:1}];renderLiveStudentsTable()")
+            icons=page.locator('.live-status-icon')
+            self.assertEqual(icons.count(),3)
+            boxes=[icons.nth(i).bounding_box() for i in range(3)]
+            self.assertLess(max(b['y'] for b in boxes)-min(b['y'] for b in boxes),1)
+            self.assertTrue(all(b['height']<=25 and b['width']<=42 for b in boxes))
+            self.assertEqual(icons.nth(0).get_attribute('aria-label'),'Пишет работу')
+            self.assertEqual(icons.nth(1).get_attribute('title'),'Свернул окно')
+            self.assertEqual(icons.nth(2).get_attribute('title'),'Уходов: 10')
+            page.evaluate("activeLaunchStudents[0].is_away=false;activeLaunchStudents[0].tab_switches_count=0;activeLaunchStudents[0].status='submitted';renderLiveStudentsTable()")
+            self.assertEqual(icons.count(),1)
+            page.close()
+
     def test_archive_switch_never_displays_other_tab_or_stale_response(self):
         active=dict(id='active',title='Active work',grade_level='9',exam_type='СОР',quarter=2,task_count=6,total_score=10,class_letters=[],is_archived=0)
         archived={**active,'id':'archived','title':'Archived work','is_archived':1}
