@@ -2451,9 +2451,9 @@
       }
       if (task1Analyze && idx === 1) {
         const ttTasks = [
-          { expr: '(A ∧ ¬B) ∨ C', fn: (a, b, c) => ((a && !b) || c) ? 1 : 0 },
-          { expr: '(A ⊕ B) ↔ C', fn: (a, b, c) => ((a ^ b) === c) ? 1 : 0 },
-          { expr: '¬(A ∨ B) ∧ C', fn: (a, b, c) => (!(a || b) && c) ? 1 : 0 }
+          { expr: '((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', fn: (a, b, c) => ((((!a && b) || c) ? 1 : 0) === (a ^ b) ? 1 : 0) },
+          { expr: '¬((A ∨ ¬B) ∧ (B ⊕ C))', fn: (a, b, c) => (((a || !b) && (b ^ c)) ? 0 : 1) },
+          { expr: '((A ⊕ B) ↔ ¬C) ∨ (A ∧ B)', fn: (a, b, c) => ((((a ^ b) === (c ? 0 : 1)) || (a && b)) ? 1 : 0) }
         ];
         const tt = ttTasks[Math.floor(Math.random() * ttTasks.length)];
         const rows = [];
