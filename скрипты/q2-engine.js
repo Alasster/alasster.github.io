@@ -2309,124 +2309,197 @@
         t.setAttribute('aria-selected', String(i === idx));
       });
       if (task1Analyze && idx === 0) {
-        const shuffledSteps = shuffledCopy(analyzeTask.steps);
-        const renderAnalyze = () => {
+        const exprSchemes = [
+          {
+            expr: '(¬A ∨ B) ∧ C',
+            fn: (a, b, c) => ((!a || b) && c) ? 1 : 0,
+            nodes: [
+              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
+              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
+              { id: 'g1', label: 'НЕ ¬', x: 155, y: 40, kind: 'gate' },
+              { id: 'g2', label: 'ИЛИ ∨', x: 295, y: 75, kind: 'gate' },
+              { id: 'g3', label: 'И ∧', x: 445, y: 125, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 585, y: 125, kind: 'out' }
+            ],
+            edges: [['A','g1'],['g1','g2'],['B','g2'],['g2','g3'],['C','g3'],['g3','Y']]
+          },
+          {
+            expr: '(A ⊕ B) ↔ ¬C',
+            fn: (a, b, c) => ((a ^ b) === (c ? 0 : 1)) ? 1 : 0,
+            nodes: [
+              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
+              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
+              { id: 'g1', label: 'XOR ⊕', x: 185, y: 75, kind: 'gate' },
+              { id: 'g2', label: 'НЕ ¬', x: 185, y: 180, kind: 'gate' },
+              { id: 'g3', label: 'ЭКВ ↔', x: 385, y: 125, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 565, y: 125, kind: 'out' }
+            ],
+            edges: [['A','g1'],['B','g1'],['C','g2'],['g1','g3'],['g2','g3'],['g3','Y']]
+          },
+          {
+            expr: '¬(A ∧ B) ∨ C',
+            fn: (a, b, c) => (!(a && b) || c) ? 1 : 0,
+            nodes: [
+              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
+              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
+              { id: 'g1', label: 'И ∧', x: 165, y: 75, kind: 'gate' },
+              { id: 'g2', label: 'НЕ ¬', x: 305, y: 75, kind: 'gate' },
+              { id: 'g3', label: 'ИЛИ ∨', x: 445, y: 125, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 585, y: 125, kind: 'out' }
+            ],
+            edges: [['A','g1'],['B','g1'],['g1','g2'],['g2','g3'],['C','g3'],['g3','Y']]
+          }
+        ];
+        const scheme = exprSchemes[Math.floor(Math.random() * exprSchemes.length)];
+        let userExpr = '';
+        const evalUserExpr = (raw, A, B, C) => {
+          const expr = String(raw || '').toUpperCase()
+            .replace(/\s+/g, '')
+            .replace(/[!¬]/g, '!')
+            .replace(/[∧&*]/g, '&&')
+            .replace(/[∨|+]/g, '||')
+            .replace(/[⊕^]/g, '!=')
+            .replace(/[↔≡=]/g, '==')
+            .replace(/A/g, String(!!A))
+            .replace(/B/g, String(!!B))
+            .replace(/C/g, String(!!C));
+          if (!expr || /[^!&|=()\s]/.test(expr.replace(/true|false/g, ''))) return null;
+          try { return Function('"use strict";return Boolean(' + expr + ');')() ? 1 : 0; } catch (_) { return null; }
+        };
+        const svgScheme = () => {
+          const byId = Object.fromEntries(scheme.nodes.map(n => [n.id, n]));
+          const lines = scheme.edges.map(([u, v]) => {
+            const a = byId[u], b = byId[v];
+            const x1 = a.x + (a.kind === 'gate' ? 88 : 34), y1 = a.y + 18;
+            const x2 = b.x, y2 = b.y + 18;
+            const mx = (x1 + x2) / 2;
+            return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#6366f1" stroke-width="2.5"/>`;
+          }).join('');
+          const boxes = scheme.nodes.map(n => {
+            if (n.kind === 'gate') {
+              return `<rect x="${n.x}" y="${n.y}" width="88" height="36" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><text x="${n.x + 44}" y="${n.y + 23}" text-anchor="middle" font-size="13" font-weight="800" fill="#1e40af">${n.label}</text>`;
+            }
+            return `<rect x="${n.x}" y="${n.y}" width="34" height="36" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><text x="${n.x + 17}" y="${n.y + 23}" text-anchor="middle" font-size="14" font-weight="800" fill="#302a49">${n.label}</text>`;
+          }).join('');
+          return `<svg viewBox="0 0 650 235" style="width:100%;max-width:680px;height:auto;display:block;margin:0 auto;">${lines}${boxes}</svg>`;
+        };
+        const renderExprTask = () => {
           panel.innerHTML = `
-            <div class="q2-cb-formula">
-              <div class="q2-math-display" role="math" aria-label="${attr(analyzeTask.expr)}">${esc(analyzeTask.expr)}</div>
-            </div>
             <div class="q2-cb-analyze">
               <div class="q2-cb-analyze-step">
-                <h4>1. Сколько всего логических операций в выражении?</h4>
-                <div class="q2-cb-pills">
-                  ${[3, 4, 5, 6, 7].map(n => `<button type="button" class="q2-btn q2-btn-sm${analyzeState.count === n ? ' is-picked' : ''}" data-an-count="${n}">${n}</button>`).join('')}
+                <h4>1. Запишите логическое выражение по схеме:</h4>
+                <div class="q2-cb-canvas" style="min-height:220px;padding:12px;margin-bottom:12px;">${svgScheme()}</div>
+                <input type="text" class="q2-input" data-ex-input value="${attr(userExpr)}" placeholder="Например: (¬A ∨ B) ∧ C" style="width:100%;margin-bottom:10px;font-size:1.05rem;font-weight:700;">
+                <div class="q2-cb-pills" style="margin-bottom:10px;">
+                  ${['A', 'B', 'C', '¬', '∧', '∨', '⊕', '↔', '(', ')'].map(ch => `<button type="button" class="q2-btn q2-btn-sm" data-ex-ch="${attr(ch)}">${esc(ch)}</button>`).join('')}
+                  <button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-ex-bk>⌫</button>
+                  <button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-ex-clr>Очистить</button>
                 </div>
               </div>
-              ${analyzeState.step1Done ? `
-              <div class="q2-cb-analyze-step">
-                <div class="q2-cb-analyze-head">
-                  <h4>2. Нажимайте на действия в правильном порядке выполнения:</h4>
-                  <button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-an-reset>Сбросить порядок</button>
-                </div>
-                <div class="q2-cb-pills">
-                  ${shuffledSteps.map(s => {
-                    const pos = analyzeState.order.indexOf(s.id);
-                    const badge = pos >= 0 ? `<span class="q2-an-num">${pos + 1}</span>` : '';
-                    return `<button type="button" class="q2-btn q2-btn-sm${pos >= 0 ? ' is-picked' : ''}" data-an-step="${s.id}">${badge}${esc(s.label)}</button>`;
-                  }).join('')}
-                </div>
-                <div class="q2-an-seq">
-                  ${analyzeState.order.length
-                    ? analyzeState.order.map((id, i) => {
-                        const st = analyzeTask.steps.find(x => x.id === id);
-                        return `<span class="q2-an-seq-item"><span class="q2-an-num">${i + 1}</span>${esc(st ? st.label : id)}</span>`;
-                      }).join('<span class="q2-an-arrow">→</span>')
-                    : '<span class="q2-an-seq-hint">Нажимайте на действия по очереди — здесь появится ваш порядок</span>'}
-                </div>
-              </div>
-              <div class="q2-cb-analyze-step">
-                <h4>3. Какое действие главное (выполняется последним)?</h4>
-                <div class="q2-cb-pills">
-                  ${['И (∧)', 'ИЛИ (∨)', 'НЕ (¬)', 'XOR (⊕)', 'ЭКВ (↔)'].map(op => `<button type="button" class="q2-btn q2-btn-sm${analyzeState.mainOp === op ? ' is-picked' : ''}" data-an-main="${attr(op)}">${esc(op)}</button>`).join('')}
-                </div>
-              </div>
-              ` : ''}
               <div class="q2-cb-actions">
-                <button type="button" class="q2-btn" data-an-check>Проверить</button>
-                <span class="q2-feedback" data-an-fb></span>
+                <button type="button" class="q2-btn" data-ex-check>Проверить</button>
+                <span class="q2-feedback" data-ex-fb></span>
               </div>
             </div>
           `;
-          panel.querySelectorAll('[data-an-count]').forEach(btn => {
-            btn.addEventListener('click', () => {
-              analyzeState.count = Number(btn.dataset.anCount);
-              renderAnalyze();
-            });
+          const inp = panel.querySelector('[data-ex-input]');
+          inp.addEventListener('input', () => { userExpr = inp.value; });
+          panel.querySelectorAll('[data-ex-ch]').forEach(b => b.addEventListener('click', () => {
+            userExpr += b.dataset.exCh;
+            inp.value = userExpr;
+            inp.focus();
+          }));
+          panel.querySelector('[data-ex-bk]').addEventListener('click', () => {
+            userExpr = userExpr.slice(0, -1);
+            inp.value = userExpr;
+            inp.focus();
           });
-          panel.querySelectorAll('[data-an-step]').forEach(btn => {
-            btn.addEventListener('click', () => {
-              const id = btn.dataset.anStep;
-              const pos = analyzeState.order.indexOf(id);
-              if (pos >= 0) analyzeState.order.splice(pos, 1);
-              else analyzeState.order.push(id);
-              renderAnalyze();
-            });
+          panel.querySelector('[data-ex-clr]').addEventListener('click', () => {
+            userExpr = '';
+            inp.value = '';
+            inp.focus();
           });
-          const resetBtn = panel.querySelector('[data-an-reset]');
-          if (resetBtn) {
-            resetBtn.addEventListener('click', () => {
-              analyzeState.order = [];
-              renderAnalyze();
-            });
-          }
-          panel.querySelectorAll('[data-an-main]').forEach(btn => {
-            btn.addEventListener('click', () => {
-              analyzeState.mainOp = btn.dataset.anMain;
-              renderAnalyze();
-            });
-          });
-          panel.querySelector('[data-an-check]').addEventListener('click', () => {
-            const countOk = analyzeState.count === analyzeTask.opsCount;
-            if (!analyzeState.step1Done) {
-              if (!countOk) {
-                const fb = panel.querySelector('[data-an-fb]');
-                fb.className = 'q2-feedback is-bad';
-                fb.textContent = 'Проверьте шаг 1: посчитайте каждую операцию (¬, ∧, ∨, ⊕, ↔) в выражении.';
-                return;
-              }
-              analyzeState.step1Done = true;
-              renderAnalyze();
-              const fb = panel.querySelector('[data-an-fb]');
-              fb.className = 'q2-feedback is-good';
-              fb.textContent = 'Верно! Теперь выполните шаги 2 и 3.';
-              return;
+          panel.querySelector('[data-ex-check]').addEventListener('click', () => {
+            const fb = panel.querySelector('[data-ex-fb]');
+            let ok = true;
+            for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
+              const v = evalUserExpr(userExpr, a, b, c);
+              if (v === null || v !== scheme.fn(a, b, c)) ok = false;
             }
-            const fb = panel.querySelector('[data-an-fb]');
-            const expectedOrder = [...analyzeTask.steps].sort((a, b) => a.order - b.order).map(s => s.id);
-            const orderOk = analyzeState.order.length === expectedOrder.length &&
-              analyzeState.order.every((id, i) => id === expectedOrder[i]);
-            const mainOk = analyzeState.mainOp === analyzeTask.mainOp;
-            const allOk = countOk && orderOk && mainOk;
-            solved[0] = allOk;
-            tabs[0].classList.toggle('is-done', allOk);
-            if (!countOk) {
+            if (!ok) {
               fb.className = 'q2-feedback is-bad';
-              fb.textContent = 'Проверьте шаг 1: посчитайте каждую операцию (¬, ∧, ∨, ⊕, ↔) в выражении.';
-            } else if (!orderOk) {
-              fb.className = 'q2-feedback is-bad';
-              fb.textContent = 'Проверьте шаг 2: сначала скобки и НЕ, затем И, потом ИЛИ / XOR / ЭКВ.';
-            } else if (!mainOk) {
-              fb.className = 'q2-feedback is-bad';
-              fb.textContent = 'Проверьте шаг 3: главное действие — то, которое выполняется последним.';
+              fb.textContent = 'Выражение не совпадает со схемой. Проверьте порядок действий и операции.';
             } else {
               fb.className = 'q2-feedback is-good';
-              fb.textContent = 'Отлично! Количество операций, порядок действий и главное действие определены верно.';
+              fb.textContent = 'Верно! Выражение полностью соответствует схеме. (+3 балла)';
+              doneSet.add(0);
+              updateScore();
             }
           });
         };
-        renderAnalyze();
+        renderExprTask();
         return;
       }
+      if (task1Analyze && idx === 1) {
+        const ttTasks = [
+          { expr: '(A ∧ ¬B) ∨ C', fn: (a, b, c) => ((a && !b) || c) ? 1 : 0 },
+          { expr: '(A ⊕ B) ↔ C', fn: (a, b, c) => ((a ^ b) === c) ? 1 : 0 },
+          { expr: '¬(A ∨ B) ∧ C', fn: (a, b, c) => (!(a || b) && c) ? 1 : 0 }
+        ];
+        const tt = ttTasks[Math.floor(Math.random() * ttTasks.length)];
+        const rows = [];
+        for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
+          rows.push({ a, b, c, ans: tt.fn(a, b, c), user: null });
+        }
+        const renderTT = () => {
+          panel.innerHTML = `
+            <div class="q2-cb-formula"><div class="q2-math-display" role="math">${esc(tt.expr)}</div></div>
+            <div class="q2-cb-analyze">
+              <div class="q2-cb-analyze-step">
+                <h4>2. Заполните таблицу истинности (нажмите на 0/1 в столбце Y):</h4>
+                <table class="q2-table" style="max-width:420px;margin:0 auto;">
+                  <thead><tr><th>A</th><th>B</th><th>C</th><th>Y</th></tr></thead>
+                  <tbody>
+                    ${rows.map((r, i) => `<tr><td>${r.a}</td><td>${r.b}</td><td>${r.c}</td><td><button type="button" class="q2-btn q2-btn-sm${r.user !== null ? ' is-picked' : ''}" data-tt-row="${i}">${r.user === null ? '?' : r.user}</button></td></tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="q2-cb-actions">
+                <button type="button" class="q2-btn" data-tt-check>Проверить</button>
+                <span class="q2-feedback" data-tt-fb></span>
+              </div>
+            </div>
+          `;
+          panel.querySelectorAll('[data-tt-row]').forEach(b => b.addEventListener('click', () => {
+            const r = rows[Number(b.dataset.ttRow)];
+            r.user = r.user === null ? 0 : (r.user === 0 ? 1 : 0);
+            renderTT();
+          }));
+          panel.querySelector('[data-tt-check]').addEventListener('click', () => {
+            const fb = panel.querySelector('[data-tt-fb]');
+            const allFilled = rows.every(r => r.user !== null);
+            const allOk = allFilled && rows.every(r => r.user === r.ans);
+            if (!allFilled) {
+              fb.className = 'q2-feedback is-bad';
+              fb.textContent = 'Заполните все 8 строк столбца Y.';
+            } else if (!allOk) {
+              fb.className = 'q2-feedback is-bad';
+              fb.textContent = 'Есть ошибки в таблице. Пересчитайте значения.';
+            } else {
+              fb.className = 'q2-feedback is-good';
+              fb.textContent = 'Отлично! Вся таблица истинности заполнена верно. (+3 балла)';
+              doneSet.add(1);
+              updateScore();
+            }
+          });
+        };
+        renderTT();
+        return;
+      }
+
       const st = states[idx];
       const evalSource = (src, A, B, C, visiting) => {
         if (src === 'A') return A;
