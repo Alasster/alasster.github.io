@@ -1076,7 +1076,6 @@ async function openTestEditor(testId) {
       qSelEl.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    document.getElementById("sor9-bank-button").hidden = !/^9(?:\s|$)/.test(activeTest.grade_level) || activeTest.exam_type !== "СОР";
 
     const lettersStr = (activeTest.class_letters || []).length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
@@ -8082,20 +8081,3 @@ window.deleteBackup = deleteBackup;
     if (e.key === "Escape") hide();
   });
 })();
-
-async function addSor9Bank() {
-  if (!activeTest || !(await saveEditorTasks())) return;
-  const button = document.getElementById("sor9-bank-button");
-  button.disabled = true;
-  try {
-    const res = await fetch(`/api/tests/${activeTest.id}/materials/sor9-q2`, { method: "POST" });
-    if (!res.ok) {
-      const error = await res.json();
-      throw new Error(error.detail || "Не удалось добавить задания");
-    }
-    await openTestEditor(activeTest.id);
-    await loadTests();
-  } catch (err) { alert(err.message); }
-  finally { button.disabled = false; }
-}
-window.addSor9Bank = addSor9Bank;
