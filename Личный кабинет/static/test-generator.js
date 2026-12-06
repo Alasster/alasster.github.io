@@ -499,7 +499,7 @@ function updateActiveTestLettersFromUI() {
 
   activeTest.class_letters = Array.from(boxes).map(b => b.dataset.letter);
 
-  const lettersStr = activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "";
+  const lettersStr = activeTest.class_letters.length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
   const badge = document.getElementById("editor-test-badge");
 
@@ -3506,7 +3506,7 @@ async function saveTestGeneralSettings() {
 
     // Обновляем бейдж класса и букв в шапке редактора
 
-    const lettersStr = activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "";
+    const lettersStr = activeTest.class_letters.length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
     const badge = document.getElementById("editor-test-badge");
 
@@ -8007,7 +8007,7 @@ window.deleteBackup = deleteBackup;
 })();
 
 (function () {
-  const TITLE = "СОР №1 «Логические основы компьютера»";
+  const TITLE = "СОР №2 «Логические основы компьютера»";
   const LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "К", "Л", "М", "Н"];
   const TASKS = [
     { title: "Урок 1 · Высказывание", task_type: "single", points: 1, prompt: "Какое из предложений НЕ является логическим высказыванием?", options: ["Число 12 делится на 3", "Сегодня идёт дождь", "Откройте тетради!", "2 + 2 = 5"], correct: "Откройте тетради!" },
@@ -8039,7 +8039,11 @@ window.deleteBackup = deleteBackup;
       const listRes = await fetch("/api/tests");
       if (!listRes.ok) return;
       const list = await listRes.json();
-      if (Array.isArray(list) && list.some(t => t.title === TITLE)) return;
+      if (Array.isArray(list)) {
+        const old = list.find(t => t.title === "СОР №1 «Логические основы компьютера»" && (!t.tasks || t.tasks.length === 0));
+        if (old) await fetch(`/api/tests/${old.id}`, { method: "DELETE" });
+        if (list.some(t => t.title === TITLE)) return;
+      }
       const createRes = await fetch("/api/tests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
