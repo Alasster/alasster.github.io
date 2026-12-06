@@ -6748,3 +6748,20 @@ html body.lesson-page[data-lesson-id="9-q2-5"] .q2-cb-tt td {
     min-height: 330px;
   }
 }
+
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card .q2-badge {
+  margin-bottom: 0;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card h4 {
+  margin: 0;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card p {
+  flex-basis: 100%;
+  margin: 0;
+}
