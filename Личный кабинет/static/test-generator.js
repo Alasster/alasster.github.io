@@ -741,7 +741,7 @@ function filterAndRenderTests() {
 
     const lettersStr = (t.class_letters || []).length > 3 ? ` (${t.class_letters[0]}–${t.class_letters[t.class_letters.length - 1]})` : ((t.class_letters || []).length > 0 ? ` (${t.class_letters.join(", ")})` : "");
 
-    const variantStr = t.variant ? ` · Вар. ${t.variant}` : "";
+    const variantStr = "";
 
     let buttonsHtml = "";
 
