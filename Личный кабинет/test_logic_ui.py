@@ -49,6 +49,19 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
         page.close()
 
+    def test_launch_form_sorts_letters_and_submits_full_class_names(self):
+        for source in ('static/test-generator.js','generator/static/js/teacher.js'):
+            page=self.make_page()
+            page.evaluate("document.body.insertAdjacentHTML('beforeend','<input id=\"launch-target-test-id\"><input id=\"launch-title-input\"><input id=\"launch-classes-input\"><input id=\"launch-duration-input\"><input type=\"checkbox\" id=\"launch-approval-input\"><div id=\"create-launch-modal\"></div>')")
+            page.add_script_tag(content=(ROOT/source).read_text(encoding='utf-8'))
+            page.evaluate("currentTests=[{id:'work',title:'Logic',grade_level:'9 класс',class_letters:['Н','В','А','Б']}]; activeTest=null;openLiveMonitoring=()=>{};window.fetch=async(url,options)=>{window.sent=JSON.parse(options.body);return {ok:true,json:async()=>({launch_id:'new'})}};void 0")
+            page.evaluate("openCreateLaunchModal('work')")
+            self.assertEqual(page.locator('#launch-classes-input').input_value(),'9 класс А, Б, В, Н')
+            page.evaluate('handleCreateLaunch({preventDefault(){}})')
+            self.assertEqual(page.evaluate('window.sent.allowed_classes'),['9 А','9 Б','9 В','9 Н'])
+            self.assertEqual(page.evaluate("formatLaunchClasses(['10 Б','9 В','9 А'])"),'9 класс А, В; 10 класс Б')
+            page.close()
+
     def test_student_primary_buttons_keep_white_text_on_hover_and_press(self):
         page=self.make_page()
         page.evaluate("document.body.insertAdjacentHTML('beforeend','<button class=\"btn btn-primary\" id=\"start-contrast\">Начать выполнение работы</button><button class=\"btn btn-primary\" id=\"confirm-contrast\">Подтвердить и продолжить</button>')")

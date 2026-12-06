@@ -2073,7 +2073,18 @@ function formatLaunchClasses(values) {
     if (!groups.has(grade)) groups.set(grade, new Set());
     if (match) groups.get(grade).add(match[2]);
   }
-  return [...groups].map(([grade, letters]) => `${grade}${letters.size ? ' ' + [...letters].join(', ') : ''}`).join('; ');
+  return [...groups].sort(([a],[b]) => a.localeCompare(b,'ru',{numeric:true})).map(([grade, letters]) => `${grade} класс${letters.size ? ' ' + [...letters].sort((a,b)=>a.localeCompare(b,'ru')).join(', ') : ''}`).join('; ');
+}
+
+function parseLaunchClasses(text) {
+  let grade = '';
+  return text.split(/[,;]/).map(value => {
+    const cleaned = value.replace(/класс(?:ы|ов)?/gi,'').replace(/\s+/g,' ').trim();
+    if (/^[А-ЯЁA-Z]$/iu.test(cleaned) && grade) return `${grade} ${cleaned.toUpperCase()}`;
+    const match = cleaned.match(/^(\d+(?:\s+(?:ЕМН|ОГН))?)\s*([А-ЯЁA-Z])?$/iu);
+    if (match) { grade = match[1]; return `${grade}${match[2] ? ' ' + match[2].toUpperCase() : ''}`; }
+    return cleaned;
+  }).filter(Boolean);
 }
 
 function renderLaunchesTable() {
@@ -2129,8 +2140,8 @@ async function openCreateLaunchModal(testId) {
   document.getElementById("launch-title-input").value = t ? `${t.title} (${t.grade_level})` : "Проведение работы";
 
   const defaultClasses = (t && t.class_letters && t.class_letters.length > 0)
-    ? t.class_letters.map(l => `${t.grade_level} ${l}`).join(", ")
-    : (t ? `${t.grade_level}` : "9 А, 9 Б");
+    ? formatLaunchClasses(t.class_letters.map(l => `${t.grade_level} ${l}`))
+    : formatLaunchClasses([t ? t.grade_level : '9 А', ...(t ? [] : ['9 Б'])]);
 
   document.getElementById("launch-classes-input").value = defaultClasses;
   const defaultDuration = (t && t.duration_minutes !== undefined && t.duration_minutes !== null) ? t.duration_minutes : 45;
@@ -2146,7 +2157,8 @@ async function handleCreateLaunch(e) {
   if (activeTest?.id === testId && !(await saveEditorTasks())) return;
   const title = document.getElementById("launch-title-input").value.trim();
   const classesRaw = document.getElementById("launch-classes-input").value;
-  const classes = classesRaw.split(",").map(c => c.trim()).filter(Boolean);
+  const classes = parseLaunchClasses(classesRaw);
+  document.getElementById("launch-classes-input").value = formatLaunchClasses(classes);
   const duration = parseInt(document.getElementById("launch-duration-input").value) || 0;
   const approval = document.getElementById("launch-approval-input").checked;
 
