@@ -8214,3 +8214,25 @@ window.addEventListener("DOMContentLoaded", () => {
   numInp.after(sel);
   fillLessons();
 });
+
+window.addEventListener("DOMContentLoaded", () => {
+  const modal = document.getElementById("create-site-page-modal");
+  if (!modal) return;
+  modal.addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn || (!btn.textContent.includes("Сгенерировать") && !btn.textContent.includes("Встроить"))) return;
+    try {
+      const g = document.getElementById("site-grade-folder")?.value || "";
+      const q = document.getElementById("site-quarter-folder")?.value || "";
+      const l = document.getElementById("site-lesson-number")?.value || "";
+      const gNum = (g.match(/\d+/) || ["9"])[0];
+      const qNum = (q.match(/\d+/) || ["2"])[0];
+      const lNum = (l.match(/\d+/) || ["1"])[0];
+      const gKey = g.includes("ЕМН") ? gNum + "emn" : (g.includes("ОГН") ? gNum + "ogn" : gNum);
+      const lessonId = `${gKey}-q${qNum}-${lNum}`;
+      const linkInp = document.getElementById("live-student-link") || document.querySelector("input[value*='?code=']");
+      const url = linkInp ? linkInp.value : "";
+      if (url) localStorage.setItem("q2_sor_override_" + lessonId, url);
+    } catch (_) {}
+  });
+});
