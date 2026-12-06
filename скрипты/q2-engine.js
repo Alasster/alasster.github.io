@@ -2387,9 +2387,18 @@
             const mx = (x1 + x2) / 2;
             return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#6366f1" stroke-width="2.5"/>`;
           }).join('');
+          const gateColors = {
+            'И': ['#f5f3ff', '#7c3aed', '#5b21b6'],
+            'ИЛИ': ['#ecfeff', '#0891b2', '#155e75'],
+            'НЕ': ['#fffbeb', '#d97706', '#92400e'],
+            'XOR': ['#fdf2f8', '#db2777', '#9d174d'],
+            'ЭКВ': ['#eff6ff', '#2563eb', '#1e40af']
+          };
           const boxes = scheme.nodes.map(n => {
             if (n.kind === 'gate') {
-              return `<rect x="${n.x}" y="${n.y}" width="88" height="36" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/><text x="${n.x + 44}" y="${n.y + 23}" text-anchor="middle" font-size="13" font-weight="800" fill="#1e40af">${n.label}</text>`;
+              const key = n.label.split(' ')[0];
+              const [bg, br, fg] = gateColors[key] || ['#eff6ff', '#2563eb', '#1e40af'];
+              return `<rect x="${n.x}" y="${n.y}" width="88" height="36" rx="10" fill="${bg}" stroke="${br}" stroke-width="2"/><text x="${n.x + 44}" y="${n.y + 23}" text-anchor="middle" font-size="13" font-weight="800" fill="${fg}">${n.label}</text>`;
             }
             return `<rect x="${n.x}" y="${n.y}" width="34" height="36" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/><text x="${n.x + 17}" y="${n.y + 23}" text-anchor="middle" font-size="14" font-weight="800" fill="#302a49">${n.label}</text>`;
           }).join('');
