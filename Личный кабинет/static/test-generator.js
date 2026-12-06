@@ -8052,6 +8052,7 @@ window.deleteBackup = deleteBackup;
           section: "Раздел 2. Логические основы компьютера (Уроки 1–5)",
           variant: "1",
           has_variants: true,
+          bg_color: "#FCE8E6",
           class_letters: LETTERS
         })
       });
