@@ -109,6 +109,9 @@ async def init_db(db_path: str | None = None):
         );
         """)
 
+        await db.execute("CREATE TABLE IF NOT EXISTS logic_attempt_tasks (attempt_id TEXT PRIMARY KEY, tasks_json TEXT NOT NULL)")
+        await db.execute("CREATE TABLE IF NOT EXISTS logic_material_versions (test_id TEXT PRIMARY KEY, version INTEGER NOT NULL)")
+
         # Tasks (Задания в шаблоне)
         await db.execute("""
         CREATE TABLE IF NOT EXISTS tasks (

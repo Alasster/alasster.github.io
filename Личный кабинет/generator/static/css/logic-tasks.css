@@ -1,0 +1,4 @@
+.q2-cb-assessment { --q2-surface:#e7ebf3; --q2-surface-2:#f1f4fa; --q2-indigo:#536dfe; --q2-line:#ccd3e1; }
+.q2-cb-assessment .q2-notebook-tabs,.q2-cb-assessment [data-cb-check] { display:none!important; }
+.q2-cb-assessment .q2-cb-layout { display:block; overflow-x:auto; }
+.q2-cb-assessment .q2-cb-canvas { min-width:620px; }

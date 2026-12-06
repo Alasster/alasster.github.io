@@ -5722,7 +5722,7 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
   const correctKey = t.answer_key;
 
   if (qType === "truth_table" || qType === "logic_circuit") {
-    return LogicTasks.render(t, studentAns, () => {}, "review").replaceAll('<select ', '<select disabled ') + LogicTasks.keyView(t);
+    return LogicTasks.readOnly(qType, studentAns) + LogicTasks.keyView(t);
   }
 
   if (qType === "single_choice" || qType === "dropdown" || qType === "true_false") {
@@ -6875,7 +6875,7 @@ function openStudentGradingModal(attemptId) {
 
   const vStr = String(att.variant || "1");
 
-  const allTasks = gradingRawData.tasks || [];
+  const allTasks = att.tasks || gradingRawData.tasks || [];
 
   const tasks = allTasks.filter(t => {
 
@@ -7060,7 +7060,7 @@ function printStudentSheet(attemptId) {
 
   const vStr = String(att.variant || "1");
 
-  const allTasks = gradingRawData.tasks || [];
+  const allTasks = att.tasks || gradingRawData.tasks || [];
 
   const tasks = allTasks.filter(t => {
 

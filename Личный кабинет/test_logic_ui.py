@@ -37,6 +37,9 @@ class LogicBrowserTests(unittest.TestCase):
         exam=(ROOT/'generator/templates/exam.html').read_text(encoding='utf-8')
         for style in re.findall(r'<style>(.*?)</style>',exam,re.S):
             page.add_style_tag(content=style)
+        page.add_style_tag(content=(ROOT.parent/'стили/q2.css').read_text(encoding='utf-8'))
+        page.add_style_tag(content=(ROOT/'generator/static/css/logic-tasks.css').read_text(encoding='utf-8'))
+        page.add_script_tag(content=(ROOT.parent/'скрипты/q2-engine.js').read_text(encoding='utf-8'))
         page.add_script_tag(content=(ROOT/'generator/static/js/logic-tasks.js').read_text(encoding='utf-8'))
         return page
 
@@ -46,8 +49,17 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
         page.close()
 
+    def test_original_lesson_editor_still_has_tasks_and_solution_table(self):
+        page=self.make_page()
+        page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"lesson-editor\"></div>');Q2.WIDGETS.circuitBuilder(document.getElementById('lesson-editor'),{vars:2,xor:true,shape:'rect'})")
+        self.assertEqual(page.locator('#lesson-editor [data-cb-tab]').count(),3)
+        self.assertEqual(page.locator('#lesson-editor .q2-cb-table-box').count(),1)
+        page.locator('#lesson-editor [data-cb-add="not"]').click()
+        self.assertEqual(page.locator('#lesson-editor [data-cb-gate]').count(),1)
+        page.close()
+
     def test_actual_student_renderer_and_draft_restore(self):
-        page=self.make_page(390)
+        page=self.make_page(1100)
         errors=[]
         page.on('pageerror',lambda error:errors.append(str(error)))
         page.on('console',lambda message:errors.append(message.text) if message.type=='error' else None)
@@ -61,20 +73,32 @@ class LogicBrowserTests(unittest.TestCase):
             t.pop('comment_explanation')
         page.evaluate('(tasks)=>{currentTasks=tasks;renderTasks()}',safe)
         self.assertEqual(page.locator('[id^="task-card-"]').count(),6,errors)
-        self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').count(),12)
+        self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').count(),16)
         page.locator('[data-logic-id="exam:task5"] select').first.select_option('1')
         self.assertEqual(page.evaluate("localDrafts.task5.answer['00'][0]"),'1')
         circuit=self.tasks[5]['answer_key']
+        host=page.locator('[data-logic-id="exam:task6"]')
         for i,g in enumerate(circuit['gates']):
-            page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="op"]').select_option(g['op'])
-            page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="a"]').select_option(g['a'])
-            if g['op']!='NOT':
-                page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="b"]').select_option(g['b'])
-        page.locator('[data-logic-id="exam:task6"] select[data-field="output"]').select_option('g4')
+            host.locator(f'[data-cb-add="{g["op"].lower()}"]').click()
+            node=host.locator(f'[data-cb-gate="g{i+1}"]')
+            box=node.bounding_box(); canvas=host.locator('[data-cb-canvas]').bounding_box()
+            x,y=[(140,25),(300,25),(140,200),(460,180)][i]
+            page.mouse.move(box['x']+50,box['y']+35)
+            page.mouse.down();page.mouse.move(canvas['x']+x+50,canvas['y']+y+35,steps=4);page.mouse.up()
+        for i,g in enumerate(circuit['gates']):
+            for port,source in enumerate([g['a']] if g['op']=='NOT' else [g['a'],g['b']]):
+                host.locator(f'[data-port-out="{source}"]').click()
+                host.locator(f'[data-port-in="g{i+1}:{port}"]').click()
+        host.locator('[data-port-out="g4"]').click()
+        host.locator('[data-port-in="Y:0"]').click()
+        page.wait_for_timeout(100)
         self.assertEqual(page.evaluate('LogicTasks.outputs(localDrafts.task6.answer)'),circuit['outputs'])
         page.evaluate('renderTasks()')
         self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').first.input_value(),'1')
-        self.assertEqual(page.locator('[data-logic-id="exam:task6"] select[data-field="output"]').input_value(),'g4')
+        self.assertEqual(host.locator('[data-cb-gate]').count(),4)
+        self.assertEqual(host.locator('[data-wire]').count(),8)
+        self.assertEqual(host.locator('.q2-cb-table-box').count(),0)
+        page.set_viewport_size({'width':390,'height':1100})
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),390)
         # The public tasks have no keys, yet the table and circuit remain usable.
         self.assertFalse(page.evaluate("'answer_key' in currentTasks[4]"))
@@ -88,8 +112,8 @@ class LogicBrowserTests(unittest.TestCase):
         page=self.make_page()
         page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
         page.evaluate('(tasks)=>{activeTest={title:"Логика",exam_type:"СОР",grade_level:"9",tasks};activeTask=tasks[4];renderTaskEditorForm();previewVariant="1";renderStudentPreviewContent()}',self.tasks)
-        self.assertEqual(page.locator('[data-logic-id="key:task5"] select:disabled').count(),12)
-        self.assertEqual(page.locator('[data-logic-id="preview:task5"] select').count(),12)
+        self.assertEqual(page.locator('[data-logic-id="key:task5"] select:disabled').count(),16)
+        self.assertEqual(page.locator('[data-logic-id="preview:task5"] select').count(),16)
         page.locator('[data-logic-id="preview:task5"] select').first.select_option('0')
         self.assertEqual(page.evaluate("previewStudentAnswers.task5['00'][0]"),'0')
         page.evaluate('(tasks)=>{previewStudentAnswers={}; for(const t of tasks) previewStudentAnswers[t.id]=t.answer_key;evaluatePreviewAnswers()}',self.tasks)

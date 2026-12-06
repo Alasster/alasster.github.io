@@ -2142,6 +2142,8 @@
   };
 
   WIDGETS.circuitBuilder = function (el, cfg) {
+    const assessment = !!cfg?.assessment;
+    if (assessment) el.classList.add('q2-cb-assessment');
     el.classList.add('q2-circuit-builder');
     const is3 = !!(cfg && cfg.vars === 3);
     const hasXor = !!(cfg && cfg.xor);
@@ -2275,8 +2277,8 @@
     ];
     const analyzeTask = pick(analyzePool);
     const analyzeState = { count: null, step1Done: false, order: [], mainOp: null };
-    const tasks = [pick(tier1), pick(tier2), pick(tier3)];
-    const states = tasks.map(() => ({ gates: [], wires: [], nextId: 1, a: 0, b: 0, c: 0, zoom: 1 }));
+    const tasks = cfg?.tasks || [pick(tier1), pick(tier2), pick(tier3)];
+    const states = tasks.map(() => ({ gates: [], wires: [], nextId: 1, a: 0, b: 0, c: 0, zoom: 1, ...structuredClone(cfg?.initialState || {}) }));
     const solved = tasks.map(() => false);
     let current = 0;
     let pendingFrom = null;
@@ -2629,7 +2631,7 @@
             }).join('')}
             </div>
           </div>
-          <div class="q2-cb-table-box">
+          ${assessment ? '' : `<div class="q2-cb-table-box">
             <h4>Таблица истинности</h4>
             <table class="q2-cb-tt">
               <thead><tr><th>A</th><th>B</th>${is3 ? '<th>C</th>' : ''}${ttCols.map((c, ci) => `<th>${ci === ttCols.length - 1 ? 'Y' : logicHTML(c, true)}</th>`).join('')}</tr></thead>
@@ -2642,7 +2644,7 @@
                 }).join('')}
               </tbody>
             </table>
-          </div>
+          </div>`}
         </div>
         <div class="q2-cb-actions">
           <p class="q2-feedback" data-cb-feedback role="status" aria-live="polite">${is3 ? 'Добавьте элементы и соедините их стрелками от A, B и C к Y. Нажимайте на A, B и C, чтобы проверить наборы.' : 'Добавьте элементы и соедините их стрелками от A и B к Y. Нажимайте на A и B, чтобы проверить наборы.'}</p>
@@ -2655,6 +2657,7 @@
       const feedback = panel.querySelector('[data-cb-feedback]');
 
       const drawWires = () => {
+        if (cfg?.onChange) cfg.onChange(structuredClone(st));
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
@@ -2805,7 +2808,7 @@
           panel.querySelectorAll('[data-port-out]').forEach(p => p.classList.remove('is-active'));
           drawWires();
           feedback.className = 'q2-feedback';
-          feedback.textContent = 'Стрелка добавлена. Когда схема готова, нажмите «Проверить».';
+          feedback.textContent = assessment ? 'Соединение добавлено. Схема сохраняется автоматически.' : 'Стрелка добавлена. Когда схема готова, нажмите «Проверить».';
         });
       });
 
@@ -2836,6 +2839,7 @@
       });
 
       panel.querySelector('[data-cb-check]').addEventListener('click', () => {
+        if (assessment) return;
         const yWire = st.wires.find(w => w.to === 'Y:0');
         const astFromSource = (src, visiting) => {
           if (src === 'A' || src === 'B' || src === 'C') return src;

@@ -1,5 +1,7 @@
 """Six-task logic assessment and safe evaluation of student-built circuits."""
 import secrets
+import copy
+import json
 
 
 def apply_gate(op, x, y=0):
@@ -10,6 +12,8 @@ def apply_gate(op, x, y=0):
 
 def circuit_outputs(answer):
     """Validate a four-gate acyclic circuit with no disconnected gates."""
+    if isinstance(answer, dict) and 'wires' in answer:
+        answer = normalize_circuit(answer)
     if not isinstance(answer, dict) or not isinstance(answer.get('gates'), list) or len(answer['gates']) != 4:
         raise ValueError('Нужно ровно четыре элемента')
     gates = answer['gates']
@@ -44,6 +48,48 @@ def circuit_outputs(answer):
     return values
 
 
+def normalize_circuit(answer):
+    gates = answer.get('gates', [])
+    wires = answer.get('wires', [])
+    if len(gates) != 4 or not isinstance(wires, list):
+        raise ValueError('Нужно четыре элемента')
+    by_id = {g['id']: g for g in gates}
+    incoming = {w['to']: w['from'] for w in wires}
+    if len(by_id) != 4 or len(incoming) != len(wires):
+        raise ValueError('Повторное соединение')
+    built, refs, visiting = [], {}, set()
+    def visit(ref):
+        if ref in ('A', 'B'): return ref
+        if ref in refs: return refs[ref]
+        if ref in visiting or ref not in by_id: raise ValueError('Петля или неизвестный элемент')
+        visiting.add(ref)
+        gate = by_id[ref]
+        op = gate['op'].upper()
+        a = visit(incoming[f'{ref}:0'])
+        b = '' if op == 'NOT' else visit(incoming[f'{ref}:1'])
+        built.append(dict(op=op,a=a,b=b))
+        refs[ref] = f'g{len(built)}'
+        visiting.remove(ref)
+        return refs[ref]
+    output = visit(incoming['Y:0'])
+    if len(built) != 4: raise ValueError('Есть неиспользуемые элементы')
+    return dict(gates=built,output=output)
+
+
+def circuit_structure(answer):
+    if 'wires' in answer: answer = normalize_circuit(answer)
+    def visit(ref):
+        if ref in ('A','B'): return ref
+        gate=answer['gates'][int(ref[1:])-1]
+        left=visit(gate['a'])
+        if gate['op']=='NOT': return ('NOT',left)
+        right=visit(gate['b'])
+        children=[left,right]
+        if gate['op'] in ('AND','OR','XOR','EQ'): children.sort(key=repr)
+        return (gate['op'],*children)
+    return visit(answer['output'])
+
+
 def build_logic_assessment(scheme_score):
     # Every template has two variables and exactly four operations; reject trivial outputs.
     candidates = []
@@ -69,25 +115,25 @@ def build_logic_assessment(scheme_score):
     def task(kind, text, key, score=1, options=None, categories=None, explanation=''):
         return dict(question_type=kind, question_text=text, answer_key=key, max_score=score,
                     options=options or [], categories=categories or [], variant='1',
-                    descriptor='Логические операции. ' + ('По 1 баллу за каждый полностью верный столбец S1, S2 и Y.' if kind == 'truth_table' else 'Правильно выполняет задание.'),
+                    descriptor='Логические операции. ' + ('S1, S2, S3 — по 0,5 балла; Y — 1,5 балла за полностью верный столбец.' if kind == 'truth_table' else 'Правильно выполняет задание.'),
                     check_method='all_or_nothing', comment_explanation=explanation)
     # Three scored columns: two intermediate signals and Y. Four operations still appear in the expression.
-    columns = [sub1, sub2, 'Y']
-    table_key = {row: [v[0], v[1], v[3]] for row, v in rows.items()}
+    columns = [sub1, sub2, sub3, 'Y']
+    table_key = rows
     return [
-        task('single_choice', 'Какая операция равна 1 только тогда, когда оба входа равны 1?', 'Конъюнкция (И)',
-             options=['Конъюнкция (И)', 'Дизъюнкция (ИЛИ)', 'Инверсия (НЕ)', 'Исключающее ИЛИ (XOR)', 'Импликация (→)']),
+        task('single_choice', 'Выберите логическое высказывание — утверждение, которое может быть истинным или ложным.', 'Число 12 делится на 3.',
+             options=['Откройте тетрадь!', 'Который сейчас час?', 'Число 12 делится на 3.', 'Решите пример.', 'Ура!']),
         task('multi_choice', 'Выберите все выражения, равные 1 при A = 1, B = 0.', ['A ∨ B', 'A ⊕ B'],
              options=['A ∧ B', 'A ∨ B', 'A ⊕ B', 'A → B', 'A ↔ B']),
         task('matching', 'Сопоставьте логическую операцию и условие истинности.',
-             {'И': 'Оба входа равны 1', 'ИЛИ': 'Хотя бы один вход равен 1', 'XOR': 'Входы различны', 'НЕ': 'Единственный вход равен 0'}),
-        task('group_classification', 'Распределите операции по числу операндов.',
-             {'НЕ': 'Один операнд', 'И': 'Два операнда', 'ИЛИ': 'Два операнда', 'XOR': 'Два операнда', 'Импликация': 'Два операнда'},
-             options=['И', 'НЕ', 'ИЛИ', 'XOR', 'Импликация'], categories=['Один операнд', 'Два операнда']),
-        task('truth_table', f'Заполните таблицу истинности для Y = {expression}.\nS1 = {sub1}; S2 = {sub2}. В выражении две переменные и четыре логические операции. За каждый полностью верный столбец S1, S2 и Y — 1 балл.',
+             {'И (∧)': 'Оба входа равны 1', 'ИЛИ (∨)': 'Хотя бы один вход равен 1', 'XOR (⊕)': 'Входы различны', 'НЕ (¬)': 'Единственный вход равен 0', 'Импликация (→)': 'Ложна только при первом входе 1 и втором 0', 'Эквивалентность (↔)': 'Входы одинаковы'}),
+        task('group_classification', 'Распределите восемь обозначений по логическим операциям. A̅ означает черту над переменной A.',
+             {'∧': 'Конъюнкция', '&': 'Конъюнкция', '·': 'Конъюнкция', '∨': 'Дизъюнкция', '|': 'Дизъюнкция', '+': 'Дизъюнкция', '¬': 'Инверсия', 'A̅': 'Инверсия'},
+             options=['∧', '&', '·', '∨', '|', '+', '¬', 'A̅'], categories=['Конъюнкция', 'Дизъюнкция', 'Инверсия']),
+        task('truth_table', f'Заполните таблицу истинности для Y = {expression}.\nS1 = {sub1}; S2 = {sub2}; S3 = {sub3}. В выражении две переменные и четыре логические операции. За полностью верные столбцы S1, S2, S3 — по 0,5 балла; за Y — 1,5 балла.',
              table_key, 3, options=columns, explanation='Для каждого набора A и B сначала вычислите S1, затем S2 и итоговый Y.'),
         task('logic_circuit', f'Постройте логическую схему для того же выражения: Y = {expression}.\nИспользуйте ровно четыре элемента. Выберите операции, соедините входы элементов и укажите выход Y. Все элементы должны участвовать в схеме.',
-             dict(outputs=values, gates=gates, output='g4'), scheme_score,
+             dict(outputs=values, gates=gates, output='g4'), scheme_score, options=[expression],
              explanation=f"S1 = {sub1}; S2 = ¬S1; S3 = {sub3}; Y = S2 {symbols[gates[3]['op']]} S3. За полностью верную схему из четырёх связанных элементов — {scheme_score} балла."),
     ]
 
@@ -97,15 +143,42 @@ def score_logic(kind, answer, key, max_score):
         if not isinstance(answer, dict) or not isinstance(key, dict) or not key:
             return 0.0
         width = len(next(iter(key.values())))
+        weights = [0.5, 0.5, 0.5, 1.5] if width == 4 else [1]*width
         correct = 0
         for col in range(width):
             if all(isinstance(answer.get(row), list) and len(answer[row]) == width
                    and str(answer[row][col]) == str(expected[col]) for row, expected in key.items()):
-                correct += 1
-        return round(max_score * correct / width, 2)
+                correct += weights[col]
+        return round(max_score * correct / sum(weights), 2)
     if kind == 'logic_circuit':
         try:
-            return float(max_score) if circuit_outputs(answer) == key['outputs'] else 0.0
+            return float(max_score) if circuit_outputs(answer) == key['outputs'] and circuit_structure(answer) == circuit_structure(key) else 0.0
         except (ValueError, TypeError, KeyError, IndexError):
             return 0.0
     return 0.0
+
+
+async def tasks_for_attempt(db, attempt_id, tasks, create=False):
+    """Persist the student's own expression; overlay it for every grading/review path."""
+    tasks = json.loads(tasks) if isinstance(tasks, str) else copy.deepcopy(tasks)
+    pair = [t for t in tasks if t.get('question_type') in ('truth_table', 'logic_circuit')]
+    if not pair:
+        return tasks
+    row = await (await db.execute('SELECT tasks_json FROM logic_attempt_tasks WHERE attempt_id = ?', (attempt_id,))).fetchone()
+    if not row and create:
+        generated = build_logic_assessment(3)
+        by_kind = {t['question_type']: t for t in generated[4:]}
+        answered = await (await db.execute('SELECT task_id FROM student_answers WHERE attempt_id = ? AND answer_json IS NOT NULL', (attempt_id,))).fetchall()
+        started_pair = {r['task_id'] for r in answered} & {t['id'] for t in pair}
+        overrides = []
+        for task in pair:
+            replacement = copy.deepcopy(task if started_pair else by_kind[task['question_type']])
+            replacement.update(id=task['id'], variant=task.get('variant','1'), order_index=task.get('order_index'), max_score=task.get('max_score',3))
+            overrides.append(replacement)
+        await db.execute('INSERT OR IGNORE INTO logic_attempt_tasks (attempt_id, tasks_json) VALUES (?, ?)', (attempt_id,json.dumps(overrides,ensure_ascii=False)))
+        await db.commit()
+        row = await (await db.execute('SELECT tasks_json FROM logic_attempt_tasks WHERE attempt_id = ?', (attempt_id,))).fetchone()
+    if row:
+        overrides = {t['id']:t for t in json.loads(row['tasks_json'])}
+        tasks = [overrides.get(t['id'],t) for t in tasks]
+    return tasks

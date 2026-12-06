@@ -2507,6 +2507,7 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
   const qType = t.question_type;
   const studentAns = ans?.answer_parsed;
   const correctKey = t.answer_key;
+  if (qType === 'truth_table' || qType === 'logic_circuit') return LogicTasks.readOnly(qType,studentAns)+LogicTasks.keyView(t);
 
   if (qType === "single_choice" || qType === "dropdown" || qType === "true_false") {
     let options = Array.isArray(t.options) && t.options.length ? [...t.options] : [];
@@ -3053,7 +3054,7 @@ function openStudentGradingModal(attemptId) {
 
   currentGradingAttemptId = attemptId;
   const vStr = String(att.variant || "1");
-  const allTasks = gradingRawData.tasks || [];
+  const allTasks = att.tasks || gradingRawData.tasks || [];
   const tasks = allTasks.filter(t => {
     const tv = String(t.variant || "1");
     return tv === "all" || tv === "1,2" || tv === vStr;
@@ -3159,7 +3160,7 @@ function printStudentSheet(attemptId) {
   if (!att) return;
 
   const vStr = String(att.variant || "1");
-  const allTasks = gradingRawData.tasks || [];
+  const allTasks = att.tasks || gradingRawData.tasks || [];
   const tasks = allTasks.filter(t => {
     const tv = String(t.variant || "1");
     return tv === "all" || tv === "1,2" || tv === vStr;

@@ -1,7 +1,7 @@
 import os
 import sys
 import json
-from logic_materials import build_logic_assessment
+from logic_materials import build_logic_assessment, tasks_for_attempt
 
 if sys.platform == "win32":
     try:
@@ -195,6 +195,7 @@ async def auto_grade_attempt(db, attempt_id: str, snapshot_tasks_json: str):
     except Exception:
         tasks = []
 
+    tasks = await tasks_for_attempt(db, attempt_id, tasks)
     cursor = await db.execute("SELECT * FROM student_answers WHERE attempt_id = ?", (attempt_id,))
     answers = await cursor.fetchall()
     answers_map = {a["task_id"]: a for a in answers}
@@ -700,6 +701,22 @@ async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_t
         cursor = await db.execute("SELECT t.id FROM assessment_material_copies c JOIN tests t ON t.id = c.target_test_id WHERE (c.source_test_id = ? OR c.target_test_id = ?) AND t.teacher_id = ?", (test_id, test_id, teacher['id']))
         linked = await cursor.fetchone()
         if linked:
+            version = await (await db.execute('SELECT version FROM logic_material_versions WHERE test_id = ?', (linked['id'],))).fetchone()
+            if not version or version['version'] < 3:
+                existing = await (await db.execute('SELECT id FROM tasks WHERE test_id = ? ORDER BY order_index', (linked['id'],))).fetchall()
+                if len(existing) == 6:
+                    for row, task in zip(existing, bank):
+                        await db.execute('UPDATE tasks SET question_text=?,question_type=?,options_json=?,max_score=?,descriptor=?,check_method=?,answer_key_json=?,comment_explanation=?,categories_json=? WHERE id=?',
+                            (task.question_text,task.question_type,json.dumps(task.options,ensure_ascii=False),task.max_score,task.descriptor,task.check_method,json.dumps(task.answer_key,ensure_ascii=False),task.comment_explanation,json.dumps(task.categories,ensure_ascii=False),row['id']))
+                    # Existing student snapshots remain intact; only unused launches are refreshed.
+                    snapshots = await (await db.execute("SELECT id,snapshot_tasks_json FROM launches WHERE test_id=? AND NOT EXISTS (SELECT 1 FROM student_attempts WHERE launch_id=launches.id)", (linked['id'],))).fetchall()
+                    for launch in snapshots:
+                        old_tasks = json.loads(launch['snapshot_tasks_json'])
+                        by_id = {row['id']: task.model_dump() for row,task in zip(existing,bank)}
+                        revised = [{**t,**by_id[t['id']], 'id':t['id'],'test_id':linked['id'],'order_index':t['order_index']} if t['id'] in by_id else t for t in old_tasks]
+                        await db.execute('UPDATE launches SET snapshot_tasks_json=? WHERE id=?',(json.dumps(revised,ensure_ascii=False),launch['id']))
+                    await db.execute('INSERT OR REPLACE INTO logic_material_versions (test_id,version) VALUES (?,3)',(linked['id'],))
+                    await db.execute('UPDATE tests SET updated_at=? WHERE id=?',(now,linked['id']))
             await db.commit()
             return {"added": 0, "id": linked['id'], "quarter": test['quarter']}
         source_id = test_id
@@ -724,6 +741,7 @@ async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_t
                   task.check_method, task.tolerance, json.dumps(task.answer_key, ensure_ascii=False),
                   task.comment_explanation, json.dumps(task.categories, ensure_ascii=False), "1", now))
             added += 1
+        await db.execute('INSERT OR REPLACE INTO logic_material_versions (test_id,version) VALUES (?,3)',(test_id,))
         await db.commit()
     return {"added": added, "id": test_id, "source_id": source_id, "quarter": copied['quarter']}
 
@@ -1458,6 +1476,7 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
 
         # Подсчитываем точный итоговый балл каждого ученика
         for att in attempts:
+            att['tasks'] = await tasks_for_attempt(db, att['id'], tasks)
             stu_answers = answers_by_attempt.get(att["id"], {})
             tot = sum(float(a.get("final_score") if a.get("final_score") is not None else 0.0) for a in stu_answers.values())
             att["total_score"] = round(tot, 1)
@@ -1997,7 +2016,7 @@ async def get_student_attempt(attempt: dict = Depends(get_current_student_attemp
         if not lrow:
             raise HTTPException(status_code=404, detail="Launch not found")
         
-        full_tasks = json.loads(lrow["snapshot_tasks_json"])
+        full_tasks = await tasks_for_attempt(db, attempt['id'], lrow['snapshot_tasks_json'], create=True)
         bg_v1 = lrow["bg_color_v1"] if "bg_color_v1" in lrow.keys() and lrow["bg_color_v1"] else "#fce8e6"
         bg_v2 = lrow["bg_color_v2"] if "bg_color_v2" in lrow.keys() and lrow["bg_color_v2"] else "#e6f4ea"
         chosen_bg = bg_v2 if student_var == "2" else bg_v1
@@ -2411,7 +2430,7 @@ async def student_submit(req: StudentSubmitRequest, attempt: dict = Depends(get_
         # Подсчет баллов, количества выполненных заданий и затраченного времени СТРОГО по варианту ученика
         c_launch = await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id = ?", (attempt["launch_id"],))
         lrow = await c_launch.fetchone()
-        all_tasks = json.loads(lrow["snapshot_tasks_json"]) if lrow else []
+        all_tasks = await tasks_for_attempt(db, attempt['id'], lrow['snapshot_tasks_json']) if lrow else []
         stu_var = str(attempt.get("variant") or "1")
         tasks = [t for t in all_tasks if str(t.get("variant") or "1") in (stu_var, "all", "1,2")]
         if not tasks:
@@ -2851,7 +2870,7 @@ async def student_get_results(attempt: dict = Depends(get_current_student_attemp
     async with get_db() as db:
         c = await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id = ?", (attempt["launch_id"],))
         lrow = await c.fetchone()
-        all_tasks = json.loads(lrow["snapshot_tasks_json"]) if lrow else []
+        all_tasks = await tasks_for_attempt(db, attempt['id'], lrow['snapshot_tasks_json']) if lrow else []
         stu_var = str(attempt.get("variant") or "1")
         tasks = [t for t in all_tasks if str(t.get("variant") or "1") in (stu_var, "all", "1,2")]
         if not tasks:
