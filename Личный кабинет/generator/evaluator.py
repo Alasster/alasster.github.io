@@ -32,6 +32,10 @@ def evaluate_answer(
     if student_answer is None or student_answer == "":
         return 0.0, True
 
+    if task_type in ("truth_table", "logic_circuit"):
+        from logic_materials import score_logic
+        return score_logic(task_type, student_answer, answer_key, float(max_score)), True
+
     if task_type == "text_manual":
         return 0.0, False
 

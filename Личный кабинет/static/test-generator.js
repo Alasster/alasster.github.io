@@ -653,10 +653,11 @@ async function loadTests() {
     // Complete the specific unfinished lesson 1–5 work; the server deduplicates imports.
     const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
       && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
-      && Number(t.task_count || 0) <= 1);
+      && [0, 1, 20].includes(Number(t.task_count || 0)));
     if (sor9 && !isArchiveView) {
       const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
-      if (!imported.ok) throw new Error("Не удалось загрузить банк заданий СОР 9 класса");
+      if (!imported.ok && imported.status !== 409) throw new Error("Не удалось обновить задания СОР 9 класса");
+      if (imported.status === 409) console.warn((await imported.json()).detail);
       const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
       if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
       currentTests = await refreshed.json();
@@ -1610,6 +1611,8 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 // 10 типов заданий в редакторе учителя
 
 const TASK_TYPES = {
+  truth_table: "Таблица истинности",
+  logic_circuit: "Построение логической схемы",
   single_choice: "1. Один правильный выбор",
   multi_choice: "2. Множественный выбор",
   number: "3. Числовой ответ (с погрешностью)",
@@ -1810,7 +1813,9 @@ function renderTaskEditorForm() {
 
   // 1 & 2. Single & Multi Choice
 
-  if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
+  if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    typeSpecificHtml = LogicTasks.keyView(t);
+  } else if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
 
     const isMulti = t.question_type === "multi_choice";
 
@@ -2632,7 +2637,9 @@ function changeTaskType(newType) {
 
   activeTask.question_type = newType;
 
-  if (newType === "true_false") {
+  if (newType === "truth_table" || newType === "logic_circuit") {
+    Object.assign(activeTask, LogicTasks.defaults(newType));
+  } else if (newType === "true_false") {
     activeTask.options = ["Верно", "Неверно"];
     activeTask.answer_key = "Верно";
   } else if (newType === "ordering") {
@@ -3936,7 +3943,9 @@ function evaluatePreviewAnswers() {
 
     let earned = 0.0;
 
-    if (t.question_type === "single_choice" || t.question_type === "dropdown") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+      earned = LogicTasks.score(t, ans);
+    } else if (t.question_type === "single_choice" || t.question_type === "dropdown") {
 
       if (ans && String(ans).trim() === String(key).trim()) earned = maxSc;
 
@@ -4223,7 +4232,9 @@ function renderStudentPreviewContent() {
 
     // 1. Single Choice
 
-    if (t.question_type === "single_choice") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+      inputHtml = LogicTasks.render(t, saved, value => { previewStudentAnswers[t.id] = value; }, "preview");
+    } else if (t.question_type === "single_choice") {
 
       inputHtml = `<div class="options-list">`;
 
@@ -5690,6 +5701,10 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
   const studentAns = ans?.answer_parsed;
 
   const correctKey = t.answer_key;
+
+  if (qType === "truth_table" || qType === "logic_circuit") {
+    return LogicTasks.render(t, studentAns, () => {}, "review").replaceAll('<select ', '<select disabled ') + LogicTasks.keyView(t);
+  }
 
   if (qType === "single_choice" || qType === "dropdown" || qType === "true_false") {
 
@@ -7761,6 +7776,7 @@ window.initTestGenerator = async function() {
 // =========================================================================
 
 function initCustomSelect(select) {
+  if (select?.closest('[data-logic-id]')) return;
   if (!select || select.dataset.customized === "true") return;
   select.dataset.customized = "true";
 

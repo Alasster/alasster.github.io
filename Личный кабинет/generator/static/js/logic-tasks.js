@@ -1,0 +1,120 @@
+/* Shared controls for the student exam and the teacher's interactive preview. */
+(() => {
+  'use strict';
+  const bindings = new Map();
+  const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ops = {AND:'И (∧)', OR:'ИЛИ (∨)', NOT:'НЕ (¬)', XOR:'XOR (⊕)', IMP:'Импликация (→)', EQ:'Эквивалентность (↔)'};
+  const positions = {A:[35,90], B:[35,300], g1:[210,90], g2:[390,90], g3:[210,300], g4:[570,200]};
+  const blank = () => ({gates:Array.from({length:4},()=>({op:'',a:'',b:''})),output:''});
+  const option = (value, label, selected) => `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`;
+  function select(items, value, attrs) {
+    return `<select class="form-control" style="min-width:0;max-width:100%;padding:8px" ${attrs}>${option('','—',value)}${items.map(([v,label])=>option(v,label,value)).join('')}</select>`;
+  }
+  function diagram(answer) {
+    let wires = '', nodes = '';
+    const wire = (source, target, port=0) => {
+      if (!positions[source]) return;
+      const [sx,sy] = positions[source], [tx,ty] = positions[target];
+      const x1=sx+(source==='A'||source==='B'?20:54), x2=tx-54, y2=ty+port;
+      wires += `<path d="M${x1} ${sy} C${x1+55} ${sy} ${x2-55} ${y2} ${x2} ${y2}" fill="none" stroke="var(--accent,#536dfe)" stroke-width="2.5"/>`;
+    };
+    answer.gates.forEach((g,i)=>{
+      const name=`g${i+1}`, [x,y]=positions[name];
+      wire(g.a,name,g.op==='NOT'?0:-13);
+      if(g.op!=='NOT') wire(g.b,name,13);
+      nodes += `<g><rect x="${x-54}" y="${y-32}" width="108" height="64" rx="12" fill="var(--surface,#eef1f7)" stroke="#7986cb" stroke-width="2"/><text x="${x}" y="${y-46}" text-anchor="middle" fill="currentColor" font-size="15">S${i+1}</text><text x="${x}" y="${y+6}" text-anchor="middle" fill="currentColor" font-size="18">${esc(g.op?ops[g.op]:'?')}</text></g>`;
+    });
+    if(positions[answer.output]) {
+      const [x,y]=positions[answer.output];
+      wires += `<path d="M${x+54} ${y} L710 ${y} L710 200" fill="none" stroke="#536dfe" stroke-width="2.5"/>`;
+    }
+    return `<svg viewBox="0 0 760 380" role="img" aria-label="Построенная логическая схема" style="display:block;width:100%;min-height:190px">${wires}${nodes}<text x="15" y="96" fill="currentColor" font-size="22">A</text><text x="15" y="306" fill="currentColor" font-size="22">B</text><text x="720" y="206" fill="currentColor" font-size="22">Y</text></svg>`;
+  }
+  function render(task, saved, onChange, scope='exam') {
+    const id = `${scope}:${task.id}`;
+    const state = {task, answer:saved && typeof saved === 'object' ? structuredClone(saved) : (task.question_type==='truth_table'?{}:blank()), onChange, scope};
+    if(task.question_type==='logic_circuit' && (!Array.isArray(state.answer.gates)||state.answer.gates.length!==4)) state.answer=blank();
+    bindings.set(id,state);
+    let html='';
+    if(task.question_type==='truth_table') {
+      const columns=task.options||[];
+      html=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><thead><tr>${['A','B',...columns].map(h=>`<th style="padding:10px;border-bottom:2px solid #bbc5db">${esc(h)}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td style="padding:8px">${row[0]}</td><td style="padding:8px">${row[1]}</td>${columns.map((_,i)=>`<td style="padding:6px">${select([['0','0'],['1','1']],String(state.answer[row]?.[i]??''),`data-row="${row}" data-col="${i}" aria-label="A=${row[0]}, B=${row[1]}, ${esc(columns[i])}"`)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    } else {
+      html=`<p style="font-size:13px;line-height:1.5">Для каждого элемента S1–S4 выберите операцию и источники сигналов. Вход можно соединить с A, B или выходом предыдущего элемента. Для НЕ нужен один вход.</p>${diagram(state.answer)}<div style="display:grid;gap:12px">${state.answer.gates.map((g,i)=>{
+        const sources=[['A','A'],['B','B'],...Array.from({length:i},(_,j)=>[`g${j+1}`,`S${j+1}`])];
+        return `<fieldset style="border:1px solid #c2cadd;border-radius:12px;padding:10px;min-width:0"><legend style="padding:0 6px">S${i+1}</legend><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"><label>Операция${select(Object.entries(ops),g.op,`data-gate="${i}" data-field="op" aria-label="Операция S${i+1}"`)}</label><label>Вход 1${select(sources,g.a,`data-gate="${i}" data-field="a" aria-label="Первый вход S${i+1}"`)}</label>${g.op==='NOT'?'':`<label>Вход 2${select(sources,g.b,`data-gate="${i}" data-field="b" aria-label="Второй вход S${i+1}"`)}</label>`}</div></fieldset>`;
+      }).join('')}<label>Выход Y${select([['g1','S1'],['g2','S2'],['g3','S3'],['g4','S4']],state.answer.output,'data-field="output" aria-label="Выход Y"')}</label></div>`;
+    }
+    return `<div data-logic-id="${esc(id)}" style="margin:12px 0">${html}</div>`;
+  }
+  document.addEventListener('change',event=>{
+    const control=event.target;
+    if(control.tagName!=='SELECT') return;
+    const host=control.closest('[data-logic-id]');
+    if(!host) return;
+    const state=bindings.get(host.dataset.logicId);
+    if(!state) return;
+    if(state.task.question_type==='truth_table') {
+      const row=control.dataset.row;
+      state.answer[row] ||= Array(state.task.options.length).fill('');
+      state.answer[row][Number(control.dataset.col)]=control.value;
+    } else if(control.dataset.field==='output') state.answer.output=control.value;
+    else state.answer.gates[Number(control.dataset.gate)][control.dataset.field]=control.value;
+    state.onChange(structuredClone(state.answer));
+    if(state.task.question_type==='logic_circuit') host.outerHTML=render(state.task,state.answer,state.onChange,state.scope);
+  });
+  function outputs(answer) {
+    if(!answer||!Array.isArray(answer.gates)||answer.gates.length!==4) return null;
+    const used=new Set();
+    function visit(ref){
+      if(ref==='A'||ref==='B') return;
+      if(!/^g[1-4]$/.test(ref)) throw Error('output');
+      if(used.has(ref)) return;
+      used.add(ref);
+      const idx=Number(ref[1])-1,g=answer.gates[idx];
+      if(!ops[g.op]) throw Error('op');
+      for(const source of g.op==='NOT'?[g.a]:[g.a,g.b]){
+        if(!['A','B',...Array.from({length:idx},(_,j)=>`g${j+1}`)].includes(source)) throw Error('wire');
+        visit(source);
+      }
+    }
+    try {
+      visit(answer.output);
+      if(used.size!==4) return null;
+      return [[0,0],[0,1],[1,0],[1,1]].map(([A,B])=>{
+        const values={A,B};
+        answer.gates.forEach((g,i)=>{
+          const x=values[g.a],y=values[g.b];
+          values[`g${i+1}`]=({AND:()=>x&y,OR:()=>x|y,XOR:()=>x^y,NOT:()=>1-x,IMP:()=>(1-x)|y,EQ:()=>Number(x===y)})[g.op]();
+        });
+        return values[answer.output];
+      });
+    } catch {return null;}
+  }
+  function score(task,answer){
+    const max=Number(task.max_score),key=task.answer_key;
+    if(task.question_type==='truth_table'){
+      const rows=Object.keys(key||{}),width=rows.length?key[rows[0]].length:0;
+      if(!width) return 0;
+      const correct=Array.from({length:width},(_,i)=>rows.every(r=>Array.isArray(answer?.[r])&&answer[r].length===width&&String(answer[r][i])===String(key[r][i]))).filter(Boolean).length;
+      return Math.round(100*max*correct/width)/100;
+    }
+    const actual=outputs(answer);
+    return actual && JSON.stringify(actual)===JSON.stringify(key?.outputs)?max:0;
+  }
+  function defaults(kind) {
+    const gates=[{op:'AND',a:'A',b:'B'},{op:'NOT',a:'g1',b:''},{op:'XOR',a:'A',b:'B'},{op:'OR',a:'g2',b:'g3'}];
+    const sample={gates,output:'g4'};
+    return kind==='truth_table'
+      ? {question_text:'Заполните таблицу для Y = ¬(A ∧ B) ∨ (A ⊕ B). S1 = A ∧ B; S2 = ¬(A ∧ B).',options:['A ∧ B','¬(A ∧ B)','Y'],answer_key:{'00':[0,1,1],'01':[0,1,1],'10':[0,1,1],'11':[1,0,0]},max_score:3}
+      : {question_text:'Постройте схему Y = ¬(A ∧ B) ∨ (A ⊕ B) из четырёх элементов.',options:[],answer_key:{...sample,outputs:outputs(sample)},max_score:3};
+  }
+  function keyView(task) {
+    return '<p style="margin-top:16px;font-weight:700">Эталон для учителя</p>'+render(task,task.answer_key,()=>{},'key').replaceAll('<select ', '<select disabled ');
+  }
+  function readOnly(kind,answer) {
+    if(kind==='logic_circuit') return diagram(answer && Array.isArray(answer.gates) && answer.gates.length===4 ? answer : blank());
+    return `<table style="width:100%;text-align:center;border-collapse:collapse"><thead><tr>${['A','B','S1','S2','Y'].map(h=>`<th style="padding:6px">${h}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td>${row[0]}</td><td>${row[1]}</td>${[0,1,2].map(i=>`<td style="padding:6px">${esc(answer?.[row]?.[i]??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  window.LogicTasks={render,score,outputs,defaults,keyView,readOnly};
+})();

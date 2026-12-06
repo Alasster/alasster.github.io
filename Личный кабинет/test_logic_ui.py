@@ -1,0 +1,104 @@
+"""Browser verification of actual exam rendering, drafts, preview, and narrow screens."""
+import copy
+import re
+from pathlib import Path
+import sys
+import unittest
+
+ROOT = Path(__file__).parent
+sys.path.insert(0, str(ROOT/'generator'))
+from logic_materials import build_logic_assessment
+from playwright.sync_api import sync_playwright
+
+
+class LogicBrowserTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.runtime = sync_playwright().start()
+        cls.browser = cls.runtime.chromium.launch(channel='chrome', headless=True)
+        cls.tasks = build_logic_assessment(3)
+        for i,t in enumerate(cls.tasks,1):
+            t.update(id=f'task{i}',order_index=i)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.runtime.stop()
+
+    def make_page(self, width=1100):
+        page=self.browser.new_page(viewport={'width':width,'height':1100})
+        page.route('http://logic.test/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<html></html>'))
+        page.goto('http://logic.test/')
+        page.set_content('<html><body style="margin:16px;font:16px Arial;background:#e7ebf3;color:#28364f"><div id="tasks-container" style="max-width:850px;margin:auto"></div><div id="preview-modal-body"></div><div id="student-preview-body"></div><div id="task-editor-form-container"></div><div id="editor-tasks-nav"></div><div id="editor-total-score"></div></body></html>')
+        page.evaluate("window.fetch=async()=>({ok:true,json:async()=>({ok:true,version:1})})")
+        page.evaluate("document.body.insertAdjacentHTML('beforeend','<form id=\"join-form\" hidden></form><button id=\"btn-start-exam\" hidden></button><button id=\"btn-submit-exam\" hidden></button>')")
+        for sheet in ('app.css','cabinet-theme.css'):
+            page.add_style_tag(content=(ROOT/'generator/static/css'/sheet).read_text(encoding='utf-8'))
+        exam=(ROOT/'generator/templates/exam.html').read_text(encoding='utf-8')
+        for style in re.findall(r'<style>(.*?)</style>',exam,re.S):
+            page.add_style_tag(content=style)
+        page.add_script_tag(content=(ROOT/'generator/static/js/logic-tasks.js').read_text(encoding='utf-8'))
+        return page
+
+    def test_script_syntax(self):
+        page=self.make_page()
+        for file in ('static/test-generator.js','generator/static/js/student.js','generator/static/js/teacher.js','generator/static/js/logic-tasks.js'):
+            page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
+        page.close()
+
+    def test_actual_student_renderer_and_draft_restore(self):
+        page=self.make_page(390)
+        errors=[]
+        page.on('pageerror',lambda error:errors.append(str(error)))
+        page.on('console',lambda message:errors.append(message.text) if message.type=='error' else None)
+        page.add_script_tag(content=(ROOT/'generator/static/js/student.js').read_text(encoding='utf-8'))
+        safe=copy.deepcopy(self.tasks)
+        for t in safe:
+            if t['question_type']=='matching':
+                t['match_items_left']=list(t['answer_key'])
+                t['match_items_right']=list(t['answer_key'].values())
+            t.pop('answer_key')
+            t.pop('comment_explanation')
+        page.evaluate('(tasks)=>{currentTasks=tasks;renderTasks()}',safe)
+        self.assertEqual(page.locator('[id^="task-card-"]').count(),6,errors)
+        self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').count(),12)
+        page.locator('[data-logic-id="exam:task5"] select').first.select_option('1')
+        self.assertEqual(page.evaluate("localDrafts.task5.answer['00'][0]"),'1')
+        circuit=self.tasks[5]['answer_key']
+        for i,g in enumerate(circuit['gates']):
+            page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="op"]').select_option(g['op'])
+            page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="a"]').select_option(g['a'])
+            if g['op']!='NOT':
+                page.locator(f'[data-logic-id="exam:task6"] select[data-gate="{i}"][data-field="b"]').select_option(g['b'])
+        page.locator('[data-logic-id="exam:task6"] select[data-field="output"]').select_option('g4')
+        self.assertEqual(page.evaluate('LogicTasks.outputs(localDrafts.task6.answer)'),circuit['outputs'])
+        page.evaluate('renderTasks()')
+        self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').first.input_value(),'1')
+        self.assertEqual(page.locator('[data-logic-id="exam:task6"] select[data-field="output"]').input_value(),'g4')
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),390)
+        # The public tasks have no keys, yet the table and circuit remain usable.
+        self.assertFalse(page.evaluate("'answer_key' in currentTasks[4]"))
+        output=ROOT/'.runtime/logic-student-mobile.png'
+        output.parent.mkdir(parents=True,exist_ok=True)
+        page.locator('[data-logic-id="exam:task6"]').screenshot(path=str(output))
+        self.assertEqual(errors,[])
+        page.close()
+
+    def test_teacher_editor_preview_and_scoring(self):
+        page=self.make_page()
+        page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
+        page.evaluate('(tasks)=>{activeTest={title:"Логика",exam_type:"СОР",grade_level:"9",tasks};activeTask=tasks[4];renderTaskEditorForm();previewVariant="1";renderStudentPreviewContent()}',self.tasks)
+        self.assertEqual(page.locator('[data-logic-id="key:task5"] select:disabled').count(),12)
+        self.assertEqual(page.locator('[data-logic-id="preview:task5"] select').count(),12)
+        page.locator('[data-logic-id="preview:task5"] select').first.select_option('0')
+        self.assertEqual(page.evaluate("previewStudentAnswers.task5['00'][0]"),'0')
+        page.evaluate('(tasks)=>{previewStudentAnswers={}; for(const t of tasks) previewStudentAnswers[t.id]=t.answer_key;evaluatePreviewAnswers()}',self.tasks)
+        self.assertEqual(page.evaluate('Object.values(previewEvaluationResult).reduce((n,r)=>n+r.score,0)'),10)
+        page.evaluate('activeTask=activeTest.tasks[5];renderTaskEditorForm()')
+        self.assertEqual(page.locator('[data-logic-id="key:task6"] svg').count(),1)
+        page.screenshot(path=str(ROOT/'.runtime/logic-teacher-desktop.png'),full_page=True)
+        page.close()
+
+
+if __name__=='__main__':
+    unittest.main()

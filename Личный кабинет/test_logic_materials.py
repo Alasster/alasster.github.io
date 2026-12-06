@@ -1,0 +1,148 @@
+"""Run: python -B test_logic_materials.py (isolated SQLite; no live account)."""
+import ast
+import asyncio
+import copy
+from datetime import datetime, timezone, timedelta
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import uuid
+from unittest.mock import patch
+
+ROOT = Path(__file__).parent
+GEN = ROOT / 'generator'
+sys.path.insert(0, str(GEN))
+import database
+from evaluator import evaluate_answer
+from logic_materials import build_logic_assessment, circuit_outputs
+from models import TaskItem
+from fastapi import FastAPI, Depends, HTTPException
+
+
+class LogicScoringTests(unittest.TestCase):
+    def test_all_expression_templates(self):
+        candidates = []
+        def collect(items):
+            candidates.extend(items)
+            return items[0]
+        with patch('logic_materials.secrets.choice', side_effect=collect):
+            build_logic_assessment(3)
+        self.assertGreater(len(candidates), 1)
+        for candidate in candidates:
+            with patch('logic_materials.secrets.choice', return_value=candidate):
+                tasks = build_logic_assessment(3)
+            self.assertEqual([t['max_score'] for t in tasks], [1, 1, 1, 1, 3, 3])
+            self.assertEqual([t['question_type'] for t in tasks], ['single_choice', 'multi_choice', 'matching', 'group_classification', 'truth_table', 'logic_circuit'])
+            table, circuit = tasks[4:]
+            self.assertEqual(table['question_text'].split('Y = ')[1].split('.')[0], circuit['question_text'].split('Y = ')[1].split('.')[0])
+            self.assertEqual([table['answer_key'][row][-1] for row in ('00','01','10','11')], circuit['answer_key']['outputs'])
+            for item in tasks:
+                TaskItem(**item)
+                self.assertEqual(evaluate_answer(item['question_type'], item['answer_key'], item['answer_key'], item['max_score'], item['check_method']), (float(item['max_score']), True))
+                self.assertEqual(evaluate_answer(item['question_type'], None, item['answer_key'], item['max_score']), (0., True))
+
+    def test_partial_columns_and_incomplete_table(self):
+        task = build_logic_assessment(3)[4]
+        answer = copy.deepcopy(task['answer_key'])
+        answer['00'][1] = 1-answer['00'][1]
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2., True))
+        self.assertEqual(evaluate_answer('truth_table', {}, task['answer_key'], 3), (0., True))
+        answer.pop('01')
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (0., True))
+
+    def test_bad_circuits(self):
+        task = build_logic_assessment(3)[5]
+        for change in ('cycle', 'disconnected', 'wrong_op', 'unfilled', 'extra_gate'):
+            answer = copy.deepcopy(task['answer_key'])
+            if change == 'cycle': answer['gates'][0]['a'] = 'g4'
+            elif change == 'disconnected': answer['output'] = 'g2'
+            elif change == 'wrong_op': answer['gates'][0]['op'] = 'EXEC'
+            elif change == 'unfilled': answer['gates'][0]['a'] = ''
+            else: answer['gates'].append(answer['gates'][0])
+            self.assertEqual(evaluate_answer('logic_circuit', answer, task['answer_key'], 3), (0., True), change)
+
+    def test_existing_task_types(self):
+        bank = json.loads((GEN/'materials/sor9_q2.json').read_text(encoding='utf-8'))
+        for item in bank:
+            key = item['answer_key']
+            answer = key[0] if item['question_type']=='short_text' else key
+            self.assertEqual(evaluate_answer(item['question_type'], answer, key, 1, item['check_method']), (1., True))
+
+
+class MigrationTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        database.set_current_db_path(str(Path(self.temp.name)/'db.sqlite3'))
+        await database.init_db()
+        self.teacher = {'id':'t'}
+        tree = ast.parse((GEN/'server.py').read_text(encoding='utf-8'))
+        funcs = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name in ('add_sor9_materials','sync_launches_for_test')]
+        self.ns = dict(app=FastAPI(), get_current_teacher=lambda:None, Depends=Depends, TaskItem=TaskItem,
+                       HTTPException=HTTPException, get_db=database.get_db, json=json, os=os, uuid=uuid,
+                       datetime=datetime, timezone=timezone, timedelta=timedelta, __file__=str(GEN/'server.py'),
+                       broadcast_live_event=lambda *args:None)
+        exec(compile(ast.Module(body=funcs,type_ignores=[]), 'routes', 'exec'), self.ns)
+        async with database.get_db() as db:
+            await db.execute("INSERT INTO teachers (id,username,password_hash,full_name,created_at) VALUES ('t','test','unused','Test','now')")
+            for ident in ('work','other'):
+                await db.execute("INSERT INTO tests (id,teacher_id,title,exam_type,subject,grade_level,quarter,created_at,updated_at) VALUES (?, 't','Logic','СОР','Информатика','9',2,'now','now')", (ident,))
+            await db.commit()
+
+    async def asyncTearDown(self):
+        database.set_current_db_path(None)
+        self.temp.cleanup()
+
+    async def seed_old_bank(self):
+        bank = json.loads((GEN/'materials/sor9_q2.json').read_text(encoding='utf-8'))
+        async with database.get_db() as db:
+            for i,t in enumerate(bank,1):
+                await db.execute('INSERT INTO tasks (id,test_id,order_index,question_text,question_type,options_json,max_score,descriptor,check_method,answer_key_json,comment_explanation,categories_json,variant,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                    (f'old{i}','work',i,t['question_text'],t['question_type'],json.dumps(t['options'],ensure_ascii=False),t['max_score'],t['descriptor'],t['check_method'],json.dumps(t['answer_key'],ensure_ascii=False),t['comment_explanation'],json.dumps(t['categories'],ensure_ascii=False),t['variant'],'now'))
+            await db.commit()
+
+    async def test_migration_backup_idempotence_and_snapshot(self):
+        await self.seed_old_bank()
+        async with database.get_db() as db:
+            await db.execute("INSERT INTO launches (id,test_id,teacher_id,title,allowed_classes_json,snapshot_tasks_json,created_at) VALUES ('launch','work','t','Logic','[]','[]','now')")
+            await db.commit()
+        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],6)
+        async with database.get_db() as db:
+            tasks=await (await db.execute("SELECT * FROM tasks WHERE test_id='work'")).fetchall()
+            snapshot=await (await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id='launch'")).fetchone()
+            backup=await (await db.execute('SELECT tasks_json FROM assessment_material_backups')).fetchone()
+        self.assertEqual(len(tasks),6)
+        self.assertEqual(sum(t['max_score'] for t in tasks),10)
+        self.assertEqual(len(json.loads(snapshot['snapshot_tasks_json'])),6)
+        self.assertEqual(len(json.loads(backup['tasks_json'])),20)
+        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],0)
+
+    async def test_edited_keys_preserved(self):
+        await self.seed_old_bank()
+        async with database.get_db() as db:
+            await db.execute("UPDATE tasks SET max_score=2 WHERE id='old1'")
+            await db.commit()
+        with self.assertRaises(HTTPException) as raised:
+            await self.ns['add_sor9_materials']('work',self.teacher)
+        self.assertEqual(raised.exception.status_code,409)
+        async with database.get_db() as db:
+            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],20)
+
+    async def test_attempts_preserved_and_owner_checked(self):
+        await self.seed_old_bank()
+        with self.assertRaises(HTTPException) as raised:
+            await self.ns['add_sor9_materials']('work',{'id':'stranger'})
+        self.assertEqual(raised.exception.status_code,404)
+        async with database.get_db() as db:
+            await db.execute("INSERT INTO launches (id,test_id,teacher_id,title,allowed_classes_json,snapshot_tasks_json,created_at) VALUES ('launch','work','t','Logic','[]','[]','now')")
+            await db.execute("INSERT INTO student_attempts (id,launch_id,student_name,student_class,attempt_token,created_at) VALUES ('attempt','launch','Test','9','unused-token','now')")
+            await db.commit()
+        with self.assertRaises(HTTPException) as raised:
+            await self.ns['add_sor9_materials']('work',self.teacher)
+        self.assertEqual(raised.exception.status_code,409)
+
+
+if __name__ == '__main__':
+    unittest.main()

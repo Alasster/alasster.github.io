@@ -778,6 +778,8 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 
 // 10 типов заданий в редакторе учителя
 const TASK_TYPES = {
+  truth_table: "Таблица истинности",
+  logic_circuit: "Построение логической схемы",
   single_choice: "1. Один правильный выбор",
   multi_choice: "2. Множественный выбор",
   number: "3. Числовой ответ (с погрешностью)",
@@ -804,7 +806,9 @@ function renderTaskEditorForm() {
   let typeSpecificHtml = "";
 
   // 1 & 2. Single & Multi Choice
-  if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
+  if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    typeSpecificHtml = LogicTasks.keyView(t);
+  } else if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
     const isMulti = t.question_type === "multi_choice";
     const options = t.options || ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"];
     const key = t.answer_key;
@@ -1189,7 +1193,9 @@ function changeTaskType(newType) {
   if (!activeTask) return;
   activeTask.question_type = newType;
 
-  if (newType === "true_false") {
+  if (newType === "truth_table" || newType === "logic_circuit") {
+    Object.assign(activeTask, LogicTasks.defaults(newType));
+  } else if (newType === "true_false") {
     activeTask.options = ["Верно", "Неверно"];
     activeTask.answer_key = "Верно";
   } else if (newType === "ordering") {
@@ -1621,7 +1627,9 @@ function evaluatePreviewAnswers() {
     const key = t.answer_key;
     let earned = 0.0;
 
-    if (t.question_type === "single_choice" || t.question_type === "dropdown") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+      earned = LogicTasks.score(t, ans);
+    } else if (t.question_type === "single_choice" || t.question_type === "dropdown") {
       if (ans && String(ans).trim() === String(key).trim()) earned = maxSc;
     } else if (t.question_type === "true_false") {
       const isKeyTrue = key === "Верно" || key === true;
@@ -1758,7 +1766,9 @@ function renderStudentPreviewContent() {
     let inputHtml = "";
 
     // 1. Single Choice
-    if (t.question_type === "single_choice") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+      inputHtml = LogicTasks.render(t, saved, value => { previewStudentAnswers[t.id] = value; }, "legacy-preview");
+    } else if (t.question_type === "single_choice") {
       inputHtml = `<div class="options-list">`;
       (t.options || []).forEach((opt, optIdx) => {
         const isSelected = saved !== undefined && String(saved) === String(opt);
