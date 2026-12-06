@@ -8069,7 +8069,7 @@ window.deleteBackup = deleteBackup;
 })();
 
 (function () {
-  const TITLE = "СОР №2 «Логические основы компьютера»";
+  const TITLE = "Суммативная работа за раздел «Логические основы компьютера»";
   const LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "К", "Л", "М", "Н"];
   const TASKS = [
     { title: "Урок 1 · Высказывание", task_type: "single", points: 1, prompt: "Какое из предложений НЕ является логическим высказыванием?", options: ["Число 12 делится на 3", "Сегодня идёт дождь", "Откройте тетради!", "2 + 2 = 5"], correct: "Откройте тетради!" },
@@ -8102,7 +8102,7 @@ window.deleteBackup = deleteBackup;
       if (!listRes.ok) return;
       let targetId = null;
       if (Array.isArray(list)) {
-        const existing2 = list.find(t => t.title === TITLE);
+        const existing2 = list.find(t => t.title === TITLE || (t.grade_level === "9 класс" && Number(t.quarter) === 2 && t.exam_type === "СОР"));
         if (existing2) {
           if ((existing2.tasks_count || 0) >= 20) return;
           targetId = existing2.id;
