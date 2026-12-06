@@ -8166,3 +8166,22 @@ window.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+window.addEventListener("DOMContentLoaded", () => {
+  const numInp = document.getElementById("site-lesson-number");
+  if (!numInp || document.getElementById("site-lesson-select")) return;
+  const sel = document.createElement("select");
+  sel.id = "site-lesson-select";
+  sel.className = numInp.className;
+  sel.style.cssText = "width:100%;padding:10px 14px;border-radius:14px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:14px;cursor:pointer;";
+  for (let i = 1; i <= 16; i++) {
+    const opt = document.createElement("option");
+    opt.value = i + " урок";
+    opt.textContent = i + " урок (заменить 2-й слайд повторения)";
+    sel.appendChild(opt);
+  }
+  numInp.style.display = "none";
+  numInp.value = sel.value;
+  sel.onchange = () => { numInp.value = sel.value; };
+  numInp.after(sel);
+});
