@@ -2376,10 +2376,14 @@
         };
         const svgScheme = () => {
           const byId = Object.fromEntries(scheme.nodes.map(n => [n.id, n]));
+          const inCount = {};
           const lines = scheme.edges.map(([u, v]) => {
             const a = byId[u], b = byId[v];
+            const idxIn = inCount[v] || 0;
+            inCount[v] = idxIn + 1;
+            const isTwoIn = b.kind === 'gate' && !b.label.startsWith('НЕ');
             const x1 = a.x + (a.kind === 'gate' ? 88 : 34), y1 = a.y + 18;
-            const x2 = b.x, y2 = b.y + 18;
+            const x2 = b.x, y2 = b.y + (isTwoIn ? (idxIn === 0 ? 11 : 25) : 18);
             const mx = (x1 + x2) / 2;
             return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}" fill="none" stroke="#6366f1" stroke-width="2.5"/>`;
           }).join('');
