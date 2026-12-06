@@ -8176,33 +8176,25 @@ window.addEventListener("DOMContentLoaded", () => {
   sel.id = "site-lesson-select";
   sel.className = numInp.className;
   sel.style.cssText = "width:100%;padding:10px 14px;border-radius:14px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:14px;cursor:pointer;";
-  let catalogCache = null;
-  async function fillLessons() {
+  const EXACT_LESSONS = {
+    "9 класс|1 четверть": [1,2,3,4,5,6,7],
+    "9 класс|2 четверть": [1,2,3,4,5,6,7,8],
+    "10 ЕМН|1 четверть": [3,4,5,6,7,8,9,10,11,12,13],
+    "10 ЕМН|2 четверть": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
+    "10 ОГН|1 четверть": [1,2,3,4,5,6,7],
+    "10 ОГН|2 четверть": [1,2,3,4,5,6,7,8],
+    "11 класс|1 четверть": [1,2,3,4,5,6,7],
+    "11 класс|2 четверть": [1,2,3,4,5,6,7,8]
+  };
+  function fillLessons() {
     const g = gradeSel ? gradeSel.value : "";
     const q = quarterSel ? quarterSel.value : "";
-    let items = [];
-    try {
-      if (!catalogCache) {
-        const r = await fetch("/api/lessons");
-        if (r.ok) catalogCache = await r.json();
-      }
-      if (catalogCache && Array.isArray(catalogCache.classes)) {
-        const cls = catalogCache.classes.find(c => c.name === g);
-        if (cls && Array.isArray(cls.lessons)) {
-          items = cls.lessons
-            .filter(l => !q || String(l.file_path || l.path || "").includes(q))
-            .map(l => ({ val: l.title || (l.num ? l.num + " урок" : "урок"), label: l.title || (l.num + " урок") }));
-        }
-      }
-    } catch (_) {}
-    if (!items.length) {
-      for (let i = 1; i <= 16; i++) items.push({ val: i + " урок", label: i + " урок (заменить 2-й слайд)" });
-    }
+    const nums = EXACT_LESSONS[`${g}|${q}`] || [1,2,3,4,5,6,7,8];
     sel.replaceChildren();
-    items.forEach(it => {
+    nums.forEach(n => {
       const opt = document.createElement("option");
-      opt.value = it.val;
-      opt.textContent = it.label;
+      opt.value = n + " урок";
+      opt.textContent = n + " урок (заменить 2-й слайд)";
       sel.appendChild(opt);
     });
     numInp.value = sel.value;
