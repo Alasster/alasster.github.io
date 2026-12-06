@@ -2311,46 +2311,52 @@
       if (task1Analyze && idx === 0) {
         const exprSchemes = [
           {
-            expr: '(¬A ∨ B) ∧ C',
-            fn: (a, b, c) => ((!a || b) && c) ? 1 : 0,
+            expr: '((¬A ∨ B) ∧ C) ⊕ (A ↔ B)',
+            fn: (a, b, c) => ((((!a || b) && c) ? 1 : 0) ^ (a === b ? 1 : 0)),
             nodes: [
-              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
-              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
-              { id: 'g1', label: 'НЕ ¬', x: 155, y: 40, kind: 'gate' },
-              { id: 'g2', label: 'ИЛИ ∨', x: 295, y: 75, kind: 'gate' },
-              { id: 'g3', label: 'И ∧', x: 445, y: 125, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 585, y: 125, kind: 'out' }
+              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+              { id: 'g1', label: 'НЕ ¬', x: 110, y: 20, kind: 'gate' },
+              { id: 'g2', label: 'ИЛИ ∨', x: 230, y: 45, kind: 'gate' },
+              { id: 'g3', label: 'ЭКВ ↔', x: 230, y: 155, kind: 'gate' },
+              { id: 'g4', label: 'И ∧', x: 355, y: 80, kind: 'gate' },
+              { id: 'g5', label: 'XOR ⊕', x: 480, y: 115, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 600, y: 115, kind: 'out' }
             ],
-            edges: [['A','g1'],['g1','g2'],['B','g2'],['g2','g3'],['C','g3'],['g3','Y']]
+            edges: [['A','g1'],['g1','g2'],['B','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
           },
           {
-            expr: '(A ⊕ B) ↔ ¬C',
-            fn: (a, b, c) => ((a ^ b) === (c ? 0 : 1)) ? 1 : 0,
+            expr: '¬((A ∧ B) ⊕ (B ∨ ¬C))',
+            fn: (a, b, c) => (((a && b ? 1 : 0) ^ (b || !c ? 1 : 0)) ? 0 : 1),
             nodes: [
-              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
-              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
-              { id: 'g1', label: 'XOR ⊕', x: 185, y: 75, kind: 'gate' },
-              { id: 'g2', label: 'НЕ ¬', x: 185, y: 180, kind: 'gate' },
-              { id: 'g3', label: 'ЭКВ ↔', x: 385, y: 125, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 565, y: 125, kind: 'out' }
+              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+              { id: 'g1', label: 'И ∧', x: 130, y: 45, kind: 'gate' },
+              { id: 'g2', label: 'НЕ ¬', x: 130, y: 185, kind: 'gate' },
+              { id: 'g3', label: 'ИЛИ ∨', x: 255, y: 155, kind: 'gate' },
+              { id: 'g4', label: 'XOR ⊕', x: 380, y: 100, kind: 'gate' },
+              { id: 'g5', label: 'НЕ ¬', x: 495, y: 100, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 605, y: 100, kind: 'out' }
             ],
-            edges: [['A','g1'],['B','g1'],['C','g2'],['g1','g3'],['g2','g3'],['g3','Y']]
+            edges: [['A','g1'],['B','g1'],['C','g2'],['B','g3'],['g2','g3'],['g1','g4'],['g3','g4'],['g4','g5'],['g5','Y']]
           },
           {
-            expr: '¬(A ∧ B) ∨ C',
-            fn: (a, b, c) => (!(a && b) || c) ? 1 : 0,
+            expr: '((A ⊕ ¬B) ↔ C) ∧ (A ∨ B)',
+            fn: (a, b, c) => ((((a ^ (b ? 0 : 1)) === c) && (a || b)) ? 1 : 0),
             nodes: [
-              { id: 'A', label: 'A', x: 40, y: 40, kind: 'in' },
-              { id: 'B', label: 'B', x: 40, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 40, y: 180, kind: 'in' },
-              { id: 'g1', label: 'И ∧', x: 165, y: 75, kind: 'gate' },
-              { id: 'g2', label: 'НЕ ¬', x: 305, y: 75, kind: 'gate' },
-              { id: 'g3', label: 'ИЛИ ∨', x: 445, y: 125, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 585, y: 125, kind: 'out' }
+              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+              { id: 'g1', label: 'НЕ ¬', x: 110, y: 85, kind: 'gate' },
+              { id: 'g2', label: 'XOR ⊕', x: 225, y: 55, kind: 'gate' },
+              { id: 'g3', label: 'ИЛИ ∨', x: 225, y: 165, kind: 'gate' },
+              { id: 'g4', label: 'ЭКВ ↔', x: 350, y: 80, kind: 'gate' },
+              { id: 'g5', label: 'И ∧', x: 475, y: 115, kind: 'gate' },
+              { id: 'Y', label: 'Y', x: 595, y: 115, kind: 'out' }
             ],
-            edges: [['A','g1'],['B','g1'],['g1','g2'],['g2','g3'],['C','g3'],['g3','Y']]
+            edges: [['B','g1'],['A','g2'],['g1','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
           }
         ];
         const scheme = exprSchemes[Math.floor(Math.random() * exprSchemes.length)];
