@@ -8005,3 +8005,74 @@ window.deleteBackup = deleteBackup;
     if (e.key === "Escape") hide();
   });
 })();
+
+(function () {
+  const TITLE = "СОР №1 «Логические основы компьютера»";
+  const LETTERS = ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "К", "Л", "М", "Н"];
+  const TASKS = [
+    { title: "Урок 1 · Высказывание", task_type: "single", points: 1, prompt: "Какое из предложений НЕ является логическим высказыванием?", options: ["Число 12 делится на 3", "Сегодня идёт дождь", "Откройте тетради!", "2 + 2 = 5"], correct: "Откройте тетради!" },
+    { title: "Урок 1 · И (∧)", task_type: "short", points: 1, prompt: "При A = 1, B = 0 вычислите значение выражения A ∧ B.", correct: "0" },
+    { title: "Урок 1 · Импликация (→)", task_type: "short", points: 1, prompt: "При A = 1, B = 0 вычислите значение выражения A → B.", correct: "0" },
+    { title: "Урок 1 · Эквивалентность (↔)", task_type: "short", points: 1, prompt: "При A = 0, B = 0 вычислите значение выражения A ↔ B.", correct: "1" },
+    { title: "Урок 2 · Число строк", task_type: "short", points: 1, prompt: "Сколько строк (без шапки) содержит таблица истинности для выражения с 4 переменными?", correct: "16" },
+    { title: "Урок 2 · Приоритет операций", task_type: "single", points: 1, prompt: "Какая операция выполняется первой в выражении без скобок: ¬A ∨ B ∧ C?", options: ["¬A (инверсия)", "B ∧ C (конъюнкция)", "¬A ∨ B (дизъюнкция)", "Все одновременно"], correct: "¬A (инверсия)" },
+    { title: "Урок 2 · Таблица ¬A ∧ B", task_type: "short", points: 2, prompt: "Заполните столбец значений Y = ¬A ∧ B для наборов (0,0), (0,1), (1,0), (1,1) через пробел.", correct: "0 1 0 0" },
+    { title: "Урок 2 · Таблица A ⊕ B", task_type: "short", points: 2, prompt: "Заполните столбец значений Y = A ⊕ B (XOR) для наборов (0,0), (0,1), (1,0), (1,1) через пробел.", correct: "0 1 1 0" },
+    { title: "Урок 3 · Элемент И", task_type: "single", points: 1, prompt: "Какой логический элемент выдаёт 1 только тогда, когда на ОБОИХ входах подана 1?", options: ["И (∧)", "ИЛИ (∨)", "НЕ (¬)", "XOR (⊕)"], correct: "И (∧)" },
+    { title: "Урок 3 · Элемент ИЛИ", task_type: "short", points: 1, prompt: "На вход элемента ИЛИ (∨) поданы сигналы A = 0, B = 1. Какой сигнал будет на выходе?", correct: "1" },
+    { title: "Урок 3 · Схема ¬(A ∨ B)", task_type: "short", points: 2, prompt: "Определите сигнал Y на выходе схемы ¬(A ∨ B) при A = 0, B = 1.", correct: "0" },
+    { title: "Урок 3 · Схема (A ∧ ¬B) ∨ B", task_type: "short", points: 2, prompt: "Определите сигнал Y на выходе схемы (A ∧ ¬B) ∨ B при A = 1, B = 0.", correct: "1" },
+    { title: "Урок 4 · Главное действие", task_type: "single", points: 1, prompt: "Какой элемент при построении схемы ставится ближе всего к выходу Y?", options: ["Главное (последнее) действие", "Выражение в первых скобках", "Инверсия входной переменной", "Вход A"], correct: "Главное (последнее) действие" },
+    { title: "Урок 4 · Число элементов", task_type: "short", points: 1, prompt: "Сколько логических элементов потребуется для схемы по формуле ¬(A ∧ B) ∨ B?", correct: "3" },
+    { title: "Урок 4 · Порядок действий", task_type: "short", points: 2, prompt: "Для схемы (A ∨ ¬B) ∧ A запишите порядок действий (1, 2, 3) через запятую.", correct: "¬B, A ∨ ¬B, (A ∨ ¬B) ∧ A" },
+    { title: "Урок 4 · Сигнал S1 и Y", task_type: "short", points: 2, prompt: "В схеме Y = (A ∧ B) ⊕ A при A = 1, B = 0 чему равны S1 = A ∧ B и Y (через пробел)?", correct: "0 1" },
+    { title: "Урок 5 · Наборы для 3 входов", task_type: "short", points: 1, prompt: "Сколько различных наборов (строк) в таблице истинности для схемы с тремя входами A, B, C?", correct: "8" },
+    { title: "Урок 5 · (A ⊕ B) ↔ ¬C", task_type: "short", points: 2, prompt: "Вычислите Y = (A ⊕ B) ↔ ¬C при A = 1, B = 0, C = 1.", correct: "0" },
+    { title: "Урок 5 · ¬(A ∧ B) ∨ (B ↔ C)", task_type: "short", points: 2, prompt: "Вычислите Y = ¬(A ∧ B) ∨ (B ↔ C) при A = 1, B = 1, C = 0.", correct: "0" },
+    { title: "Урок 5 · Главное действие (3 пер.)", task_type: "short", points: 2, prompt: "В выражении ((¬A ∨ B) ∧ C) ⊕ (A ↔ B) укажите главное (последнее) действие.", correct: "XOR (⊕)" }
+  ];
+  let seeded = false;
+  async function seedSor9() {
+    if (seeded) return;
+    seeded = true;
+    try {
+      const listRes = await fetch("/api/tests");
+      if (!listRes.ok) return;
+      const list = await listRes.json();
+      if (Array.isArray(list) && list.some(t => t.title === TITLE)) return;
+      const createRes = await fetch("/api/tests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: TITLE,
+          exam_type: "СОР",
+          subject: "Информатика",
+          grade_level: "9 класс",
+          quarter: 2,
+          section: "Раздел 2. Логические основы компьютера (Уроки 1–5)",
+          variant: "1",
+          has_variants: true,
+          class_letters: LETTERS
+        })
+      });
+      if (!createRes.ok) return;
+      const created = await createRes.json();
+      for (const t of TASKS) {
+        await fetch(`/api/tests/${created.id}/tasks`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: t.title,
+            task_type: t.task_type,
+            points: t.points,
+            prompt: t.prompt,
+            options: t.options || [],
+            correct_answer: t.correct
+          })
+        });
+      }
+      if (typeof loadTests === "function") loadTests();
+    } catch (_) {}
+  }
+  window.addEventListener("DOMContentLoaded", () => setTimeout(seedSor9, 800));
+})();
