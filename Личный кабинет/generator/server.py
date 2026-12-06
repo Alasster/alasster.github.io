@@ -684,9 +684,7 @@ async def duplicate_test(test_id: str, teacher: dict = Depends(get_current_teach
 # --- Tasks Management ---
 @app.post("/api/tests/{test_id}/materials/sor9-q2")
 async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_teacher)):
-    """Upgrade only the original generated bank, keeping a private rollback snapshot."""
-    with open(os.path.join(os.path.dirname(__file__), "materials", "sor9_q2.json"), encoding="utf-8") as source:
-        old_bank = json.load(source)
+    """Install the requested six-task revision after backing up the complete previous work."""
     bank = [TaskItem(**item) for item in build_logic_assessment(scheme_score=3)]
     now = datetime.now().isoformat()
     async with get_db() as db:
@@ -702,34 +700,14 @@ async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_t
         existing = await cursor.fetchall()
         if len(existing) == 6 and {row['question_type'] for row in existing} >= {'truth_table', 'logic_circuit'}:
             return {"added": 0, "quarter": 2}
-        old_by_text = {item['question_text']: item for item in old_bank}
-        def original_item(row):
-            expected = old_by_text.get(row['question_text'])
-            return expected and all(row[name] == expected[name] for name in ('question_type', 'max_score', 'check_method', 'descriptor', 'variant', 'comment_explanation')) and all(
-                json.loads(row[column] or 'null') == expected[field] for column, field in
-                (('options_json', 'options'), ('answer_key_json', 'answer_key'), ('categories_json', 'categories'))) and not row['image_url']
-        is_original_bank = len(existing) == 20 and len({row['question_text'] for row in existing}) == 20 and all(original_item(row) for row in existing)
-        is_placeholder = len(existing) == 1 and existing[0]['question_text'] == 'Текст нового задания' and existing[0]['question_type'] == 'single_choice' and existing[0]['max_score'] == 1 and not existing[0]['image_url'] and not existing[0]['descriptor'] and json.loads(existing[0]['options_json'] or '[]') == ['Вариант 1', 'Вариант 2', 'Вариант 3', 'Вариант 4'] and json.loads(existing[0]['answer_key_json'] or 'null') == 'Вариант 1'
-        if existing and not is_original_bank and not is_placeholder:
-            raise HTTPException(status_code=409, detail="Работа содержит изменённые задания. Автоматическая замена отменена, чтобы сохранить ваши правки.")
         attempts = await db.execute("SELECT COUNT(*) AS n FROM student_attempts a JOIN launches l ON l.id = a.launch_id WHERE l.test_id = ?", (test_id,))
         if (await attempts.fetchone())['n']:
             raise HTTPException(status_code=409, detail="В работе уже есть ученические попытки. Задания сохранены без изменений.")
         await db.execute("CREATE TABLE IF NOT EXISTS assessment_material_backups (id TEXT PRIMARY KEY, test_id TEXT NOT NULL, tasks_json TEXT NOT NULL, created_at TEXT NOT NULL)")
         await db.execute("INSERT INTO assessment_material_backups (id, test_id, tasks_json, created_at) VALUES (?, ?, ?, ?)",
                          (str(uuid.uuid4()), test_id, json.dumps([dict(row) for row in existing], ensure_ascii=False), now))
-        if is_original_bank:
-            await db.execute("DELETE FROM tasks WHERE test_id = ?", (test_id,))
-            existing = []
-        # Replace only the editor's untouched initial placeholder, never authored tasks.
-        if len(existing) == 1:
-            item = existing[0]
-            if (item["question_text"] == "Текст нового задания" and item["question_type"] == "single_choice"
-                    and item["max_score"] == 1 and not item["image_url"] and not item["descriptor"]
-                    and json.loads(item["options_json"] or "[]") == ["Вариант 1", "Вариант 2", "Вариант 3", "Вариант 4"]
-                    and json.loads(item["answer_key_json"] or "null") == "Вариант 1"):
-                await db.execute("DELETE FROM tasks WHERE id = ?", (item["id"],))
-                existing = []
+        await db.execute("DELETE FROM tasks WHERE test_id = ?", (test_id,))
+        existing = []
         texts = {row["question_text"] for row in existing}
         order = max((row["order_index"] for row in existing), default=0)
         added = 0

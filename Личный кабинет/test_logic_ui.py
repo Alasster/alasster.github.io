@@ -106,6 +106,8 @@ class LogicBrowserTests(unittest.TestCase):
         tests=[dict(id='work',title='Суммативная работа за раздел «Логические основы компьютера»',grade_level='9',exam_type='СОР',quarter=2,task_count=20,total_score=20,class_letters=[])]
         for mode in ('server-error','network-error','refresh-error'):
             page.evaluate('''({tests,mode})=>{
+              sor9MaterialUpdates.clear();
+              sor9MaterialNotices.clear();
               let gets=0;
               window.fetch=async(url,options)=>{
                 if(options?.method==='POST'){
@@ -119,6 +121,25 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('loadTests()')
             self.assertIn('Логические основы компьютера',page.locator('#tests-grid').inner_text())
             self.assertNotIn('Не удалось загрузить тесты',page.locator('#tests-grid').inner_text())
+        page.close()
+
+    def test_parallel_loads_import_and_notify_once(self):
+        page=self.make_page()
+        page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"tests-grid\"></div>')")
+        page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
+        test=dict(id='work',title='Суммативная работа за раздел «Логические основы компьютера»',grade_level='9',exam_type='СОР',quarter=2,task_count=20,total_score=20,class_letters=[])
+        page.evaluate('''test=>{
+          window.posts=0;window.notices=0;
+          window.showToast=()=>window.notices++;
+          window.fetch=async(url,options)=>{
+            if(options?.method==='POST') {window.posts++;return {ok:false,status:500,json:async()=>({})};}
+            return {ok:true,json:async()=>[test]};
+          };
+        }''',test)
+        page.evaluate('Promise.all([loadTests(),loadTests(),loadTests()])')
+        self.assertEqual(page.evaluate('window.posts'),1)
+        self.assertEqual(page.evaluate('window.notices'),1)
+        self.assertIn('Логические основы компьютера',page.locator('#tests-grid').inner_text())
         page.close()
 
 

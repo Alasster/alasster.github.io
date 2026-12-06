@@ -119,16 +119,18 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(json.loads(backup['tasks_json'])),20)
         self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],0)
 
-    async def test_edited_keys_preserved(self):
+    async def test_requested_replacement_backs_up_edited_tasks(self):
         await self.seed_old_bank()
         async with database.get_db() as db:
             await db.execute("UPDATE tasks SET max_score=2 WHERE id='old1'")
             await db.commit()
-        with self.assertRaises(HTTPException) as raised:
-            await self.ns['add_sor9_materials']('work',self.teacher)
-        self.assertEqual(raised.exception.status_code,409)
+        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],6)
         async with database.get_db() as db:
-            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],20)
+            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],6)
+            backup = await (await db.execute('SELECT tasks_json FROM assessment_material_backups')).fetchone()
+            saved = json.loads(backup['tasks_json'])
+            self.assertEqual(len(saved),20)
+            self.assertEqual(next(t for t in saved if t['id']=='old1')['max_score'],2)
 
     async def test_cabinet_removes_generator_import_path(self):
         # Reproduce load_generator_server(): sys.path is restored before any HTTP handler runs.

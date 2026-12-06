@@ -639,6 +639,9 @@ function setArchiveFilter(isArchived) {
 
 }
 
+const sor9MaterialUpdates = new Map();
+const sor9MaterialNotices = new Set();
+
 async function loadTests() {
   if (currentTests && currentTests.length > 0) {
     filterAndRenderTests();
@@ -657,17 +660,25 @@ async function loadTests() {
       && [0, 1, 20].includes(Number(t.task_count || 0)));
     if (sor9 && !isArchiveView) {
       try {
-        const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
-        if (!imported.ok) {
-          const detail = await imported.json().catch(() => ({}));
-          throw new Error(detail.detail || "Не удалось обновить задания СОР 9 класса");
+        if (!sor9MaterialUpdates.has(sor9.id)) {
+          sor9MaterialUpdates.set(sor9.id, (async () => {
+            const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
+            if (!imported.ok) {
+              const detail = await imported.json().catch(() => ({}));
+              throw new Error(detail.detail || "Не удалось обновить задания СОР 9 класса");
+            }
+          })());
         }
+        await sor9MaterialUpdates.get(sor9.id);
         const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
         if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
         currentTests = await refreshed.json();
       } catch (error) {
         console.warn("Обновление заданий СОР:", error);
-        showToast(`${error.message}. Список работ доступен, существующие задания сохранены.`, "warning");
+        if (!sor9MaterialNotices.has(sor9.id)) {
+          sor9MaterialNotices.add(sor9.id);
+          showToast(`${error.message}. Список работ доступен, существующие задания сохранены.`, "warning");
+        }
       }
     }
     filterAndRenderTests();
