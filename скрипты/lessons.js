@@ -450,17 +450,233 @@
       origReviewSlideHtml.set(reviewSlide, container.innerHTML);
     }
 
-    const slideTitle = embed.title || 'Суммативная работа (СОР)';
+    if (!document.getElementById('alasster-sor-embed-styles')) {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'alasster-sor-embed-styles';
+      styleEl.textContent = `
+        .sor-embed-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 14px;
+          flex-wrap: wrap;
+          margin-bottom: 12px;
+        }
+        .sor-embed-skip {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 10px 20px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          background: var(--surface-lift, #ffffff);
+          color: var(--primary, #536dfe);
+          font: 700 0.9rem var(--font-main, 'Manrope', sans-serif);
+          box-shadow: var(--shadow-soft, 4px 4px 10px rgba(163, 174, 195, 0.32), -4px -4px 10px rgba(255, 255, 255, 0.75));
+          cursor: pointer;
+          transition: transform .18s ease, box-shadow .18s ease;
+        }
+        .sor-embed-skip:hover {
+          transform: translateY(-2px);
+          box-shadow: var(--shadow-out, 8px 8px 18px rgba(163, 174, 195, 0.38), -8px -8px 18px rgba(255, 255, 255, 0.85));
+        }
+        .sor-embed-rules {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 16px;
+          margin: 20px 0 22px;
+        }
+        .sor-embed-rule {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding: 18px 22px;
+          border-radius: 20px;
+          background: var(--surface-lift, #ffffff);
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          box-shadow: var(--shadow-out, 8px 8px 18px rgba(163, 174, 195, 0.34), -8px -8px 18px rgba(255, 255, 255, 0.85));
+          transition: transform .18s ease;
+        }
+        .sor-embed-rule:hover {
+          transform: translateY(-2px);
+        }
+        .sor-embed-icon {
+          width: 48px;
+          height: 48px;
+          border-radius: 15px;
+          display: grid;
+          place-items: center;
+          flex-shrink: 0;
+          background: var(--surface-recess, rgba(128, 103, 216, 0.10));
+          color: var(--primary, #536dfe);
+          box-shadow: var(--shadow-in, inset 3px 3px 7px rgba(163, 174, 195, 0.25), inset -3px -3px 7px rgba(255, 255, 255, 0.7));
+        }
+        .sor-embed-rule h3 {
+          margin: 0;
+          font-size: 1.02rem;
+          font-weight: 700;
+          color: var(--text, #263248);
+          line-height: 1.35;
+        }
+        .sor-embed-panel {
+          padding: 28px 28px 24px;
+          border-radius: 24px;
+          background: var(--surface-lift, #ffffff);
+          border: 1px solid rgba(255, 255, 255, 0.9);
+          box-shadow: var(--shadow-out, 10px 10px 22px rgba(163, 174, 195, 0.36), -10px -10px 22px rgba(255, 255, 255, 0.9));
+          text-align: center;
+        }
+        .sor-embed-panel h3 {
+          margin: 0 0 8px;
+          font-size: 1.35rem;
+          font-weight: 800;
+          color: var(--text-dark, var(--text, #1b2434));
+        }
+        .sor-embed-panel p {
+          margin: 0 0 20px;
+          font-size: 0.94rem;
+          color: var(--muted, #748097);
+        }
+        .sor-embed-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 10px;
+          padding: 15px 34px;
+          border-radius: 18px;
+          background: linear-gradient(135deg, var(--primary, #536dfe), var(--primary-dark, #3e55d8));
+          color: #ffffff !important;
+          font: 800 1.08rem var(--font-main, 'Manrope', sans-serif);
+          text-decoration: none;
+          box-shadow: 0 10px 24px var(--primary-glow, rgba(83, 109, 254, 0.35));
+          transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+        }
+        .sor-embed-btn:hover {
+          transform: translateY(-2px) scale(1.015);
+          filter: brightness(1.05);
+          box-shadow: 0 14px 28px var(--primary-glow, rgba(83, 109, 254, 0.45));
+        }
+        .sor-embed-scales {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 12px;
+          margin-top: 24px;
+        }
+        .sor-embed-scale {
+          padding: 14px 12px;
+          border-radius: 18px;
+          background: var(--surface-lift, #ffffff);
+          border: 1px solid rgba(255, 255, 255, 0.85);
+          box-shadow: var(--shadow-soft, 4px 4px 10px rgba(163, 174, 195, 0.3), -4px -4px 10px rgba(255, 255, 255, 0.78));
+          text-align: center;
+        }
+        .sor-embed-scale strong {
+          display: block;
+          font-size: 1.15rem;
+          font-weight: 800;
+          color: var(--text-dark, var(--text, #1b2434));
+          margin-bottom: 3px;
+        }
+        .sor-embed-scale.s4 strong {
+          color: var(--primary, #536dfe);
+        }
+        .sor-embed-scale span {
+          font-size: 0.88rem;
+          color: var(--muted, #748097);
+          font-weight: 600;
+        }
+        @media (max-width: 768px) {
+          .sor-embed-rules { grid-template-columns: 1fr; gap: 12px; }
+          .sor-embed-scales { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .sor-embed-panel { padding: 20px 16px; }
+          .sor-embed-btn { padding: 13px 22px; font-size: 1rem; width: 100%; }
+        }
+      `;
+      document.head.appendChild(styleEl);
+    }
+
+    const slideTitle = embed.title || 'Правила проведения суммативной работы';
     container.innerHTML = `
-      <span class="eyebrow">02 · СОР</span>
+      <header class="sor-embed-head">
+        <span class="eyebrow">02 · РЕГЛАМЕНТ И ЧЕСТНОСТЬ</span>
+        <button type="button" class="sor-embed-skip" onclick="if (typeof goToSlide === 'function') goToSlide(2);">К теме урока →</button>
+      </header>
       <h2>${_escapeAttr(slideTitle)}</h2>
-      <p class="lead">Выполните задания СОР прямо на этой странице или откройте в отдельной вкладке.</p>
-      <div style="margin: 0 0 14px;">
-        <a class="q2-btn q2-btn-sm" href="${_escapeAttr(fullUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:14px;background:#4f46e5;color:#fff;font-weight:700;text-decoration:none;font-size:0.92rem;">
-          <i class="fa-solid fa-up-right-from-square"></i> Открыть СОР в новой вкладке
-        </a>
+      <p class="lead">Соблюдай академическую честность. Оценка отражает твои реальные знания и навыки!</p>
+
+      <div class="sor-embed-rules">
+        <div class="sor-embed-rule">
+          <div class="sor-embed-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+              <line x1="12" y1="18" x2="12.01" y2="18"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+          </div>
+          <h3>1. Смартфоны и гаджеты под запретом</h3>
+        </div>
+
+        <div class="sor-embed-rule">
+          <div class="sor-embed-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2a4 4 0 0 1 4 4v2a4 4 0 0 1-8 0V6a4 4 0 0 1 4-4z"/>
+              <rect x="3" y="10" width="18" height="12" rx="4"/>
+              <line x1="9" y1="15" x2="9.01" y2="15"/>
+              <line x1="15" y1="15" x2="15.01" y2="15"/>
+              <line x1="2" y1="2" x2="22" y2="22"/>
+            </svg>
+          </div>
+          <h3>2. Без нейросетей и сторонних вкладок</h3>
+        </div>
+
+        <div class="sor-embed-rule">
+          <div class="sor-embed-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </div>
+          <h3>3. Тишина и самостоятельность</h3>
+        </div>
+
+        <div class="sor-embed-rule">
+          <div class="sor-embed-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+          </div>
+          <h3>4. Регламент времени — ровно 20 минут</h3>
+        </div>
       </div>
-      <iframe src="${_escapeAttr(fullUrl)}" title="${_escapeAttr(slideTitle)}" style="width:100%;height:74vh;min-height:540px;border:0;border-radius:20px;background:#ffffff;box-shadow:0 10px 30px rgba(30,41,59,0.10);" allowfullscreen></iframe>
+
+      <div class="sor-embed-panel">
+        <h3>Готов приступить к выполнению заданий?</h3>
+        <p>Нажми на кнопку ниже, чтобы открыть официальную форму СОР в новой вкладке:</p>
+        <a href="${_escapeAttr(fullUrl)}" target="_blank" rel="noopener noreferrer" class="sor-embed-btn">
+          📝 Открыть задания СОР онлайн
+        </a>
+        <div class="sor-embed-scales">
+          <div class="sor-embed-scale s5">
+            <strong>«5»</strong>
+            <span>9–10 баллов</span>
+          </div>
+          <div class="sor-embed-scale s4">
+            <strong>«4»</strong>
+            <span>7–8 баллов</span>
+          </div>
+          <div class="sor-embed-scale s3">
+            <strong>«3»</strong>
+            <span>4–6 баллов</span>
+          </div>
+          <div class="sor-embed-scale s2">
+            <strong>«2»</strong>
+            <span>0–3 балла</span>
+          </div>
+        </div>
+      </div>
     `;
     reviewSlide.dataset.sorEmbedded = fullUrl;
     if (typeof initDotsNav === 'function') initDotsNav();
