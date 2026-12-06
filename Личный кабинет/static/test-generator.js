@@ -1037,11 +1037,17 @@ async function openTestEditor(testId) {
       inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { done = true; titleEl.textContent = activeTest.title; } };
       inp.onblur = commit;
     };
-    const metaEl = document.getElementById("editor-test-meta");
-    if (metaEl && !document.getElementById("editor-quarter-select")) {
+    const timeInput = document.getElementById("editor-time-limit");
+    const settingsHost = timeInput ? timeInput.parentElement.parentElement : null;
+    if (settingsHost && !document.getElementById("editor-quarter-select")) {
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "margin-bottom:12px;";
+      const lbl = document.createElement("label");
+      lbl.textContent = "Четверть:";
+      lbl.style.cssText = "display:block;font-size:12px;font-weight:700;color:#64748b;margin-bottom:6px;";
       const qSel = document.createElement("select");
       qSel.id = "editor-quarter-select";
-      qSel.style.cssText = "margin-left:8px;padding:3px 10px;border-radius:999px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:12px;font-weight:700;cursor:pointer;";
+      qSel.style.cssText = "width:100%;padding:8px 12px;border-radius:12px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:13px;font-weight:700;cursor:pointer;";
       [1, 2, 3, 4].forEach(q => {
         const opt = document.createElement("option");
         opt.value = q;
@@ -1057,7 +1063,8 @@ async function openTestEditor(testId) {
           body: JSON.stringify({ quarter: q })
         });
       };
-      metaEl.after(qSel);
+      wrap.append(lbl, qSel);
+      settingsHost.prepend(wrap);
     }
     const qSelEl = document.getElementById("editor-quarter-select");
     if (qSelEl) qSelEl.value = String(activeTest.quarter || 2);
