@@ -499,7 +499,7 @@ function updateActiveTestLettersFromUI() {
 
   activeTest.class_letters = Array.from(boxes).map(b => b.dataset.letter);
 
-  const lettersStr = activeTest.class_letters.length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
+  const lettersStr = activeTest.class_letters.length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
   const badge = document.getElementById("editor-test-badge");
 
@@ -739,7 +739,7 @@ function filterAndRenderTests() {
 
     card.style.height = "100%";
 
-    const lettersStr = (t.class_letters || []).length > 4 ? ` (${t.class_letters[0]}–${t.class_letters[t.class_letters.length - 1]})` : ((t.class_letters || []).length > 0 ? ` (${t.class_letters.join(", ")})` : "");
+    const lettersStr = (t.class_letters || []).length > 3 ? ` (${t.class_letters[0]}–${t.class_letters[t.class_letters.length - 1]})` : ((t.class_letters || []).length > 0 ? ` (${t.class_letters.join(", ")})` : "");
 
     const variantStr = t.variant ? ` · Вар. ${t.variant}` : "";
 
@@ -1007,7 +1007,7 @@ async function openTestEditor(testId) {
 
     document.getElementById("editor-test-title").textContent = activeTest.title;
 
-    const lettersStr = (activeTest.class_letters || []).length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
+    const lettersStr = (activeTest.class_letters || []).length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
     document.getElementById("editor-test-badge").textContent = `${activeTest.exam_type} · ${activeTest.grade_level} класс${lettersStr}`;
 
@@ -3506,7 +3506,7 @@ async function saveTestGeneralSettings() {
 
     // Обновляем бейдж класса и букв в шапке редактора
 
-    const lettersStr = activeTest.class_letters.length > 4 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
+    const lettersStr = activeTest.class_letters.length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : (activeTest.class_letters.length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
     const badge = document.getElementById("editor-test-badge");
 
