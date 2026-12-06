@@ -351,7 +351,22 @@
     return {};
   }
 
+  const SOR_EMBEDS_STORAGE_KEY = 'alasster_sor_embeds_v1';
+  function loadCachedSorEmbeds() {
+    try {
+      const raw = localStorage.getItem(SOR_EMBEDS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return {};
+  }
+
   let publicVisibility = loadCachedVisibility();
+  let publicSorEmbeds = loadCachedSorEmbeds();
+  let lastBackendBaseUrl = '';
+  const origReviewSlideHtml = new WeakMap();
   let visibilityRefreshRequest = null;
   let localVisibilityLoaded = Object.keys(publicVisibility).length > 0;
   let remoteVisibilityLoaded = false;
@@ -378,22 +393,111 @@
     return true;
   };
 
-  function applyPublicVisibility(payload) {
-    if (!payload?.lessons) return;
-
-    Object.entries(payload.lessons).forEach(([key, isVisible]) => {
-      publicVisibility[normalizeVisibilityKey(key)] = isVisible;
-    });
-
-    try {
-      localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(publicVisibility));
-    } catch (e) {}
-
-    updateLessonVisibilityUI();
+  function _resolvePublicBackendUrl(configUrl) {
+    if (configUrl) return String(configUrl).replace(/\/+$/, '');
+    if (lastBackendBaseUrl) return lastBackendBaseUrl;
+    if (location.port === '8010' || location.hostname.endsWith('.onrender.com') || location.pathname.startsWith('/site/')) {
+      return location.origin;
+    }
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+      return 'http://127.0.0.1:8010';
+    }
+    return (window.ALASSTER_CABINET_URL || 'https://alasster-cabinet.onrender.com').replace(/\/+$/, '');
   }
 
-  function updateLessonVisibilityUI() {
+  function _escapeAttr(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function _currentLessonRelPath() {
+    const curPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
+    return curPath.replace(/^\/+/, '').replace(/^site\//, '');
+  }
+
+  function applyLessonSorEmbed(baseUrl) {
+    const relPath = _currentLessonRelPath();
+    if (!relPath || !relPath.toLowerCase().endsWith('.html')) return;
+
+    const embed = publicSorEmbeds[relPath] || null;
+    const reviewSlide = document.querySelector('section.slide.q2-slide-review')
+      || document.querySelectorAll('section.slide')[1]
+      || null;
+    if (!reviewSlide) return;
+
+    const container = reviewSlide.querySelector('.container') || reviewSlide;
+
+    if (!embed || !embed.exam_url) {
+      if (reviewSlide.dataset.sorEmbedded && origReviewSlideHtml.has(reviewSlide)) {
+        container.innerHTML = origReviewSlideHtml.get(reviewSlide);
+        delete reviewSlide.dataset.sorEmbedded;
+        if (typeof initDotsNav === 'function') initDotsNav();
+      }
+      return;
+    }
+
+    const resolvedBase = _resolvePublicBackendUrl(baseUrl);
+    const fullUrl = /^https?:\/\//i.test(embed.exam_url)
+      ? embed.exam_url
+      : `${resolvedBase}${embed.exam_url.startsWith('/') ? '' : '/'}${embed.exam_url}`;
+
+    if (reviewSlide.dataset.sorEmbedded === fullUrl) return;
+
+    if (!origReviewSlideHtml.has(reviewSlide)) {
+      origReviewSlideHtml.set(reviewSlide, container.innerHTML);
+    }
+
+    const slideTitle = embed.title || 'Суммативная работа (СОР)';
+    container.innerHTML = `
+      <span class="eyebrow">02 · СОР</span>
+      <h2>${_escapeAttr(slideTitle)}</h2>
+      <p class="lead">Выполните задания СОР прямо на этой странице или откройте в отдельной вкладке.</p>
+      <div style="margin: 0 0 14px;">
+        <a class="q2-btn q2-btn-sm" href="${_escapeAttr(fullUrl)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:14px;background:#4f46e5;color:#fff;font-weight:700;text-decoration:none;font-size:0.92rem;">
+          <i class="fa-solid fa-up-right-from-square"></i> Открыть СОР в новой вкладке
+        </a>
+      </div>
+      <iframe src="${_escapeAttr(fullUrl)}" title="${_escapeAttr(slideTitle)}" style="width:100%;height:74vh;min-height:540px;border:0;border-radius:20px;background:#ffffff;box-shadow:0 10px 30px rgba(30,41,59,0.10);" allowfullscreen></iframe>
+    `;
+    reviewSlide.dataset.sorEmbedded = fullUrl;
+    if (typeof initDotsNav === 'function') initDotsNav();
+  }
+
+  function applyPublicVisibility(payload, baseUrl) {
+    if (!payload) return;
+
+    if (payload.lessons) {
+      Object.entries(payload.lessons).forEach(([key, isVisible]) => {
+        publicVisibility[normalizeVisibilityKey(key)] = isVisible;
+      });
+
+      try {
+        localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(publicVisibility));
+      } catch (e) {}
+    }
+
+    if (payload.sor_embeds && typeof payload.sor_embeds === 'object') {
+      const normalized = {};
+      Object.entries(payload.sor_embeds).forEach(([key, val]) => {
+        if (val && typeof val === 'object') {
+          normalized[normalizeVisibilityKey(key)] = val;
+        }
+      });
+      publicSorEmbeds = normalized;
+      try {
+        localStorage.setItem(SOR_EMBEDS_STORAGE_KEY, JSON.stringify(publicSorEmbeds));
+      } catch (e) {}
+    }
+
+    updateLessonVisibilityUI(baseUrl);
+  }
+
+  function updateLessonVisibilityUI(baseUrl) {
     checkCurrentLessonAccess();
+    applyLessonSorEmbed(baseUrl);
 
     const backdrop = document.getElementById('modal-backdrop-el');
     if (backdrop?.classList.contains('active')) renderModalLessons(activeTabId);
@@ -404,7 +508,8 @@
 
     visibilityRefreshRequest = (async () => {
       try {
-        const isRoot = window.location.pathname.endsWith('index.html') || window.location.pathname === '/' || !window.location.pathname.includes('/четверть/');
+        const decodedPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
+        const isRoot = decodedPath.endsWith('/index.html') || decodedPath === '/' || !decodedPath.includes('четверть/');
         const visPath = isRoot ? 'скрипты/lesson-visibility.json' : '../../скрипты/lesson-visibility.json';
         const cfgPath = isRoot ? 'скрипты/backend-config.json' : '../../скрипты/backend-config.json';
 
@@ -424,20 +529,33 @@
           }
         }
 
-        const configResponse = await fetch(cfgPath + '?t=' + Date.now(), { cache: 'no-store' });
-        if (configResponse.ok) {
-          const config = await configResponse.json();
-          if (config?.url) {
-            const response = await fetch(config.url + '/api/lesson-visibility-public?t=' + Date.now(), { cache: 'no-store' });
-            if (!response.ok) throw new Error(`Visibility request failed: ${response.status}`);
-            applyPublicVisibility(await response.json());
-            remoteVisibilityLoaded = true;
-          }
+        let backendBase = '';
+        if (location.port === '8010' || location.hostname.endsWith('.onrender.com') || location.pathname.startsWith('/site/')) {
+          backendBase = location.origin;
+        } else if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+          backendBase = 'http://127.0.0.1:8010';
+        } else {
+          try {
+            const configResponse = await fetch(cfgPath + '?t=' + Date.now(), { cache: 'no-store' });
+            if (configResponse.ok) {
+              const config = await configResponse.json();
+              if (config?.url) backendBase = String(config.url).replace(/\/+$/, '');
+            }
+          } catch (_) {}
+          if (!backendBase) backendBase = _resolvePublicBackendUrl('');
+        }
+
+        if (backendBase) {
+          lastBackendBaseUrl = backendBase;
+          const response = await fetch(backendBase + '/api/lesson-visibility-public?t=' + Date.now(), { cache: 'no-store' });
+          if (!response.ok) throw new Error(`Visibility request failed: ${response.status}`);
+          applyPublicVisibility(await response.json(), backendBase);
+          remoteVisibilityLoaded = true;
         }
       } catch (error) {
         console.warn('Could not refresh public lesson visibility:', error);
       } finally {
-        if (!remoteVisibilityLoaded) updateLessonVisibilityUI();
+        if (!remoteVisibilityLoaded) updateLessonVisibilityUI(lastBackendBaseUrl);
         visibilityRefreshRequest = null;
       }
     })();
@@ -1342,6 +1460,10 @@
       return mapped0 ? mapped0.icon : 'home';
     }
 
+    if (slide.dataset.sorEmbedded) {
+      return 'sor-exam';
+    }
+
     if (
       slide.classList.contains('q2-slide-review') ||
       slide.classList.contains('q2-slide-quiz') ||
@@ -1370,6 +1492,10 @@
 
 
   function slideIconMarkup(icon) {
+
+    if (icon === 'sor-exam') {
+      return '<svg class="slide-stage-icon sor-stage-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>';
+    }
 
     return window.AlassterLessonIcons.markup(icon, 'slide-stage-icon');
 

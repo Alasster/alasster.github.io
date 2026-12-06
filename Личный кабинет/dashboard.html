@@ -937,7 +937,7 @@
 
           <button type="button" id="btn-create-site-page" class="btn btn-secondary btn-sm" onclick="openCreateSitePageModal()">
 
-            🌐 Создать страницу на сайте alasster.site
+            🌐 Встроить в урок
 
           </button>
 
@@ -1913,7 +1913,7 @@
 
       <div class="modal-header">
 
-        <h3 class="modal-title">Создать страницу урока на сайте</h3>
+        <h3 class="modal-title">Встроить СОР в урок на сайте</h3>
 
         <button type="button" class="btn btn-secondary btn-sm" onclick="closeSitePageModal()">✕</button>
 
@@ -1925,61 +1925,43 @@
 
           <p style="color: var(--text-muted); font-size: 0.88rem; margin-bottom: 1rem;">
 
-            Страница урока будет автоматически сгенерирована и сохранена в нужную папку вашего сайта <code>alasster.site</code>.
+            Выберите класс, четверть и существующий урок — СОР заменит 2-й слайд («Повторение») на странице урока на <code>alasster.site</code>.
 
           </p>
 
           <div class="form-group">
 
-            <label class="form-label">Папка класса:</label>
+            <label class="form-label">Класс:</label>
 
-            <select id="site-grade-folder" class="form-control" required>
-
-              <option value="9 класс">9 класс</option>
-
-              <option value="10 ЕМН">10 ЕМН</option>
-
-              <option value="10 ОГН">10 ОГН</option>
-
-              <option value="11 класс">11 класс</option>
-
-            </select>
+            <select id="site-grade-folder" class="form-control" required></select>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label">Папка четверти:</label>
+            <label class="form-label">Четверть:</label>
 
-            <select id="site-quarter-folder" class="form-control" required>
-
-              <option value="1 четверть">1 четверть</option>
-
-              <option value="2 четверть">2 четверть</option>
-
-              <option value="3 четверть">3 четверть</option>
-
-              <option value="4 четверть">4 четверть</option>
-
-            </select>
+            <select id="site-quarter-folder" class="form-control" required></select>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label">Номер / Название урока:</label>
+            <label class="form-label">Урок (замена 2-го слайда):</label>
 
-            <input type="text" id="site-lesson-number" class="form-control" required placeholder="Например: 7 урок или СОР 1">
+            <select id="site-lesson-select" class="form-control" required></select>
 
-            <p class="form-hint">Будет создан файл: <code>{папка четверти}/{номер урока}.html</code></p>
+            <input type="hidden" id="site-lesson-number" value="">
+
+            <p class="form-hint" id="site-lesson-hint">Загрузка списка уроков…</p>
 
           </div>
 
           <div class="form-group">
 
-            <label class="form-label">Тема урока (заголовок):</label>
+            <label class="form-label">Заголовок слайда СОР (необязательно):</label>
 
-            <input type="text" id="site-lesson-title" class="form-control" placeholder="Например: Суммативное оценивание за 1 четверть">
+            <input type="text" id="site-lesson-title" class="form-control" placeholder="Например: СОР 2: Логические схемы">
 
           </div>
 
@@ -1987,9 +1969,9 @@
 
         <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
 
-          <button type="button" class="btn btn-outline-danger btn-sm" onclick="handleDeleteSitePage()" title="Удалить указанный урок с сайта и из меню">
+          <button type="button" class="btn btn-outline-danger btn-sm" onclick="handleDeleteSitePage()" title="Убрать встроенный СОР и вернуть слайд повторения">
 
-            <i class="fa-solid fa-trash"></i> Удалить с сайта
+            <i class="fa-solid fa-trash"></i> Убрать СОР
 
           </button>
 
@@ -1997,7 +1979,7 @@
 
             <button type="button" class="btn btn-secondary" onclick="closeSitePageModal()">Отмена</button>
 
-            <button type="submit" class="btn btn-primary">Сгенерировать и добавить в меню</button>
+            <button type="submit" class="btn btn-primary" id="site-embed-submit-btn">Встроить в урок</button>
 
           </div>
 
@@ -2168,7 +2150,7 @@
   <script src="/site/скрипты/q2-engine.js?v=assessment-2"></script>
   <script src="/generator/static/js/logic-tasks.js?v=4"></script>
   <script src="/generator/static/js/live-status-badges.js?v=1"></script>
-  <script src="/static/test-generator.js?v=neu-46"></script>
+  <script src="/static/test-generator.js?v=neu-47"></script>
 
     <!-- Modal: ImgBB Links Modal -->
 
@@ -2498,7 +2480,7 @@
 
   <link rel="stylesheet" href="/static/ksp.css?v=ksp-20261117-v2">
   <script src="/static/ksp.js?v=ksp-20261117-v2"></script>
-  <script src="/static/dashboard.js?v=sections-20261116-v2"></script>
+  <script src="/static/dashboard.js?v=sections-20261206-v3"></script>
 
 </body>
 

@@ -4777,141 +4777,299 @@ function closeStudentPreview() {
 // =========================================================================
 
 let sitePageLaunchId = "";
+let siteLessonsCatalogCache = [];
+let siteSorEmbedsMap = {};
+
+function _syncSelectUI(sel) {
+  if (!sel) return;
+  if (typeof sel._syncCustomSelect === "function") {
+    sel._syncCustomSelect();
+  }
+}
+
+function _getSelectedClassObj() {
+  const gradeSel = document.getElementById("site-grade-folder");
+  const gradeName = gradeSel ? gradeSel.value : "";
+  return siteLessonsCatalogCache.find((c) => c.name === gradeName) || null;
+}
+
+function _getSelectedQuarterObj() {
+  const cls = _getSelectedClassObj();
+  if (!cls) return null;
+  const quarterSel = document.getElementById("site-quarter-folder");
+  const qName = quarterSel ? quarterSel.value : "";
+  const groups = Array.isArray(cls.groups) ? cls.groups : [];
+  return groups.find((g) => g.name === qName) || null;
+}
+
+function _populateSiteLessonsSelect() {
+  const lessonSel = document.getElementById("site-lesson-select");
+  const hiddenNum = document.getElementById("site-lesson-number");
+  const hint = document.getElementById("site-lesson-hint");
+  const submitBtn = document.getElementById("site-embed-submit-btn");
+  if (!lessonSel) return;
+
+  const grp = _getSelectedQuarterObj();
+  const lessons = (grp && Array.isArray(grp.lessons)) ? grp.lessons : [];
+  const prevValue = lessonSel.value;
+
+  lessonSel.replaceChildren();
+
+  if (!lessons.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Нет уроков в этой четверти";
+    lessonSel.appendChild(opt);
+    lessonSel.disabled = true;
+    if (hiddenNum) hiddenNum.value = "";
+    if (submitBtn) submitBtn.disabled = true;
+    if (hint) hint.textContent = "В выбранном классе и четверти пока нет уроков.";
+    _syncSelectUI(lessonSel);
+    return;
+  }
+
+  lessonSel.disabled = false;
+  if (submitBtn) submitBtn.disabled = false;
+
+  lessons.forEach((lesson) => {
+    const opt = document.createElement("option");
+    const relPath = lesson.file_path || "";
+    const numLabel = lesson.number != null ? `${lesson.number} урок` : (lesson.title || relPath);
+    const titleSuffix = lesson.title && lesson.title !== numLabel ? ` — ${lesson.title}` : "";
+    const hasEmbed = Boolean(siteSorEmbedsMap[relPath]);
+    opt.value = relPath;
+    opt.dataset.lessonNumber = numLabel;
+    opt.textContent = `${numLabel}${titleSuffix}${hasEmbed ? " [✓ СОР встроен]" : ""}`;
+    lessonSel.appendChild(opt);
+  });
+
+  if (prevValue && lessons.some((l) => l.file_path === prevValue)) {
+    lessonSel.value = prevValue;
+  } else {
+    lessonSel.selectedIndex = 0;
+  }
+
+  const activeOpt = lessonSel.options[lessonSel.selectedIndex];
+  if (hiddenNum) hiddenNum.value = activeOpt ? (activeOpt.dataset.lessonNumber || activeOpt.value) : "";
+
+  if (hint) {
+    const activeEmbed = siteSorEmbedsMap[lessonSel.value];
+    const embedNote = activeEmbed ? " (в этот урок уже встроен СОР — при сохранении он будет обновлён)" : "";
+    hint.textContent = `Уроков в четверти: ${lessons.length}. Заменится 2-й слайд («Повторение»)${embedNote}.`;
+  }
+
+  _syncSelectUI(lessonSel);
+}
+
+function _populateSiteQuartersSelect() {
+  const quarterSel = document.getElementById("site-quarter-folder");
+  if (!quarterSel) return;
+
+  const cls = _getSelectedClassObj();
+  const groups = (cls && Array.isArray(cls.groups))
+    ? cls.groups.filter((g) => Array.isArray(g.lessons) && g.lessons.length > 0)
+    : [];
+  const prevQuarter = quarterSel.value;
+
+  quarterSel.replaceChildren();
+  groups.forEach((grp) => {
+    const opt = document.createElement("option");
+    opt.value = grp.name;
+    opt.textContent = `${grp.name} (${grp.lessons.length} ур.)`;
+    quarterSel.appendChild(opt);
+  });
+
+  if (prevQuarter && groups.some((g) => g.name === prevQuarter)) {
+    quarterSel.value = prevQuarter;
+  } else if (groups.length) {
+    quarterSel.selectedIndex = 0;
+  }
+
+  _syncSelectUI(quarterSel);
+  _populateSiteLessonsSelect();
+}
+
+function _bindSiteModalSelectsOnce() {
+  const gradeSel = document.getElementById("site-grade-folder");
+  const quarterSel = document.getElementById("site-quarter-folder");
+  const lessonSel = document.getElementById("site-lesson-select");
+  const hiddenNum = document.getElementById("site-lesson-number");
+  const hint = document.getElementById("site-lesson-hint");
+
+  if (gradeSel && !gradeSel.dataset.sorBound) {
+    gradeSel.dataset.sorBound = "1";
+    gradeSel.addEventListener("change", () => _populateSiteQuartersSelect());
+  }
+  if (quarterSel && !quarterSel.dataset.sorBound) {
+    quarterSel.dataset.sorBound = "1";
+    quarterSel.addEventListener("change", () => _populateSiteLessonsSelect());
+  }
+  if (lessonSel && !lessonSel.dataset.sorBound) {
+    lessonSel.dataset.sorBound = "1";
+    lessonSel.addEventListener("change", () => {
+      const opt = lessonSel.options[lessonSel.selectedIndex];
+      if (hiddenNum) hiddenNum.value = opt ? (opt.dataset.lessonNumber || opt.value) : "";
+      const grp = _getSelectedQuarterObj();
+      const count = (grp && Array.isArray(grp.lessons)) ? grp.lessons.length : 0;
+      const activeEmbed = siteSorEmbedsMap[lessonSel.value];
+      if (hint) {
+        const embedNote = activeEmbed ? " (в этот урок уже встроен СОР — при сохранении он будет обновлён)" : "";
+        hint.textContent = `Уроков в четверти: ${count}. Заменится 2-й слайд («Повторение»)${embedNote}.`;
+      }
+    });
+  }
+}
+
+async function loadSiteLessonsCatalogForModal() {
+  const gradeSel = document.getElementById("site-grade-folder");
+  const hint = document.getElementById("site-lesson-hint");
+  if (!gradeSel) return;
+
+  if (hint) hint.textContent = "Загрузка списка уроков…";
+
+  try {
+    const [catRes, embRes] = await Promise.all([
+      fetch("/api/lessons-catalog?t=" + Date.now(), { cache: "no-store" }),
+      fetch("/api/site/sor_embeds?t=" + Date.now(), { cache: "no-store" }).catch(() => null),
+    ]);
+    if (!catRes.ok) throw new Error("Не удалось загрузить каталог уроков");
+    const catData = await catRes.json();
+    const embData = (embRes && embRes.ok) ? await embRes.json() : { embeds: {} };
+    siteSorEmbedsMap = embData.embeds || {};
+
+    const classes = (catData.classes || []).filter((cls) => {
+      const name = String(cls.name || "").trim();
+      if (!name || name.toLowerCase() === "playground") return false;
+      const groups = Array.isArray(cls.groups) ? cls.groups : [];
+      return groups.some((g) => Array.isArray(g.lessons) && g.lessons.length > 0);
+    });
+
+    const classOrder = (name) => {
+      const m = name.match(/^(\d+)/);
+      return m ? parseInt(m[1], 10) : 999;
+    };
+    classes.sort((a, b) => classOrder(a.name) - classOrder(b.name) || a.name.localeCompare(b.name, "ru"));
+    siteLessonsCatalogCache = classes;
+
+    const prevGrade = gradeSel.value;
+    gradeSel.replaceChildren();
+    classes.forEach((cls) => {
+      const opt = document.createElement("option");
+      opt.value = cls.name;
+      opt.textContent = cls.name;
+      gradeSel.appendChild(opt);
+    });
+
+    if (prevGrade && classes.some((c) => c.name === prevGrade)) {
+      gradeSel.value = prevGrade;
+    } else if (classes.length) {
+      gradeSel.selectedIndex = 0;
+    }
+
+    _syncSelectUI(gradeSel);
+    _bindSiteModalSelectsOnce();
+    _populateSiteQuartersSelect();
+  } catch (err) {
+    if (hint) hint.textContent = "Ошибка загрузки каталога: " + err.message;
+  }
+}
 
 function openCreateSitePageModal(lId = null) {
   if (window.currentUserRole && window.currentUserRole !== "superadmin") {
-    alert("Создание страниц на сайте доступно только главному администратору.");
+    alert("Встраивание СОР в уроки доступно только главному администратору.");
     return;
   }
 
   sitePageLaunchId = lId || (activeLaunch ? activeLaunch.id : "");
 
   if (!sitePageLaunchId) {
-
-    alert("Откройте нужное проведение, затем создайте страницу урока.");
-
+    alert("Откройте нужное проведение, затем встройте СОР в урок.");
     return;
-
   }
 
-  document.getElementById("create-site-page-modal").classList.add("open");
+  const modal = document.getElementById("create-site-page-modal");
+  if (modal) {
+    modal.classList.add("open");
+    if (typeof window.initAllCustomSelects === "function") {
+      window.initAllCustomSelects(modal);
+    }
+  }
 
+  loadSiteLessonsCatalogForModal();
 }
 
 function closeSitePageModal() {
-
   document.getElementById("create-site-page-modal").classList.remove("open");
-
 }
 
 async function handleCreateSitePage(e) {
-
   e.preventDefault();
 
-  const gradeFolder = document.getElementById("site-grade-folder").value;
+  const lessonSel = document.getElementById("site-lesson-select");
+  const relativePath = lessonSel ? lessonSel.value.trim() : "";
+  const lessonTitle = document.getElementById("site-lesson-title")?.value.trim() || "";
 
-  const quarterFolder = document.getElementById("site-quarter-folder").value;
-
-  const lessonNumber = document.getElementById("site-lesson-number").value.trim();
-
-  const lessonTitle = document.getElementById("site-lesson-title").value.trim();
+  if (!relativePath) {
+    alert("Выберите существующий урок из списка.");
+    return;
+  }
 
   try {
-
-    const res = await fetch("/api/site/create_lesson", {
-
+    const res = await fetch("/api/site/embed_sor", {
       method: "POST",
-
       headers: { "Content-Type": "application/json" },
-
       body: JSON.stringify({
-
-        grade_folder: gradeFolder,
-
-        quarter_folder: quarterFolder,
-
-        lesson_number: lessonNumber,
-
-        lesson_title: lessonTitle,
-
-        launch_id: sitePageLaunchId
-
-      })
-
+        relative_path: relativePath,
+        launch_id: sitePageLaunchId,
+        title: lessonTitle,
+      }),
     });
 
     const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Не удалось встроить СОР в урок");
 
-    if (!res.ok) throw new Error(data.detail || "Не удалось создать страницу");
+    siteSorEmbedsMap[relativePath] = {
+      launch_id: data.launch_id,
+      exam_url: data.exam_url,
+      title: data.title || "",
+    };
 
     closeSitePageModal();
-
-    alert(`УСПЕШНО!\nСтраница добавлена на ваш сайт в папку:\n${data.relative_path}\n\nУченики могут выполнять задания прямо внутри урока!`);
-
+    alert(`УСПЕШНО!\nСОР встроен в урок:\n${data.relative_path}\n\n2-й слайд («Повторение») автоматически заменён на задания СОР.`);
   } catch (err) {
-
     alert("Ошибка: " + err.message);
-
   }
-
 }
 
 async function handleDeleteSitePage() {
+  const lessonSel = document.getElementById("site-lesson-select");
+  const relativePath = lessonSel ? lessonSel.value.trim() : "";
 
-  const gradeFolder = document.getElementById("site-grade-folder").value;
-
-  const quarterFolder = document.getElementById("site-quarter-folder").value;
-
-  const lessonNumber = document.getElementById("site-lesson-number").value.trim();
-
-  if (!lessonNumber) {
-
-    alert("Укажите номер или название урока для удаления");
-
+  if (!relativePath) {
+    alert("Выберите урок, из которого нужно убрать СОР.");
     return;
-
   }
 
-  const ok = await cabinetConfirm("Удалить эту страницу урока?", { icon: "🗑", isDanger: true }); if (!ok) {
-
-    return;
-
-  }
+  const ok = await cabinetConfirm("Убрать встроенный СОР из этого урока и вернуть обычный 2-й слайд («Повторение»)?", { icon: "🗑", isDanger: true });
+  if (!ok) return;
 
   try {
-
-    const res = await fetch("/api/site/delete_lesson", {
-
+    const res = await fetch("/api/site/remove_sor", {
       method: "POST",
-
       headers: { "Content-Type": "application/json" },
-
-      body: JSON.stringify({
-
-        grade_folder: gradeFolder,
-
-        quarter_folder: quarterFolder,
-
-        lesson_number: lessonNumber
-
-      })
-
+      body: JSON.stringify({ relative_path: relativePath }),
     });
 
     const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Не удалось убрать СОР");
 
-    if (!res.ok) throw new Error(data.detail || "Не удалось удалить страницу");
-
+    delete siteSorEmbedsMap[relativePath];
+    _populateSiteLessonsSelect();
     closeSitePageModal();
-
-    alert("Страница успешно удалена с сайта и убрана из меню уроков!");
-
+    alert("СОР убран из урока. 2-й слайд («Повторение») восстановлен!");
   } catch (err) {
-
     alert("Ошибка удаления: " + err.message);
-
   }
-
 }
 
 // =========================================================================
@@ -7961,6 +8119,8 @@ function initCustomSelect(select) {
     }
   });
 
+  select._syncCustomSelect = syncOptions;
+
   const observer = new MutationObserver(() => syncOptions());
   observer.observe(select, { childList: true, subtree: true, attributes: true, attributeFilter: ["selected"] });
 
@@ -8158,73 +8318,3 @@ window.deleteBackup = deleteBackup;
     if (e.key === "Escape") hide();
   });
 })();
-
-window.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll("button").forEach(b => {
-    if (b.textContent && b.textContent.includes("Создать страницу на сайте")) {
-      b.innerHTML = "🌐 Встроить в урок";
-    }
-  });
-});
-
-window.addEventListener("DOMContentLoaded", () => {
-  const numInp = document.getElementById("site-lesson-number");
-  const gradeSel = document.getElementById("site-grade-folder");
-  const quarterSel = document.getElementById("site-quarter-folder");
-  if (!numInp || document.getElementById("site-lesson-select")) return;
-  const sel = document.createElement("select");
-  sel.id = "site-lesson-select";
-  sel.className = numInp.className;
-  sel.style.cssText = "width:100%;padding:10px 14px;border-radius:14px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:14px;cursor:pointer;";
-  const EXACT_LESSONS = {
-    "9 класс|1 четверть": [1,2,3,4,5,6,7],
-    "9 класс|2 четверть": [1,2,3,4,5,6,7,8],
-    "10 ЕМН|1 четверть": [3,4,5,6,7,8,9,10,11,12,13],
-    "10 ЕМН|2 четверть": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],
-    "10 ОГН|1 четверть": [1,2,3,4,5,6,7],
-    "10 ОГН|2 четверть": [1,2,3,4,5,6,7,8],
-    "11 класс|1 четверть": [1,2,3,4,5,6,7],
-    "11 класс|2 четверть": [1,2,3,4,5,6,7,8]
-  };
-  function fillLessons() {
-    const g = gradeSel ? gradeSel.value : "";
-    const q = quarterSel ? quarterSel.value : "";
-    const nums = EXACT_LESSONS[`${g}|${q}`] || [1,2,3,4,5,6,7,8];
-    sel.replaceChildren();
-    nums.forEach(n => {
-      const opt = document.createElement("option");
-      opt.value = n + " урок";
-      opt.textContent = n + " урок (заменить 2-й слайд)";
-      sel.appendChild(opt);
-    });
-    numInp.value = sel.value;
-  }
-  numInp.style.display = "none";
-  sel.onchange = () => { numInp.value = sel.value; };
-  if (gradeSel) gradeSel.addEventListener("change", fillLessons);
-  if (quarterSel) quarterSel.addEventListener("change", fillLessons);
-  numInp.after(sel);
-  fillLessons();
-});
-
-window.addEventListener("DOMContentLoaded", () => {
-  const modal = document.getElementById("create-site-page-modal");
-  if (!modal) return;
-  modal.addEventListener("click", e => {
-    const btn = e.target.closest("button");
-    if (!btn || (!btn.textContent.includes("Сгенерировать") && !btn.textContent.includes("Встроить"))) return;
-    try {
-      const g = document.getElementById("site-grade-folder")?.value || "";
-      const q = document.getElementById("site-quarter-folder")?.value || "";
-      const l = document.getElementById("site-lesson-number")?.value || "";
-      const gNum = (g.match(/\d+/) || ["9"])[0];
-      const qNum = (q.match(/\d+/) || ["2"])[0];
-      const lNum = (l.match(/\d+/) || ["1"])[0];
-      const gKey = g.includes("ЕМН") ? gNum + "emn" : (g.includes("ОГН") ? gNum + "ogn" : gNum);
-      const lessonId = `${gKey}-q${qNum}-${lNum}`;
-      const linkInp = document.getElementById("live-student-link") || document.querySelector("input[value*='?code=']");
-      const url = linkInp ? linkInp.value : "";
-      if (url) localStorage.setItem("q2_sor_override_" + lessonId, url);
-    } catch (_) {}
-  });
-});

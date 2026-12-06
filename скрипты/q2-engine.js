@@ -282,12 +282,7 @@
         ? `<div class="q2-ogn-practice-layout"><div>${content}</div><div>${rubric}</div></div>`
         : `${content}${rubric}`}`;
     } else if (kind === 'review') {
-      const sorUrl = (() => { try { const lid = document.body.dataset.lessonId || ''; return lid ? (localStorage.getItem('q2_sor_override_' + lid) || '') : ''; } catch (_) { return ''; } })();
-      if (sorUrl) {
-        body = `${head({ eyebrow: '02 · СОР', title: 'Суммативная работа', lead: 'Выполните задания СОР прямо на этой странице или откройте в отдельном окне.' }, index)}<div style="margin-bottom:12px;"><a class="q2-btn q2-btn-sm" href="${attr(sorUrl)}" target="_blank" rel="noopener">Открыть СОР в новой вкладке</a></div><iframe src="${attr(sorUrl)}" style="width:100%;height:72vh;min-height:540px;border:0;border-radius:18px;background:#fff;box-shadow:0 8px 28px rgba(30,41,59,0.08);" allowfullscreen></iframe>`;
-      } else {
-        body = `${head({ eyebrow: slide.eyebrow || '02 · ПОВТОРЕНИЕ', title: slide.title || 'Повторение предыдущей темы', lead: slide.lead || 'Ответьте на 5 вопросов — они помогут вспомнить главное перед новой темой.' }, index)}${widget('quiz', { questions: slide.questions, variant: 'review', shuffleOptions: slide.shuffleOptions })}`;
-      }
+      body = `${head({ eyebrow: slide.eyebrow || '02 · ПОВТОРЕНИЕ', title: slide.title || 'Повторение предыдущей темы', lead: slide.lead || 'Ответьте на 5 вопросов — они помогут вспомнить главное перед новой темой.' }, index)}${widget('quiz', { questions: slide.questions, variant: 'review', shuffleOptions: slide.shuffleOptions })}`;
     } else if (kind === 'quiz') {
       body = `${head({ eyebrow: slide.eyebrow || 'ПРОВЕРКА', title: slide.title || 'Мини-проверка', lead: slide.lead || 'Пять вопросов по теме урока. Выберите один ответ в каждом.' }, index)}${widget('quiz', { questions: slide.questions })}`;
     } else if (kind === 'summary') {

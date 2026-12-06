@@ -657,6 +657,20 @@ def init_db() -> None:
 
             );
 
+            CREATE TABLE IF NOT EXISTS lesson_sor_embeds (
+
+                relative_path TEXT PRIMARY KEY,
+
+                launch_id TEXT NOT NULL,
+
+                exam_url TEXT NOT NULL,
+
+                title TEXT NOT NULL DEFAULT '',
+
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+
+            );
+
             """
 
         )
@@ -733,6 +747,25 @@ def _visibility_rows() -> dict[str, bool]:
         rows = db.execute("SELECT relative_path, is_visible FROM lesson_visibility").fetchall()
 
     return {str(row["relative_path"]): bool(row["is_visible"]) for row in rows}
+
+
+def _sor_embed_rows() -> dict[str, dict]:
+
+    with closing(open_db()) as db:
+
+        rows = db.execute(
+            "SELECT relative_path, launch_id, exam_url, title, updated_at FROM lesson_sor_embeds"
+        ).fetchall()
+
+    return {
+        str(row["relative_path"]): {
+            "launch_id": str(row["launch_id"]),
+            "exam_url": str(row["exam_url"]),
+            "title": str(row["title"] or ""),
+            "updated_at": str(row["updated_at"] or ""),
+        }
+        for row in rows
+    }
 
 
 
@@ -946,7 +979,7 @@ def site_content_summary() -> dict:
     if _SITE_CONTENT_SUMMARY_CACHE and (now - _SITE_CONTENT_SUMMARY_CACHE[0] < 60.0):
         return _SITE_CONTENT_SUMMARY_CACHE[1]
 
-    excluded = {"Генератор тестов", "Личный кабинет", "дизайн элементов", "_backup_site_legacy"}
+    excluded = {"Генератор тестов", "Личный кабинет", "дизайн элементов", "_backup_site_legacy", "playground"}
     class_rows = []
     for directory in sorted(BASE_DIR.parent.iterdir(), key=lambda item: item.name):
         if not directory.is_dir() or directory.name in excluded or directory.name.startswith("."):
@@ -968,7 +1001,7 @@ def site_lesson_catalog(include_hidden: bool = False) -> list[dict]:
     if cached and (now - cached[0] < 60.0):
         return cached[1]
 
-    excluded = {"Генератор тестов", "Личный кабинет", "дизайн элементов", "_backup_site_legacy"}
+    excluded = {"Генератор тестов", "Личный кабинет", "дизайн элементов", "_backup_site_legacy", "playground"}
     visibility = _visibility_rows()
     catalog = []
     for directory in sorted(BASE_DIR.parent.iterdir(), key=lambda item: item.name.casefold()):
@@ -2479,7 +2512,105 @@ class LessonVisibilityRequest(BaseModel):
 
 def lesson_visibility_public():
 
-    return {"version": 1, "lessons": _visibility_rows()}
+    return {"version": 1, "lessons": _visibility_rows(), "sor_embeds": _sor_embed_rows()}
+
+
+class SorEmbedRequest(BaseModel):
+
+    relative_path: str
+
+    launch_id: str
+
+    title: str = ""
+
+
+class SorRemoveRequest(BaseModel):
+
+    relative_path: str
+
+
+@app.get("/api/site/sor_embeds")
+
+def get_site_sor_embeds(request: Request):
+
+    _teacher_or_admin(request)
+
+    return {"embeds": _sor_embed_rows()}
+
+
+@app.post("/api/site/embed_sor")
+
+def embed_site_sor(payload: SorEmbedRequest, request: Request):
+
+    _teacher_or_admin(request)
+
+    rel_path = payload.relative_path.replace("\\", "/").strip("/")
+
+    launch_id = payload.launch_id.strip()
+
+    title = payload.title.strip()
+
+    if not rel_path or not rel_path.lower().endswith(".html") or ".." in rel_path:
+
+        raise HTTPException(status_code=400, detail="Некорректный путь урока")
+
+    if not launch_id:
+
+        raise HTTPException(status_code=400, detail="Не указан идентификатор проведения СОР")
+
+    valid_paths = {
+        lesson["file_path"]
+        for cls in site_lesson_catalog(include_hidden=True)
+        for grp in cls.get("groups", [])
+        for lesson in grp.get("lessons", [])
+    }
+
+    if rel_path not in valid_paths:
+
+        raise HTTPException(status_code=404, detail="Выбранный урок не найден в каталоге сайта")
+
+    exam_url = f"/generator/exam/{launch_id}"
+
+    with closing(open_db()) as db:
+
+        db.execute(
+            "INSERT INTO lesson_sor_embeds(relative_path, launch_id, exam_url, title, updated_at) "
+            "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) "
+            "ON CONFLICT(relative_path) DO UPDATE SET "
+            "launch_id=excluded.launch_id, exam_url=excluded.exam_url, title=excluded.title, updated_at=CURRENT_TIMESTAMP",
+            (rel_path, launch_id, exam_url, title),
+        )
+
+        db.commit()
+
+    return {
+        "ok": True,
+        "relative_path": rel_path,
+        "launch_id": launch_id,
+        "exam_url": exam_url,
+        "title": title,
+    }
+
+
+@app.post("/api/site/remove_sor")
+
+def remove_site_sor(payload: SorRemoveRequest, request: Request):
+
+    _teacher_or_admin(request)
+
+    rel_path = payload.relative_path.replace("\\", "/").strip("/")
+
+    if not rel_path:
+
+        raise HTTPException(status_code=400, detail="Не указан урок")
+
+    with closing(open_db()) as db:
+
+        db.execute("DELETE FROM lesson_sor_embeds WHERE relative_path = ?", (rel_path,))
+
+        db.commit()
+
+    return {"ok": True, "relative_path": rel_path}
 
 @app.get("/api/lesson-catalog")
 def api_lesson_catalog():
