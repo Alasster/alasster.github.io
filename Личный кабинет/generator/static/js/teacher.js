@@ -2064,6 +2064,18 @@ async function loadLaunches() {
   }
 }
 
+function formatLaunchClasses(values) {
+  const groups = new Map();
+  for (const value of values) {
+    const cleaned = String(value).replace(/класс(?:ы|ов)?/gi, "").replace(/\s+/g, " ").trim();
+    const match = cleaned.match(/^(\d+(?:\s+(?:ЕМН|ОГН))?)\s*([А-ЯЁA-Z])$/iu);
+    const grade = match ? match[1] : cleaned;
+    if (!groups.has(grade)) groups.set(grade, new Set());
+    if (match) groups.get(grade).add(match[2]);
+  }
+  return [...groups].map(([grade, letters]) => `${grade}${letters.size ? ' ' + [...letters].join(', ') : ''}`).join('; ');
+}
+
 function renderLaunchesTable() {
   const tbody = document.getElementById("launches-table-body");
   tbody.innerHTML = "";
@@ -2076,7 +2088,7 @@ function renderLaunchesTable() {
   currentLaunches.forEach(l => {
     const tr = document.createElement("tr");
     const st = l.stats || {};
-    const classes = (l.allowed_classes || []).join(", ");
+    const classes = formatLaunchClasses(l.allowed_classes || []);
 
     tr.innerHTML = `
       <td><strong>${escapeHtml(l.title)}</strong></td>
