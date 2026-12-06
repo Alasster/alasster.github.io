@@ -8169,19 +8169,48 @@ window.addEventListener("DOMContentLoaded", () => {
 
 window.addEventListener("DOMContentLoaded", () => {
   const numInp = document.getElementById("site-lesson-number");
+  const gradeSel = document.getElementById("site-grade-folder");
+  const quarterSel = document.getElementById("site-quarter-folder");
   if (!numInp || document.getElementById("site-lesson-select")) return;
   const sel = document.createElement("select");
   sel.id = "site-lesson-select";
   sel.className = numInp.className;
   sel.style.cssText = "width:100%;padding:10px 14px;border-radius:14px;border:1px solid #d5dae7;background:#f5f6fa;color:#302a49;font:inherit;font-size:14px;cursor:pointer;";
-  for (let i = 1; i <= 16; i++) {
-    const opt = document.createElement("option");
-    opt.value = i + " урок";
-    opt.textContent = i + " урок (заменить 2-й слайд повторения)";
-    sel.appendChild(opt);
+  let catalogCache = null;
+  async function fillLessons() {
+    const g = gradeSel ? gradeSel.value : "";
+    const q = quarterSel ? quarterSel.value : "";
+    let items = [];
+    try {
+      if (!catalogCache) {
+        const r = await fetch("/api/lessons");
+        if (r.ok) catalogCache = await r.json();
+      }
+      if (catalogCache && Array.isArray(catalogCache.classes)) {
+        const cls = catalogCache.classes.find(c => c.name === g);
+        if (cls && Array.isArray(cls.lessons)) {
+          items = cls.lessons
+            .filter(l => !q || String(l.file_path || l.path || "").includes(q))
+            .map(l => ({ val: l.title || (l.num ? l.num + " урок" : "урок"), label: l.title || (l.num + " урок") }));
+        }
+      }
+    } catch (_) {}
+    if (!items.length) {
+      for (let i = 1; i <= 16; i++) items.push({ val: i + " урок", label: i + " урок (заменить 2-й слайд)" });
+    }
+    sel.replaceChildren();
+    items.forEach(it => {
+      const opt = document.createElement("option");
+      opt.value = it.val;
+      opt.textContent = it.label;
+      sel.appendChild(opt);
+    });
+    numInp.value = sel.value;
   }
   numInp.style.display = "none";
-  numInp.value = sel.value;
   sel.onchange = () => { numInp.value = sel.value; };
+  if (gradeSel) gradeSel.addEventListener("change", fillLessons);
+  if (quarterSel) quarterSel.addEventListener("change", fillLessons);
   numInp.after(sel);
+  fillLessons();
 });
