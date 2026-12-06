@@ -6779,3 +6779,24 @@ body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card:hover p svg {
 body.lesson-page[data-lesson-id="9-q2-6"] .q2-cards .q2-card p svg line {
   animation: q2GateFlow 1.2s linear infinite;
 }
+
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-card {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 8px 10px !important;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-card > .q2-badge {
+  margin-bottom: 0 !important;
+  flex: 0 0 auto !important;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-card > h4 {
+  margin: 0 !important;
+  width: auto !important;
+  flex: 1 1 0 !important;
+}
+body.lesson-page[data-lesson-id="9-q2-6"] .q2-card > p {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
