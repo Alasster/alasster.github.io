@@ -73,6 +73,27 @@ class LogicScoringTests(unittest.TestCase):
 
 
 class MigrationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_personalization_preserves_teacher_text_even_with_old_saved_payload(self):
+        tasks=build_logic_assessment(3)
+        for i,t in enumerate(tasks):t['id']=f'custom{i}'
+        tasks[4]['question_text']='Заполните таблицу.'
+        tasks[5]['question_text']='Постройте схему.'
+        async with database.get_db() as db:
+            first=await tasks_for_attempt(db,'custom-pupil',tasks,True)
+            self.assertEqual(first[4]['question_text'],tasks[4]['question_text'])
+            self.assertEqual(first[5]['question_text'],tasks[5]['question_text'])
+            self.assertEqual(first[4]['logic_expression'],first[5]['logic_expression'])
+            self.assertTrue(first[4]['logic_expression'])
+            saved=json.loads((await (await db.execute('SELECT tasks_json FROM logic_attempt_tasks WHERE attempt_id=?',('custom-pupil',))).fetchone())['tasks_json'])
+            for item in saved:item['question_text']='Old generated text must not be displayed'
+            await db.execute('UPDATE logic_attempt_tasks SET tasks_json=? WHERE attempt_id=?',(json.dumps(saved,ensure_ascii=False),'custom-pupil'))
+            await db.commit()
+            reloaded=await tasks_for_attempt(db,'custom-pupil',tasks,True)
+            self.assertEqual(reloaded[4]['question_text'],'Заполните таблицу.')
+            self.assertEqual(reloaded[5]['question_text'],'Постройте схему.')
+            self.assertEqual(reloaded[4]['logic_expression'],first[4]['logic_expression'])
+            self.assertEqual(reloaded[4]['answer_key'],first[4]['answer_key'])
+
     async def test_student_expression_is_persistent_and_graded_with_own_key(self):
         tasks=build_logic_assessment(3)
         for i,t in enumerate(tasks): t['id']=f't{i}'

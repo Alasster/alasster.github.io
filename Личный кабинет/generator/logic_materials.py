@@ -2,6 +2,7 @@
 import secrets
 import copy
 import json
+import re
 
 
 def apply_gate(op, x, y=0):
@@ -180,5 +181,30 @@ async def tasks_for_attempt(db, attempt_id, tasks, create=False):
         row = await (await db.execute('SELECT tasks_json FROM logic_attempt_tasks WHERE attempt_id = ?', (attempt_id,))).fetchone()
     if row:
         overrides = {t['id']:t for t in json.loads(row['tasks_json'])}
-        tasks = [overrides.get(t['id'],t) for t in tasks]
+        revised=[]
+        for task in tasks:
+            saved=overrides.get(task['id'])
+            if not saved:
+                revised.append(task)
+                continue
+            circuit=next((t for t in overrides.values() if t['question_type']=='logic_circuit' and t.get('variant','1')==saved.get('variant','1')),None)
+            expression=(circuit.get('options') or [None])[0] if circuit else None
+            if not expression and circuit:
+                match=re.search(r'Y\s*=\s*([^\n.]+)',circuit.get('question_text',''))
+                expression=match.group(1) if match else None
+            current_circuit=next((t for t in tasks if t['question_type']=='logic_circuit' and t.get('variant','1')==task.get('variant','1')),None)
+            old_expression=(current_circuit.get('options') or [None])[0] if current_circuit else None
+            substitutions={}
+            if old_expression and expression: substitutions[old_expression]=expression
+            if task['question_type']=='truth_table':
+                substitutions.update({old:new for old,new in zip(task.get('options',[]),saved.get('options',[])) if old and old!='Y' and old!=new})
+            text=task['question_text']
+            if substitutions:
+                pattern='|'.join(re.escape(s) for s in sorted(substitutions,key=len,reverse=True))
+                text=re.sub(pattern,lambda m:substitutions[m.group()],text)
+            # Personalization owns the expression and key, never the teacher's condition.
+            revised.append({**task,'options':saved.get('options',[]),'answer_key':saved.get('answer_key'),
+                            'question_text':text,'logic_expression':expression,
+                            'comment_explanation':saved.get('comment_explanation',task.get('comment_explanation',''))})
+        tasks=revised
     return tasks

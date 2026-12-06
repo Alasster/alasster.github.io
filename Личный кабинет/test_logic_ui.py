@@ -138,6 +138,9 @@ class LogicBrowserTests(unittest.TestCase):
         page.on('console',lambda message:errors.append(message.text) if message.type=='error' else None)
         page.add_script_tag(content=(ROOT/'generator/static/js/student.js').read_text(encoding='utf-8'))
         safe=copy.deepcopy(self.tasks)
+        safe[4]['question_text']='Заполните таблицу.'
+        safe[5]['question_text']='Постройте схему.'
+        for task in safe[4:]:task['logic_expression']=self.tasks[5]['options'][0]
         for t in safe:
             if t['question_type']=='matching':
                 t['match_items_left']=list(t['answer_key'])
@@ -146,6 +149,8 @@ class LogicBrowserTests(unittest.TestCase):
             t.pop('comment_explanation')
         page.evaluate('(tasks)=>{currentTasks=tasks;renderTasks()}',safe)
         self.assertEqual(page.locator('[id^="task-card-"]').count(),6,errors)
+        self.assertEqual(page.locator('#task-card-task5 .task-condition').inner_text(),'Заполните таблицу.')
+        self.assertEqual(page.locator('#task-card-task6 .task-condition').inner_text(),'Постройте схему.')
         self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').count(),16)
         self.assertEqual(page.locator('[data-logic-id="exam:task5"] .logic-expression').count(),1)
         self.assertTrue(page.evaluate("getComputedStyle(document.querySelector('.logic-expression')).backgroundColor===getComputedStyle(document.body).backgroundColor"))

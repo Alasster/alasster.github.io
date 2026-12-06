@@ -39,7 +39,7 @@
     if(task.question_type==='truth_table') {
       const columns=task.options||[];
       html=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><thead><tr>${['A','B',...columns].map(h=>`<th style="padding:10px;border-bottom:2px solid #bbc5db">${esc(h)}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td style="padding:8px">${row[0]}</td><td style="padding:8px">${row[1]}</td>${columns.map((_,i)=>`<td style="padding:6px">${select([['0','0'],['1','1']],String(state.answer[row]?.[i]??''),`data-row="${row}" data-col="${i}" aria-label="A=${row[0]}, B=${row[1]}, ${esc(columns[i])}"`)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-      const expression=task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
+      const expression=task.logic_expression||task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
       if(expression) html=`<div class="logic-expression q2-cb-formula"><div class="q2-math-display" role="math" aria-label="${esc(expression)}">${formulaHtml(expressionAst(expression))}</div></div>`+html;
     } else if (scope !== 'key') {
       html='<div data-logic-canvas></div>';
@@ -117,7 +117,7 @@
       state.answer.gates.forEach((g,i)=>{if(!g.op)return; initial.wires.push({from:g.a,to:`g${i+1}:0`});if(g.op!=='NOT')initial.wires.push({from:g.b,to:`g${i+1}:1`});});
       if(state.answer.output)initial.wires.push({from:state.answer.output,to:'Y:0'});
     }
-    const expression=state.task.options?.[0]||state.task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
+    const expression=state.task.logic_expression||state.task.options?.[0]||state.task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
     let last=null;
     Q2.WIDGETS.circuitBuilder(host,{vars:2,xor:true,eq:true,shape:'rect',assessment:true,tasks:[expressionAst(expression)],initialState:initial,onChange:value=>{
       const serialized=JSON.stringify(value);

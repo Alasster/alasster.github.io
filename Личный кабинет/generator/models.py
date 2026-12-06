@@ -40,6 +40,7 @@ class StudentTaskView(BaseModel):
     order_index: int
     question_text: str
     question_type: str
+    logic_expression: Optional[str] = None
     options: Optional[List[str]] = []
     max_score: float
     descriptor: Optional[str] = ""

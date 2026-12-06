@@ -429,6 +429,10 @@ async def get_test(test_id: str, teacher: dict = Depends(get_current_teacher)):
             t["variant"] = t.get("variant") or "1"
             tasks.append(t)
 
+        for item in tasks:
+            if item['question_type'] in ('truth_table','logic_circuit'):
+                circuit=next((t for t in tasks if t['question_type']=='logic_circuit' and t['variant']==item['variant']),None)
+                item['logic_expression']=(circuit.get('options') or [None])[0] if circuit else None
         test_data = dict(test)
         test_data["class_letters"] = json.loads(test_data["class_letters_json"]) if test_data.get("class_letters_json") else []
         test_data["variant"] = test_data.get("variant") or "1"
@@ -2079,6 +2083,7 @@ async def get_student_attempt(attempt: dict = Depends(get_current_student_attemp
                 order_index=idx,
                 question_text=t["question_text"],
                 question_type=t_type,
+                logic_expression=t.get('logic_expression'),
                 options=raw_opts,
                 max_score=t.get("max_score", 1.0),
                 descriptor=t.get("descriptor") or "",
