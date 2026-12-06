@@ -2309,7 +2309,126 @@
         t.classList.toggle('is-done', solved[i]);
         t.setAttribute('aria-selected', String(i === idx));
       });
-      if (task1Analyze && idx === 0) {
+      if (task1Analyze && !hasEq && idx === 0) {
+        const shuffledSteps = shuffledCopy(analyzeTask.steps);
+        const renderAnalyze = () => {
+          panel.innerHTML = `
+            <div class="q2-cb-formula">
+              <div class="q2-math-display" role="math" aria-label="${attr(analyzeTask.expr)}">${esc(analyzeTask.expr)}</div>
+            </div>
+            <div class="q2-cb-analyze">
+              <div class="q2-cb-analyze-step">
+                <h4>1. Сколько всего логических операций в выражении?</h4>
+                <div class="q2-cb-pills">
+                  ${[3, 4, 5, 6, 7].map(n => `<button type="button" class="q2-btn q2-btn-sm${analyzeState.count === n ? ' is-picked' : ''}" data-an-count="${n}">${n}</button>`).join('')}
+                </div>
+              </div>
+              ${analyzeState.step1Done ? `
+              <div class="q2-cb-analyze-step">
+                <div class="q2-cb-analyze-head">
+                  <h4>2. Нажимайте на действия в правильном порядке выполнения:</h4>
+                  <button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-an-reset>Сбросить порядок</button>
+                </div>
+                <div class="q2-cb-pills">
+                  ${shuffledSteps.map(s => {
+                    const pos = analyzeState.order.indexOf(s.id);
+                    const badge = pos >= 0 ? `<span class="q2-an-num">${pos + 1}</span>` : '';
+                    return `<button type="button" class="q2-btn q2-btn-sm${pos >= 0 ? ' is-picked' : ''}" data-an-step="${s.id}">${badge}${esc(s.label)}</button>`;
+                  }).join('')}
+                </div>
+                <div class="q2-an-seq">
+                  ${analyzeState.order.length
+                    ? analyzeState.order.map((id, i) => {
+                        const st = analyzeTask.steps.find(x => x.id === id);
+                        return `<span class="q2-an-seq-item"><span class="q2-an-num">${i + 1}</span>${esc(st ? st.label : id)}</span>`;
+                      }).join('<span class="q2-an-arrow">→</span>')
+                    : '<span class="q2-an-seq-hint">Нажимайте на действия по очереди — здесь появится ваш порядок</span>'}
+                </div>
+              </div>
+              <div class="q2-cb-analyze-step">
+                <h4>3. Какое действие главное (выполняется последним)?</h4>
+                <div class="q2-cb-pills">
+                  ${['И (∧)', 'ИЛИ (∨)', 'НЕ (¬)', 'XOR (⊕)', 'ЭКВ (↔)'].map(op => `<button type="button" class="q2-btn q2-btn-sm${analyzeState.mainOp === op ? ' is-picked' : ''}" data-an-main="${attr(op)}">${esc(op)}</button>`).join('')}
+                </div>
+              </div>
+              ` : ''}
+              <div class="q2-cb-actions">
+                <button type="button" class="q2-btn" data-an-check>Проверить</button>
+                <span class="q2-feedback" data-an-fb></span>
+              </div>
+            </div>
+          `;
+          panel.querySelectorAll('[data-an-count]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              analyzeState.count = Number(btn.dataset.anCount);
+              renderAnalyze();
+            });
+          });
+          panel.querySelectorAll('[data-an-step]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.anStep;
+              const pos = analyzeState.order.indexOf(id);
+              if (pos >= 0) analyzeState.order.splice(pos, 1);
+              else analyzeState.order.push(id);
+              renderAnalyze();
+            });
+          });
+          const resetBtn = panel.querySelector('[data-an-reset]');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              analyzeState.order = [];
+              renderAnalyze();
+            });
+          }
+          panel.querySelectorAll('[data-an-main]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              analyzeState.mainOp = btn.dataset.anMain;
+              renderAnalyze();
+            });
+          });
+          panel.querySelector('[data-an-check]').addEventListener('click', () => {
+            const countOk = analyzeState.count === analyzeTask.opsCount;
+            if (!analyzeState.step1Done) {
+              if (!countOk) {
+                const fb = panel.querySelector('[data-an-fb]');
+                fb.className = 'q2-feedback is-bad';
+                fb.textContent = 'Проверьте шаг 1: посчитайте каждую операцию (¬, ∧, ∨, ⊕, ↔) в выражении.';
+                return;
+              }
+              analyzeState.step1Done = true;
+              renderAnalyze();
+              const fb = panel.querySelector('[data-an-fb]');
+              fb.className = 'q2-feedback is-good';
+              fb.textContent = 'Верно! Теперь выполните шаги 2 и 3.';
+              return;
+            }
+            const fb = panel.querySelector('[data-an-fb]');
+            const expectedOrder = [...analyzeTask.steps].sort((a, b) => a.order - b.order).map(s => s.id);
+            const orderOk = analyzeState.order.length === expectedOrder.length &&
+              analyzeState.order.every((id, i) => id === expectedOrder[i]);
+            const mainOk = analyzeState.mainOp === analyzeTask.mainOp;
+            const allOk = countOk && orderOk && mainOk;
+            solved[0] = allOk;
+            tabs[0].classList.toggle('is-done', allOk);
+            if (!countOk) {
+              fb.className = 'q2-feedback is-bad';
+              fb.textContent = 'Проверьте шаг 1: посчитайте каждую операцию (¬, ∧, ∨, ⊕, ↔) в выражении.';
+            } else if (!orderOk) {
+              fb.className = 'q2-feedback is-bad';
+              fb.textContent = 'Проверьте шаг 2: сначала скобки и НЕ, затем И, потом ИЛИ / XOR / ЭКВ.';
+            } else if (!mainOk) {
+              fb.className = 'q2-feedback is-bad';
+              fb.textContent = 'Проверьте шаг 3: главное действие — то, которое выполняется последним.';
+            } else {
+              fb.className = 'q2-feedback is-good';
+              fb.textContent = 'Отлично! Количество операций, порядок действий и главное действие определены верно.';
+            }
+          });
+        };
+        renderAnalyze();
+        return;
+      }
+      if (task1Analyze && hasEq && idx === 0) {
         const exprSchemes = [
           {
             expr: '((¬A ∨ B) ∧ C) ⊕ (A ↔ B)',
@@ -2463,7 +2582,7 @@
         renderExprTask();
         return;
       }
-      if (task1Analyze && idx === 1) {
+      if (task1Analyze && hasEq && idx === 1) {
         const ttTasks = [
           { expr: '((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', fn: (a, b, c) => ((((!a && b) || c) ? 1 : 0) === (a ^ b) ? 1 : 0) },
           { expr: '¬((A ∨ ¬B) ∧ (B ⊕ C))', fn: (a, b, c) => (((a || !b) && (b ^ c)) ? 0 : 1) },

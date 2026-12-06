@@ -719,57 +719,48 @@
     if (backdrop?.classList.contains('active')) renderModalLessons(activeTabId);
   }
 
-  function refreshPublicLessonVisibility() {
+  const VISIBILITY_FETCH_TS_KEY = 'alasster_vis_fetch_ts_v1';
+
+  function refreshPublicLessonVisibility(force = false) {
+    // Apply cached visibility & SOR embeds immediately with zero network wait
+    updateLessonVisibilityUI(lastBackendBaseUrl);
+
     if (visibilityRefreshRequest) return visibilityRefreshRequest;
+
+    // Avoid hitting Render on every single lesson navigation within 20s
+    if (!force) {
+      try {
+        const lastTs = Number(sessionStorage.getItem(VISIBILITY_FETCH_TS_KEY) || 0);
+        if (lastTs && (Date.now() - lastTs) < 20000 && Object.keys(publicVisibility).length > 0) {
+          return Promise.resolve();
+        }
+      } catch (_) {}
+    }
 
     visibilityRefreshRequest = (async () => {
       try {
-        const decodedPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
-        const isRoot = decodedPath.endsWith('/index.html') || decodedPath === '/' || !decodedPath.includes('четверть/');
-        const visPath = isRoot ? 'скрипты/lesson-visibility.json' : '../../скрипты/lesson-visibility.json';
-        const cfgPath = isRoot ? 'скрипты/backend-config.json' : '../../скрипты/backend-config.json';
-
-        if (!localVisibilityLoaded) {
-          const localResponse = await fetch(visPath + '?t=' + Date.now(), { cache: 'no-store' });
-          if (localResponse.ok) {
-            const payload = await localResponse.json();
-            if (payload?.lessons) {
-              Object.entries(payload.lessons).forEach(([key, isVisible]) => {
-                publicVisibility[normalizeVisibilityKey(key)] = isVisible;
-              });
-              try {
-                localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(publicVisibility));
-              } catch (e) {}
-            }
-            localVisibilityLoaded = true;
-          }
-        }
-
-        let backendBase = '';
-        if (location.port === '8010' || location.hostname.endsWith('.onrender.com') || location.pathname.startsWith('/site/')) {
-          backendBase = location.origin;
-        } else if (['localhost', '127.0.0.1'].includes(location.hostname)) {
-          backendBase = 'http://127.0.0.1:8010';
-        } else {
-          try {
-            const configResponse = await fetch(cfgPath + '?t=' + Date.now(), { cache: 'no-store' });
-            if (configResponse.ok) {
-              const config = await configResponse.json();
-              if (config?.url) backendBase = String(config.url).replace(/\/+$/, '');
-            }
-          } catch (_) {}
-          if (!backendBase) backendBase = _resolvePublicBackendUrl('');
-        }
-
+        const backendBase = _resolvePublicBackendUrl('');
         if (backendBase) {
           lastBackendBaseUrl = backendBase;
-          const response = await fetch(backendBase + '/api/lesson-visibility-public?t=' + Date.now(), { cache: 'no-store' });
-          if (!response.ok) throw new Error(`Visibility request failed: ${response.status}`);
-          applyPublicVisibility(await response.json(), backendBase);
-          remoteVisibilityLoaded = true;
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+          try {
+            const response = await fetch(
+              backendBase + '/api/lesson-visibility-public?t=' + Date.now(),
+              { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }
+            );
+            if (!response.ok) throw new Error(`Visibility request failed: ${response.status}`);
+            applyPublicVisibility(await response.json(), backendBase);
+            remoteVisibilityLoaded = true;
+            try { sessionStorage.setItem(VISIBILITY_FETCH_TS_KEY, String(Date.now())); } catch (_) {}
+          } finally {
+            if (timer) clearTimeout(timer);
+          }
         }
       } catch (error) {
-        console.warn('Could not refresh public lesson visibility:', error);
+        if (error?.name !== 'AbortError') {
+          console.warn('Could not refresh public lesson visibility:', error);
+        }
       } finally {
         if (!remoteVisibilityLoaded) updateLessonVisibilityUI(lastBackendBaseUrl);
         visibilityRefreshRequest = null;
