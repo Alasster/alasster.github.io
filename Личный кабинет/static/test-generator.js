@@ -1005,7 +1005,38 @@ async function openTestEditor(testId) {
 
     activeTest = await res.json();
 
-    document.getElementById("editor-test-title").textContent = activeTest.title;
+    const titleEl = document.getElementById("editor-test-title");
+    titleEl.textContent = activeTest.title;
+    titleEl.title = "Нажмите, чтобы изменить название";
+    titleEl.style.cursor = "pointer";
+    titleEl.onclick = () => {
+      if (titleEl.querySelector("input")) return;
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.value = activeTest.title;
+      inp.style.cssText = "font:inherit;font-size:inherit;font-weight:inherit;width:100%;max-width:560px;padding:4px 10px;border-radius:10px;border:1px solid #6b5cce;background:#fff;outline:none;";
+      titleEl.textContent = "";
+      titleEl.appendChild(inp);
+      inp.focus();
+      inp.select();
+      let done = false;
+      const commit = async () => {
+        if (done) return;
+        done = true;
+        const val = inp.value.trim();
+        if (val && val !== activeTest.title) {
+          activeTest.title = val;
+          await fetch(`/api/tests/${activeTest.id}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title: val })
+          });
+        }
+        titleEl.textContent = activeTest.title;
+      };
+      inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape") { done = true; titleEl.textContent = activeTest.title; } };
+      inp.onblur = commit;
+    };
 
     const lettersStr = (activeTest.class_letters || []).length > 3 ? ` (${activeTest.class_letters[0]}–${activeTest.class_letters[activeTest.class_letters.length - 1]})` : ((activeTest.class_letters || []).length > 0 ? ` (${activeTest.class_letters.join(", ")})` : "");
 
