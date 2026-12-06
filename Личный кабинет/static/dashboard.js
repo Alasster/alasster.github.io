@@ -1883,6 +1883,7 @@ function visibilityKeyForQuarter(grade, quarter) {
 }
 
 function renderLessonsCatalog(classes) {
+  classes = (classes || []).filter((item) => String(item.name || '').toLowerCase() !== 'playground');
 
   const openCardNames = new Set(
     Array.from(lessonCatalogGrid.querySelectorAll('.lesson-class-card[open] summary strong')).map(s => s.textContent)
