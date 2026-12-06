@@ -8040,9 +8040,11 @@ window.deleteBackup = deleteBackup;
       if (!listRes.ok) return;
       const list = await listRes.json();
       if (Array.isArray(list)) {
-        const old = list.find(t => t.title === "СОР №1 «Логические основы компьютера»" && (!t.tasks || t.tasks.length === 0));
-        if (old) await fetch(`/api/tests/${old.id}`, { method: "DELETE" });
-        if (list.some(t => t.title === TITLE)) return;
+        const old1 = list.find(t => t.title === "СОР №1 «Логические основы компьютера»" && (!t.tasks || t.tasks.length === 0));
+        if (old1) await fetch(`/api/tests/${old1.id}`, { method: "DELETE" });
+        const existing2 = list.find(t => t.title === TITLE);
+        if (existing2 && existing2.tasks && existing2.tasks.length > 0) return;
+        if (existing2) await fetch(`/api/tests/${existing2.id}`, { method: "DELETE" });
       }
       const createRes = await fetch("/api/tests", {
         method: "POST",
@@ -8062,8 +8064,9 @@ window.deleteBackup = deleteBackup;
       });
       if (!createRes.ok) return;
       const created = await createRes.json();
-      for (const t of TASKS) {
-        await fetch(`/api/tests/${created.id}/tasks`, {
+      for (let i = 0; i < TASKS.length; i++) {
+        const t = TASKS[i];
+        const tr = await fetch(`/api/tests/${created.id}/tasks`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -8072,9 +8075,31 @@ window.deleteBackup = deleteBackup;
             points: t.points,
             prompt: t.prompt,
             options: t.options || [],
-            correct_answer: t.correct
+            correct_answer: t.correct,
+            variant: "1",
+            order_index: i + 1
           })
         });
+        if (tr.ok) {
+          const createdTask = await tr.json();
+          if (createdTask && createdTask.id) {
+            await fetch(`/api/tasks/${createdTask.id}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                ...createdTask,
+                title: t.title,
+                task_type: t.task_type,
+                points: t.points,
+                prompt: t.prompt,
+                options: t.options || [],
+                correct_answer: t.correct,
+                variant: "1",
+                order_index: i + 1
+              })
+            });
+          }
+        }
       }
       if (typeof loadTests === "function") loadTests();
     } catch (_) {}
