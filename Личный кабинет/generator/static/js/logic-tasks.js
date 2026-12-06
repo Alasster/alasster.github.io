@@ -39,6 +39,8 @@
     if(task.question_type==='truth_table') {
       const columns=task.options||[];
       html=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><thead><tr>${['A','B',...columns].map(h=>`<th style="padding:10px;border-bottom:2px solid #bbc5db">${esc(h)}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td style="padding:8px">${row[0]}</td><td style="padding:8px">${row[1]}</td>${columns.map((_,i)=>`<td style="padding:6px">${select([['0','0'],['1','1']],String(state.answer[row]?.[i]??''),`data-row="${row}" data-col="${i}" aria-label="A=${row[0]}, B=${row[1]}, ${esc(columns[i])}"`)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+      const expression=task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
+      if(expression) html=`<div class="logic-expression q2-cb-formula"><div class="q2-math-display" role="math" aria-label="${esc(expression)}">${formulaHtml(expressionAst(expression))}</div></div>`+html;
     } else if (scope !== 'key') {
       html='<div data-logic-canvas></div>';
       queueMicrotask(()=>mountLessonEditor(id));
@@ -48,7 +50,7 @@
         return `<fieldset style="border:1px solid #c2cadd;border-radius:12px;padding:10px;min-width:0"><legend style="padding:0 6px">S${i+1}</legend><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px"><label>Операция${select(Object.entries(ops),g.op,`data-gate="${i}" data-field="op" aria-label="Операция S${i+1}"`)}</label><label>Вход 1${select(sources,g.a,`data-gate="${i}" data-field="a" aria-label="Первый вход S${i+1}"`)}</label>${g.op==='NOT'?'':`<label>Вход 2${select(sources,g.b,`data-gate="${i}" data-field="b" aria-label="Второй вход S${i+1}"`)}</label>`}</div></fieldset>`;
       }).join('')}<label>Выход Y${select([['g1','S1'],['g2','S2'],['g3','S3'],['g4','S4']],state.answer.output,'data-field="output" aria-label="Выход Y"')}</label></div>`;
     }
-    return `<div data-logic-id="${esc(id)}" style="margin:12px 0">${html}</div>`;
+    return `<div data-logic-id="${esc(id)}" data-logic-kind="${esc(task.question_type)}" style="margin:12px 0">${html}</div>`;
   }
   document.addEventListener('change',event=>{
     const control=event.target;
@@ -97,6 +99,13 @@
       return node;
     }
     const ast=parse();if(pos!==tokens.length)throw Error('expression');return ast;
+  }
+  function formulaHtml(node) {
+    if(typeof node==='string')return esc(node);
+    if(node.op==='not')return `<span class="q2-overline">${typeof node.child==='string'?formulaHtml(node.child):`(${formulaHtml(node.child)})`}</span>`;
+    const operand=child=>typeof child!=='string'&&child.op!=='not'?`(${formulaHtml(child)})`:formulaHtml(child);
+    if(node.op==='and')return operand(node.left)+operand(node.right);
+    return `${operand(node.left)} <span class="q2-logic-sign">${({or:'+',xor:'⊕',eq:'↔',imp:'→'})[node.op]}</span> ${operand(node.right)}`;
   }
   function mountLessonEditor(id) {
     const state=bindings.get(id),host=document.querySelector(`[data-logic-id="${CSS.escape(id)}"] [data-logic-canvas]`);

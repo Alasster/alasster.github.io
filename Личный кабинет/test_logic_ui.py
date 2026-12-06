@@ -74,6 +74,8 @@ class LogicBrowserTests(unittest.TestCase):
         page.evaluate('(tasks)=>{currentTasks=tasks;renderTasks()}',safe)
         self.assertEqual(page.locator('[id^="task-card-"]').count(),6,errors)
         self.assertEqual(page.locator('[data-logic-id="exam:task5"] select').count(),16)
+        self.assertEqual(page.locator('[data-logic-id="exam:task5"] .logic-expression').count(),1)
+        self.assertTrue(page.evaluate("getComputedStyle(document.querySelector('.logic-expression')).backgroundColor===getComputedStyle(document.body).backgroundColor"))
         page.locator('[data-logic-id="exam:task5"] select').first.select_option('1')
         self.assertEqual(page.evaluate("localDrafts.task5.answer['00'][0]"),'1')
         circuit=self.tasks[5]['answer_key']
@@ -105,6 +107,7 @@ class LogicBrowserTests(unittest.TestCase):
         output=ROOT/'.runtime/logic-student-mobile.png'
         output.parent.mkdir(parents=True,exist_ok=True)
         page.locator('[data-logic-id="exam:task6"]').screenshot(path=str(output))
+        page.locator('#task-card-task5').screenshot(path=str(ROOT/'.runtime/logic-table-mobile.png'))
         self.assertEqual(errors,[])
         page.close()
 

@@ -2,3 +2,45 @@
 .q2-cb-assessment .q2-notebook-tabs,.q2-cb-assessment [data-cb-check] { display:none!important; }
 .q2-cb-assessment .q2-cb-layout { display:block; overflow-x:auto; }
 .q2-cb-assessment .q2-cb-canvas { min-width:620px; }
+
+/* Scope the exam styling so the original lesson editor stays unchanged. */
+.logic-expression,
+.q2-cb-assessment .q2-cb-formula {
+  display:flex; align-items:center; justify-content:center;
+  min-height:80px; padding:18px 24px; margin:0 0 16px;
+  border:0; border-radius:18px;
+  background:var(--page,var(--surface,#e7ebf3)) !important;
+  color:var(--primary,#536dfe);
+  box-shadow:var(--shadow-in,inset 5px 5px 12px #c8cdd8,inset -5px -5px 12px #fff);
+}
+.logic-expression .q2-math-display { margin:0; }
+[id^="task-card-"]:has([data-logic-kind="truth_table"]) { background:var(--page,var(--surface,#e7ebf3)); }
+.q2-cb-assessment .q2-cb-toolbar { gap:12px; padding:2px 2px 10px; }
+.q2-cb-assessment .q2-cb-toolbar .q2-btn {
+  border:0; border-radius:14px; padding:11px 16px;
+  background:var(--page,var(--surface,#e7ebf3)); color:var(--primary,#536dfe);
+  box-shadow:var(--shadow-soft,5px 5px 10px #c8cdd8,-5px -5px 10px #fff);
+}
+.q2-cb-assessment .q2-cb-toolbar .q2-btn:active { box-shadow:var(--shadow-in); transform:translateY(1px); }
+.q2-cb-assessment .q2-cb-canvas {
+  border:0; border-radius:20px;
+  background:var(--page,var(--surface,#e7ebf3));
+  box-shadow:var(--shadow-in,inset 6px 6px 14px #c8cdd8,inset -6px -6px 14px #fff);
+}
+.q2-cb-assessment .q2-cb-node,
+.q2-cb-assessment .q2-cb-node.is-fixed {
+  border:0; border-radius:16px;
+  background:var(--page,var(--surface,#e7ebf3));
+  color:var(--text,var(--text-main,#263248));
+  box-shadow:var(--shadow-soft,5px 5px 10px #c8cdd8,-5px -5px 10px #fff);
+}
+.q2-cb-assessment .q2-cb-node > svg rect { fill:transparent; stroke:none; }
+.q2-cb-assessment .q2-cb-port,
+.q2-cb-assessment .q2-cb-del {
+  border:0; background:var(--page,var(--surface,#e7ebf3));
+  box-shadow:2px 2px 5px rgba(120,133,158,.38),-2px -2px 5px rgba(255,255,255,.8);
+}
+.q2-cb-assessment .q2-cb-port.is-connected,
+.q2-cb-assessment .q2-cb-port.is-active { background:var(--primary,#536dfe); }
+.q2-cb-assessment .q2-cb-layout { padding:10px; margin:-10px; }
+.q2-cb-assessment .q2-cb-actions { margin-top:16px; }
