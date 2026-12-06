@@ -83,7 +83,7 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         self.ns = dict(app=FastAPI(), get_current_teacher=lambda:None, Depends=Depends, TaskItem=TaskItem,
                        HTTPException=HTTPException, get_db=database.get_db, json=json, os=os, uuid=uuid,
                        datetime=datetime, timezone=timezone, timedelta=timedelta, __file__=str(GEN/'server.py'),
-                       broadcast_live_event=lambda *args:None)
+                       broadcast_live_event=lambda *args:None, build_logic_assessment=build_logic_assessment)
         exec(compile(ast.Module(body=funcs,type_ignores=[]), 'routes', 'exec'), self.ns)
         async with database.get_db() as db:
             await db.execute("INSERT INTO teachers (id,username,password_hash,full_name,created_at) VALUES ('t','test','unused','Test','now')")
@@ -129,6 +129,14 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(raised.exception.status_code,409)
         async with database.get_db() as db:
             self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],20)
+
+    async def test_cabinet_removes_generator_import_path(self):
+        # Reproduce load_generator_server(): sys.path is restored before any HTTP handler runs.
+        with patch.object(sys, 'path', [p for p in sys.path if Path(p).resolve() != GEN.resolve()]), patch.dict(sys.modules):
+            sys.modules.pop('logic_materials', None)
+            self.assertEqual((await self.ns['add_sor9_materials']('work', self.teacher))['added'],6)
+            task = build_logic_assessment(3)[5]
+            self.assertEqual(evaluate_answer('logic_circuit', task['answer_key'], task['answer_key'], 3), (3.,True))
 
     async def test_attempts_preserved_and_owner_checked(self):
         await self.seed_old_bank()

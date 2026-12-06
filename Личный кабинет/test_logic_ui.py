@@ -99,6 +99,28 @@ class LogicBrowserTests(unittest.TestCase):
         page.screenshot(path=str(ROOT/'.runtime/logic-teacher-desktop.png'),full_page=True)
         page.close()
 
+    def test_failed_material_update_keeps_work_list_visible(self):
+        page=self.make_page()
+        page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"tests-grid\"></div>')")
+        page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
+        tests=[dict(id='work',title='Суммативная работа за раздел «Логические основы компьютера»',grade_level='9',exam_type='СОР',quarter=2,task_count=20,total_score=20,class_letters=[])]
+        for mode in ('server-error','network-error','refresh-error'):
+            page.evaluate('''({tests,mode})=>{
+              let gets=0;
+              window.fetch=async(url,options)=>{
+                if(options?.method==='POST'){
+                  if(mode==='network-error') throw Error('offline');
+                  return {ok:mode==='refresh-error',status:mode==='refresh-error'?200:500,json:async()=>({})};
+                }
+                gets++;
+                return {ok:gets===1,status:gets===1?200:500,json:async()=>tests};
+              };
+            }''',dict(tests=tests,mode=mode))
+            page.evaluate('loadTests()')
+            self.assertIn('Логические основы компьютера',page.locator('#tests-grid').inner_text())
+            self.assertNotIn('Не удалось загрузить тесты',page.locator('#tests-grid').inner_text())
+        page.close()
+
 
 if __name__=='__main__':
     unittest.main()

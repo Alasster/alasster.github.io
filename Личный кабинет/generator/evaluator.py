@@ -1,4 +1,5 @@
 import json
+from logic_materials import score_logic
 import math
 from typing import Tuple, Any, Optional, List, Dict
 
@@ -33,7 +34,6 @@ def evaluate_answer(
         return 0.0, True
 
     if task_type in ("truth_table", "logic_circuit"):
-        from logic_materials import score_logic
         return score_logic(task_type, student_answer, answer_key, float(max_score)), True
 
     if task_type == "text_manual":

@@ -650,17 +650,25 @@ async function loadTests() {
       throw new Error(`Ошибка загрузки (${res.status}): ${errTxt}`);
     }
     currentTests = await res.json();
+    filterAndRenderTests();
     // Complete the specific unfinished lesson 1–5 work; the server deduplicates imports.
     const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
       && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
       && [0, 1, 20].includes(Number(t.task_count || 0)));
     if (sor9 && !isArchiveView) {
-      const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
-      if (!imported.ok && imported.status !== 409) throw new Error("Не удалось обновить задания СОР 9 класса");
-      if (imported.status === 409) console.warn((await imported.json()).detail);
-      const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
-      if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
-      currentTests = await refreshed.json();
+      try {
+        const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
+        if (!imported.ok) {
+          const detail = await imported.json().catch(() => ({}));
+          throw new Error(detail.detail || "Не удалось обновить задания СОР 9 класса");
+        }
+        const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
+        if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
+        currentTests = await refreshed.json();
+      } catch (error) {
+        console.warn("Обновление заданий СОР:", error);
+        showToast(`${error.message}. Список работ доступен, существующие задания сохранены.`, "warning");
+      }
     }
     filterAndRenderTests();
   } catch (err) {

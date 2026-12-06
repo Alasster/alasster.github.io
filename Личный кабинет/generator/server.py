@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+from logic_materials import build_logic_assessment
 
 if sys.platform == "win32":
     try:
@@ -684,7 +685,6 @@ async def duplicate_test(test_id: str, teacher: dict = Depends(get_current_teach
 @app.post("/api/tests/{test_id}/materials/sor9-q2")
 async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_teacher)):
     """Upgrade only the original generated bank, keeping a private rollback snapshot."""
-    from logic_materials import build_logic_assessment
     with open(os.path.join(os.path.dirname(__file__), "materials", "sor9_q2.json"), encoding="utf-8") as source:
         old_bank = json.load(source)
     bank = [TaskItem(**item) for item in build_logic_assessment(scheme_score=3)]
