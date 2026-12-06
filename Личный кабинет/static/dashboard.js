@@ -1850,7 +1850,7 @@ async function loadSiteOverview() {
 
   summaryClassesList.replaceChildren();
 
-  data.classes.forEach((item) => appendSummaryRow(summaryClassesList, item.name, item.lessons));
+  data.classes.filter((item) => String(item.name || '').toLowerCase() !== 'playground').forEach((item) => appendSummaryRow(summaryClassesList, item.name, item.lessons));
 
   trafficSeries = data.traffic || { daily: [], monthly: [] };
 
