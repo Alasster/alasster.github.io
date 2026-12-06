@@ -285,11 +285,13 @@ select.inline-select {
 }
 
 .btn-primary:hover:not(:disabled) {
+  color: #ffffff !important;
   transform: translateY(-2px);
   box-shadow: 0 10px 25px rgba(83, 109, 254, 0.45), 0 3px 8px rgba(83, 109, 254, 0.25) !important;
 }
 
 .btn-primary:active:not(:disabled) {
+  color: #ffffff !important;
   transform: translateY(0);
   box-shadow: 0 2px 8px rgba(83, 109, 254, 0.3) !important;
 }

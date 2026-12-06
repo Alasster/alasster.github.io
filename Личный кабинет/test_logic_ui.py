@@ -49,6 +49,18 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
         page.close()
 
+    def test_student_primary_buttons_keep_white_text_on_hover_and_press(self):
+        page=self.make_page()
+        page.evaluate("document.body.insertAdjacentHTML('beforeend','<button class=\"btn btn-primary\" id=\"start-contrast\">Начать выполнение работы</button><button class=\"btn btn-primary\" id=\"confirm-contrast\">Подтвердить и продолжить</button>')")
+        for identifier in ('start-contrast','confirm-contrast'):
+            button=page.locator('#'+identifier)
+            button.hover()
+            self.assertEqual(button.evaluate("e=>getComputedStyle(e).color"),'rgb(255, 255, 255)')
+            page.mouse.down()
+            self.assertEqual(button.evaluate("e=>getComputedStyle(e).color"),'rgb(255, 255, 255)')
+            page.mouse.up()
+        page.close()
+
     def test_original_lesson_editor_still_has_tasks_and_solution_table(self):
         page=self.make_page()
         page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"lesson-editor\"></div>');Q2.WIDGETS.circuitBuilder(document.getElementById('lesson-editor'),{vars:2,xor:true,shape:'rect'})")
@@ -101,6 +113,9 @@ class LogicBrowserTests(unittest.TestCase):
         self.assertEqual(host.locator('[data-wire]').count(),8)
         self.assertEqual(host.locator('.q2-cb-table-box').count(),0)
         page.set_viewport_size({'width':390,'height':1100})
+        self.assertGreaterEqual(host.locator('.q2-math-display').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'),26)
+        self.assertGreaterEqual(page.locator('.logic-expression .q2-math-display').evaluate('e=>parseFloat(getComputedStyle(e).fontSize)'),26)
+        self.assertNotEqual(host.locator('[data-cb-gate]').first.evaluate('e=>getComputedStyle(e).backgroundColor'),host.locator('[data-cb-canvas]').evaluate('e=>getComputedStyle(e).backgroundColor'))
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'),390)
         # The public tasks have no keys, yet the table and circuit remain usable.
         self.assertFalse(page.evaluate("'answer_key' in currentTasks[4]"))
