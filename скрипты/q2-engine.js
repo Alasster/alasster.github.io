@@ -2189,10 +2189,9 @@
       logicBinary('and', logicNot(logicBinary('and', 'A', 'B')), 'B')
     ];
     const tier3 = is3 ? (hasEq ? [
-      logicBinary('eq', logicBinary('and', 'A', logicNot('B')), logicBinary('or', 'B', 'C')),
-      logicBinary('or', logicBinary('eq', 'A', 'B'), logicBinary('and', logicNot('B'), 'C')),
-      logicBinary('and', logicBinary('xor', 'A', 'C'), logicBinary('eq', logicNot('A'), 'B')),
-      logicBinary('eq', logicBinary('xor', 'A', 'B'), logicNot('C'))
+      logicBinary('eq', logicBinary('and', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
+      logicBinary('or', logicBinary('eq', logicNot('A'), 'B'), logicBinary('and', logicNot('B'), 'C')),
+      logicBinary('and', logicBinary('xor', 'A', 'C'), logicBinary('eq', logicNot('A'), logicNot('B')))
     ] : [
       logicBinary('xor', logicBinary('and', 'A', logicNot('B')), logicBinary('or', 'B', 'C')),
       logicBinary('or', logicBinary('xor', 'A', 'B'), logicBinary('and', logicNot('B'), 'C')),
