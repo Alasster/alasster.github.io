@@ -8158,3 +8158,11 @@ window.deleteBackup = deleteBackup;
     if (e.key === "Escape") hide();
   });
 })();
+
+window.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("button").forEach(b => {
+    if (b.textContent && b.textContent.includes("Создать страницу на сайте")) {
+      b.innerHTML = "🌐 Встроить в урок";
+    }
+  });
+});
