@@ -654,10 +654,10 @@ async function loadTests() {
     }
     currentTests = await res.json();
     filterAndRenderTests();
-    // Complete the specific unfinished lesson 1–5 work; the server deduplicates imports.
+    // Create the requested separate revision once; the source card remains intact.
     const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
       && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
-      && [0, 1, 20].includes(Number(t.task_count || 0)));
+      && [0, 1, 6, 20].includes(Number(t.task_count || 0)));
     if (sor9 && !isArchiveView) {
       try {
         if (!sor9MaterialUpdates.has(sor9.id)) {

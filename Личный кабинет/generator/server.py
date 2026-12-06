@@ -684,7 +684,7 @@ async def duplicate_test(test_id: str, teacher: dict = Depends(get_current_teach
 # --- Tasks Management ---
 @app.post("/api/tests/{test_id}/materials/sor9-q2")
 async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_teacher)):
-    """Install the requested six-task revision after backing up the complete previous work."""
+    """Create one separate six-task card with all source settings; never alter the source."""
     bank = [TaskItem(**item) for item in build_logic_assessment(scheme_score=3)]
     now = datetime.now().isoformat()
     async with get_db() as db:
@@ -694,26 +694,25 @@ async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_t
             raise HTTPException(status_code=404, detail="Работа не найдена")
         if str(test["grade_level"]).split()[0] != "9" or test["exam_type"] != "СОР":
             raise HTTPException(status_code=400, detail="Банк предназначен для СОР 9 класса")
-        # Serialize competing imports on this test before checking existing content.
-        await db.execute("UPDATE tests SET updated_at = ? WHERE id = ?", (now, test_id))
-        cursor = await db.execute("SELECT * FROM tasks WHERE test_id = ?", (test_id,))
-        existing = await cursor.fetchall()
-        if len(existing) == 6 and {row['question_type'] for row in existing} >= {'truth_table', 'logic_circuit'}:
-            return {"added": 0, "quarter": 2}
-        attempts = await db.execute("SELECT COUNT(*) AS n FROM student_attempts a JOIN launches l ON l.id = a.launch_id WHERE l.test_id = ?", (test_id,))
-        if (await attempts.fetchone())['n']:
-            raise HTTPException(status_code=409, detail="В работе уже есть ученические попытки. Задания сохранены без изменений.")
-        await db.execute("CREATE TABLE IF NOT EXISTS assessment_material_backups (id TEXT PRIMARY KEY, test_id TEXT NOT NULL, tasks_json TEXT NOT NULL, created_at TEXT NOT NULL)")
-        await db.execute("INSERT INTO assessment_material_backups (id, test_id, tasks_json, created_at) VALUES (?, ?, ?, ?)",
-                         (str(uuid.uuid4()), test_id, json.dumps([dict(row) for row in existing], ensure_ascii=False), now))
-        await db.execute("DELETE FROM tasks WHERE test_id = ?", (test_id,))
-        existing = []
-        texts = {row["question_text"] for row in existing}
-        order = max((row["order_index"] for row in existing), default=0)
+        # Acquire the transaction lock without changing source data or its timestamp.
+        await db.execute("UPDATE tests SET id = id WHERE id = ?", (test_id,))
+        await db.execute("CREATE TABLE IF NOT EXISTS assessment_material_copies (source_test_id TEXT PRIMARY KEY, target_test_id TEXT NOT NULL, created_at TEXT NOT NULL)")
+        cursor = await db.execute("SELECT t.id FROM assessment_material_copies c JOIN tests t ON t.id = c.target_test_id WHERE (c.source_test_id = ? OR c.target_test_id = ?) AND t.teacher_id = ?", (test_id, test_id, teacher['id']))
+        linked = await cursor.fetchone()
+        if linked:
+            await db.commit()
+            return {"added": 0, "id": linked['id'], "quarter": test['quarter']}
+        source_id = test_id
+        copied = dict(test)
+        test_id = str(uuid.uuid4())
+        copied.update(id=test_id, created_at=now, updated_at=now)
+        columns = ', '.join('"' + col.replace('"', '""') + '"' for col in copied)
+        await db.execute(f"INSERT INTO tests ({columns}) VALUES ({', '.join('?' for _ in copied)})", tuple(copied.values()))
+        await db.execute("DELETE FROM assessment_material_copies WHERE source_test_id = ?", (source_id,))
+        await db.execute("INSERT INTO assessment_material_copies (source_test_id, target_test_id, created_at) VALUES (?, ?, ?)", (source_id, test_id, now))
+        order = 0
         added = 0
         for task in bank:
-            if task.question_text in texts:
-                continue
             order += 1
             await db.execute("""
                 INSERT INTO tasks (id, test_id, order_index, question_text, question_type,
@@ -725,10 +724,8 @@ async def add_sor9_materials(test_id: str, teacher: dict = Depends(get_current_t
                   task.check_method, task.tolerance, json.dumps(task.answer_key, ensure_ascii=False),
                   task.comment_explanation, json.dumps(task.categories, ensure_ascii=False), "1", now))
             added += 1
-        await db.execute("UPDATE tests SET quarter = 2 WHERE id = ?", (test_id,))
-        await sync_launches_for_test(db, test_id)
         await db.commit()
-    return {"added": added, "quarter": 2}
+    return {"added": added, "id": test_id, "source_id": source_id, "quarter": copied['quarter']}
 
 @app.post("/api/tests/{test_id}/tasks")
 async def create_task(test_id: str, task: TaskItem, teacher: dict = Depends(get_current_teacher), after_task_id: Optional[str] = None):

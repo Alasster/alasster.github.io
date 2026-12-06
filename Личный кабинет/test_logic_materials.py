@@ -103,34 +103,42 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
                     (f'old{i}','work',i,t['question_text'],t['question_type'],json.dumps(t['options'],ensure_ascii=False),t['max_score'],t['descriptor'],t['check_method'],json.dumps(t['answer_key'],ensure_ascii=False),t['comment_explanation'],json.dumps(t['categories'],ensure_ascii=False),t['variant'],'now'))
             await db.commit()
 
-    async def test_migration_backup_idempotence_and_snapshot(self):
+    async def test_separate_card_settings_idempotence_and_original_snapshot(self):
         await self.seed_old_bank()
         async with database.get_db() as db:
             await db.execute("INSERT INTO launches (id,test_id,teacher_id,title,allowed_classes_json,snapshot_tasks_json,created_at) VALUES ('launch','work','t','Logic','[]','[]','now')")
+            await db.execute("UPDATE tests SET duration_minutes=20, bg_color_v1='#123456', class_letters_json='[\"А\",\"Б\"]', instructions='Keep me' WHERE id='work'")
             await db.commit()
-        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],6)
+        result = await self.ns['add_sor9_materials']('work',self.teacher)
+        self.assertEqual(result['added'],6)
+        target = result['id']
+        self.assertNotEqual(target,'work')
         async with database.get_db() as db:
-            tasks=await (await db.execute("SELECT * FROM tasks WHERE test_id='work'")).fetchall()
+            tasks=await (await db.execute("SELECT * FROM tasks WHERE test_id=?",(target,))).fetchall()
             snapshot=await (await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id='launch'")).fetchone()
-            backup=await (await db.execute('SELECT tasks_json FROM assessment_material_backups')).fetchone()
+            original=dict(await (await db.execute("SELECT * FROM tests WHERE id='work'")).fetchone())
+            copied=dict(await (await db.execute('SELECT * FROM tests WHERE id=?',(target,))).fetchone())
+            old_tasks=await (await db.execute("SELECT * FROM tasks WHERE test_id='work'")).fetchall()
         self.assertEqual(len(tasks),6)
         self.assertEqual(sum(t['max_score'] for t in tasks),10)
-        self.assertEqual(len(json.loads(snapshot['snapshot_tasks_json'])),6)
-        self.assertEqual(len(json.loads(backup['tasks_json'])),20)
-        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],0)
+        self.assertEqual(json.loads(snapshot['snapshot_tasks_json']),[])
+        self.assertEqual(len(old_tasks),20)
+        for field,value in original.items():
+            if field not in ('id','created_at','updated_at'):
+                self.assertEqual(copied[field],value,field)
+        self.assertEqual(original['updated_at'],'now')
+        self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['id'],target)
+        self.assertEqual((await self.ns['add_sor9_materials'](target,self.teacher))['added'],0)
 
-    async def test_requested_replacement_backs_up_edited_tasks(self):
+    async def test_original_edited_tasks_untouched(self):
         await self.seed_old_bank()
         async with database.get_db() as db:
             await db.execute("UPDATE tasks SET max_score=2 WHERE id='old1'")
             await db.commit()
         self.assertEqual((await self.ns['add_sor9_materials']('work',self.teacher))['added'],6)
         async with database.get_db() as db:
-            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],6)
-            backup = await (await db.execute('SELECT tasks_json FROM assessment_material_backups')).fetchone()
-            saved = json.loads(backup['tasks_json'])
-            self.assertEqual(len(saved),20)
-            self.assertEqual(next(t for t in saved if t['id']=='old1')['max_score'],2)
+            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],20)
+            self.assertEqual((await (await db.execute("SELECT max_score FROM tasks WHERE id='old1'")).fetchone())['max_score'],2)
 
     async def test_cabinet_removes_generator_import_path(self):
         # Reproduce load_generator_server(): sys.path is restored before any HTTP handler runs.
@@ -149,9 +157,12 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
             await db.execute("INSERT INTO launches (id,test_id,teacher_id,title,allowed_classes_json,snapshot_tasks_json,created_at) VALUES ('launch','work','t','Logic','[]','[]','now')")
             await db.execute("INSERT INTO student_attempts (id,launch_id,student_name,student_class,attempt_token,created_at) VALUES ('attempt','launch','Test','9','unused-token','now')")
             await db.commit()
-        with self.assertRaises(HTTPException) as raised:
-            await self.ns['add_sor9_materials']('work',self.teacher)
-        self.assertEqual(raised.exception.status_code,409)
+        result = await self.ns['add_sor9_materials']('work',self.teacher)
+        self.assertEqual(result['added'],6)
+        async with database.get_db() as db:
+            attempt=await (await db.execute("SELECT launch_id FROM student_attempts WHERE id='attempt'")).fetchone()
+            self.assertEqual(attempt['launch_id'],'launch')
+            self.assertEqual((await (await db.execute("SELECT COUNT(*) n FROM tasks WHERE test_id='work'")).fetchone())['n'],20)
 
 
 if __name__ == '__main__':
