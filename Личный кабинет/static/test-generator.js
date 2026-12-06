@@ -195,16 +195,6 @@ async function checkAuth() {
     const res = await fetch("/api/teacher/me");
 
     if (res.ok) {
-      try {
-        const gNum = (gradeFolder.match(/\d+/) || ["9"])[0];
-        const qNum = (quarterFolder.match(/\d+/) || ["2"])[0];
-        const gKey = gradeFolder.includes("ЕМН") ? gNum + "emn" : (gradeFolder.includes("ОГН") ? gNum + "ogn" : gNum);
-        const lessonId = `${gKey}-q${qNum}-${lessonNumber}`;
-        if (typeof activeSession !== "undefined" && activeSession && activeSession.access_code) {
-          localStorage.setItem("q2_sor_override_" + lessonId, `${window.location.origin}/?code=${activeSession.access_code}`);
-        }
-      } catch (_) {}
-    }
 
       currentTeacher = await res.json();
 
@@ -5651,16 +5641,6 @@ async function setLaunchStatus(status) {
     });
 
     if (res.ok) {
-      try {
-        const gNum = (gradeFolder.match(/\d+/) || ["9"])[0];
-        const qNum = (quarterFolder.match(/\d+/) || ["2"])[0];
-        const gKey = gradeFolder.includes("ЕМН") ? gNum + "emn" : (gradeFolder.includes("ОГН") ? gNum + "ogn" : gNum);
-        const lessonId = `${gKey}-q${qNum}-${lessonNumber}`;
-        if (typeof activeSession !== "undefined" && activeSession && activeSession.access_code) {
-          localStorage.setItem("q2_sor_override_" + lessonId, `${window.location.origin}/?code=${activeSession.access_code}`);
-        }
-      } catch (_) {}
-    }
 
       activeLaunch.status = status;
 
