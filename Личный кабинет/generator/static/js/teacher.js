@@ -2,6 +2,8 @@
 
 let currentTeacher = null;
 let currentTests = [];
+let displayedTestsArchive = false;
+let testsLoadVersion = 0;
 let isArchiveView = false;
 let activeTest = null;
 let activeTask = null;
@@ -288,6 +290,8 @@ function selectBgColor(color) {
 // =========================================================================
 function setArchiveFilter(isArchived) {
   isArchiveView = isArchived;
+  const createBtn = document.getElementById('btn-open-create-test');
+  if (createBtn) createBtn.style.display = isArchived ? 'none' : '';
   const btnActive = document.getElementById("tab-active-tests");
   const btnArchive = document.getElementById("tab-archive-tests");
 
@@ -302,12 +306,23 @@ function setArchiveFilter(isArchived) {
 }
 
 async function loadTests() {
+  const archiveView = isArchiveView;
+  const version = ++testsLoadVersion;
+  if (displayedTestsArchive !== archiveView) {
+    currentTests = [];
+    displayedTestsArchive = archiveView;
+    const grid = document.getElementById('tests-grid');
+    if (grid) grid.innerHTML = '<div role="status" style="grid-column:1/-1;padding:2rem;text-align:center;color:var(--text-muted)">Загрузка работ…</div>';
+  }
   try {
-    const res = await fetch(`/api/tests?archived=${isArchiveView}`);
+    const res = await fetch(`/api/tests?archived=${archiveView}`);
     if (!res.ok) throw new Error("Не удалось загрузить список работ");
-    currentTests = await res.json();
+    const tests = await res.json();
+    if (version !== testsLoadVersion || archiveView !== isArchiveView) return;
+    currentTests = tests;
     filterAndRenderTests();
   } catch (err) {
+    if (version !== testsLoadVersion || archiveView !== isArchiveView) return;
     console.error(err);
   }
 }
@@ -319,6 +334,7 @@ function filterAndRenderTests() {
   const quarter = document.getElementById("filter-quarter")?.value || "";
 
   const filtered = currentTests.filter(t => {
+    if (Boolean(Number(t.is_archived || 0)) !== isArchiveView) return false;
     if (type && t.exam_type !== type) return false;
     if (grade && t.grade_level !== grade) return false;
     if (quarter && String(t.quarter) !== String(quarter)) return false;

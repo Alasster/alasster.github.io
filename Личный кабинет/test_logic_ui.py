@@ -49,6 +49,54 @@ class LogicBrowserTests(unittest.TestCase):
             page.evaluate('(source)=>new Function(source)',(ROOT/file).read_text(encoding='utf-8'))
         page.close()
 
+    def test_archive_switch_never_displays_other_tab_or_stale_response(self):
+        active=dict(id='active',title='Active work',grade_level='9',exam_type='СОР',quarter=2,task_count=6,total_score=10,class_letters=[],is_archived=0)
+        archived={**active,'id':'archived','title':'Archived work','is_archived':1}
+        for source in ('static/test-generator.js','generator/static/js/teacher.js'):
+            page=self.make_page()
+            page.evaluate("document.body.insertAdjacentHTML('beforeend','<button id=\"tab-active-tests\"></button><button id=\"tab-archive-tests\"></button><div id=\"tests-grid\"></div>')")
+            page.add_script_tag(content=(ROOT/source).read_text(encoding='utf-8'))
+            page.evaluate("window.pending=[];window.fetch=url=>new Promise(resolve=>pending.push({url,resolve}));void 0")
+            page.evaluate('active=>{currentTests=[active];filterAndRenderTests()}',active)
+            page.evaluate('setArchiveFilter(true)')
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('setArchiveFilter(false)')
+            page.evaluate('async active=>{pending[1].resolve({ok:true,json:async()=>[active]});await new Promise(r=>setTimeout(r,0))}',active)
+            self.assertIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('async archived=>{pending[0].resolve({ok:true,json:async()=>[archived]});await new Promise(r=>setTimeout(r,0))}',archived)
+            self.assertIn('Active work',page.locator('#tests-grid').inner_text())
+            self.assertNotIn('Archived work',page.locator('#tests-grid').inner_text())
+            page.evaluate('setArchiveFilter(true)')
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('async archived=>{pending[2].resolve({ok:true,json:async()=>[archived]});await new Promise(r=>setTimeout(r,0))}',archived)
+            self.assertIn('Archived work',page.locator('#tests-grid').inner_text())
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.close()
+
+    def test_archive_switch_never_displays_other_tab_or_stale_response(self):
+        active=dict(id='active',title='Active work',grade_level='9',exam_type='СОР',quarter=2,task_count=6,total_score=10,class_letters=[],is_archived=0)
+        archived={**active,'id':'archived','title':'Archived work','is_archived':1}
+        for source in ('static/test-generator.js','generator/static/js/teacher.js'):
+            page=self.make_page()
+            page.evaluate("document.body.insertAdjacentHTML('beforeend','<button id=\"tab-active-tests\"></button><button id=\"tab-archive-tests\"></button><div id=\"tests-grid\"></div>')")
+            page.add_script_tag(content=(ROOT/source).read_text(encoding='utf-8'))
+            page.evaluate("window.pending=[];window.fetch=url=>new Promise(resolve=>pending.push({url,resolve}));void 0")
+            page.evaluate('active=>{currentTests=[active];filterAndRenderTests()}',active)
+            page.evaluate('setArchiveFilter(true)')
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('setArchiveFilter(false)')
+            page.evaluate('async active=>{pending[1].resolve({ok:true,json:async()=>[active]});await new Promise(r=>setTimeout(r,0))}',active)
+            self.assertIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('async archived=>{pending[0].resolve({ok:true,json:async()=>[archived]});await new Promise(r=>setTimeout(r,0))}',archived)
+            self.assertIn('Active work',page.locator('#tests-grid').inner_text())
+            self.assertNotIn('Archived work',page.locator('#tests-grid').inner_text())
+            page.evaluate('setArchiveFilter(true)')
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.evaluate('async archived=>{pending[2].resolve({ok:true,json:async()=>[archived]});await new Promise(r=>setTimeout(r,0))}',archived)
+            self.assertIn('Archived work',page.locator('#tests-grid').inner_text())
+            self.assertNotIn('Active work',page.locator('#tests-grid').inner_text())
+            page.close()
+
     def test_launch_form_sorts_letters_and_submits_full_class_names(self):
         for source in ('static/test-generator.js','generator/static/js/teacher.js'):
             page=self.make_page()

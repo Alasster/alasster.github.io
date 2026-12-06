@@ -113,6 +113,8 @@ window.closeActionConfirmModal = closeActionConfirmModal;
 let currentTeacher = null;
 
 let currentTests = [];
+let displayedTestsArchive = false;
+let testsLoadVersion = 0;
 
 let isArchiveView = false;
 
@@ -618,6 +620,8 @@ function selectBgColor(color) {
 function setArchiveFilter(isArchived) {
 
   isArchiveView = isArchived;
+  const createBtn = document.getElementById('btn-open-create-test');
+  if (createBtn) createBtn.style.display = isArchived ? 'none' : '';
 
   const btnActive = document.getElementById("tab-active-tests");
 
@@ -643,22 +647,33 @@ const sor9MaterialUpdates = new Map();
 const sor9MaterialNotices = new Set();
 
 async function loadTests() {
+  const archiveView = isArchiveView;
+  const version = ++testsLoadVersion;
+  const isCurrent = () => version === testsLoadVersion && archiveView === isArchiveView;
+  if (displayedTestsArchive !== archiveView) {
+    currentTests = [];
+    displayedTestsArchive = archiveView;
+    const grid = document.getElementById('tests-grid');
+    if (grid) grid.innerHTML = '<div role="status" style="grid-column:1/-1;padding:2rem;text-align:center;color:var(--text-muted)">Загрузка работ…</div>';
+  }
   if (currentTests && currentTests.length > 0) {
     filterAndRenderTests();
   }
   try {
-    const res = await fetch(`/api/tests?archived=${isArchiveView}`);
+    const res = await fetch(`/api/tests?archived=${archiveView}`);
     if (!res.ok) {
       const errTxt = await res.text();
       throw new Error(`Ошибка загрузки (${res.status}): ${errTxt}`);
     }
-    currentTests = await res.json();
+    const tests = await res.json();
+    if (!isCurrent()) return;
+    currentTests = tests;
     filterAndRenderTests();
     // Create the requested separate revision once; the source card remains intact.
     const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
       && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
       && [0, 1, 6, 20].includes(Number(t.task_count || 0)));
-    if (sor9 && !isArchiveView) {
+    if (sor9 && !archiveView) {
       try {
         if (!sor9MaterialUpdates.has(sor9.id)) {
           sor9MaterialUpdates.set(sor9.id, (async () => {
@@ -670,10 +685,14 @@ async function loadTests() {
           })());
         }
         await sor9MaterialUpdates.get(sor9.id);
-        const refreshed = await fetch(`/api/tests?archived=${isArchiveView}`);
+        if (!isCurrent()) return;
+        const refreshed = await fetch(`/api/tests?archived=${archiveView}`);
         if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
-        currentTests = await refreshed.json();
+        const updatedTests = await refreshed.json();
+        if (!isCurrent()) return;
+        currentTests = updatedTests;
       } catch (error) {
+        if (!isCurrent()) return;
         console.warn("Обновление заданий СОР:", error);
         if (!sor9MaterialNotices.has(sor9.id)) {
           sor9MaterialNotices.add(sor9.id);
@@ -683,6 +702,7 @@ async function loadTests() {
     }
     filterAndRenderTests();
   } catch (err) {
+    if (!isCurrent()) return;
     console.error("loadTests error:", err);
     const grid = document.getElementById("tests-grid");
     if (grid) {
@@ -708,6 +728,7 @@ function filterAndRenderTests() {
   const quarter = document.getElementById("filter-quarter")?.value || "";
 
   const filtered = currentTests.filter(t => {
+    if (Boolean(Number(t.is_archived || 0)) !== isArchiveView) return false;
 
     if (type && t.exam_type !== type) return false;
 
