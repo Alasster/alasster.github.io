@@ -2463,18 +2463,24 @@
         for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
           rows.push({ a, b, c, ans: tt.fn(a, b, c), user: null });
         }
+        const extraCols = [];
         const renderTT = () => {
           panel.innerHTML = `
             <div class="q2-cb-formula"><div class="q2-math-display" role="math">${esc(tt.expr)}</div></div>
             <div class="q2-cb-analyze">
               <div class="q2-cb-analyze-step">
-                <h4>2. Заполните таблицу истинности (нажмите на 0/1 в столбце Y):</h4>
-                <table class="q2-table" style="max-width:420px;margin:0 auto;">
-                  <thead><tr><th>A</th><th>B</th><th>C</th><th>Y</th></tr></thead>
-                  <tbody>
-                    ${rows.map((r, i) => `<tr><td>${r.a}</td><td>${r.b}</td><td>${r.c}</td><td><button type="button" class="q2-btn q2-btn-sm${r.user !== null ? ' is-picked' : ''}" data-tt-row="${i}">${r.user === null ? '?' : r.user}</button></td></tr>`).join('')}
-                  </tbody>
-                </table>
+                <div class="q2-cb-analyze-head">
+                  <h4>2. Заполните таблицу истинности (нажмите на 0/1 в столбце Y):</h4>
+                  <button type="button" class="q2-btn q2-btn-sm" data-tt-addcol>+ Добавить столбец</button>
+                </div>
+                <div style="overflow-x:auto;">
+                  <table class="q2-table" style="min-width:420px;margin:0 auto;">
+                    <thead><tr><th>A</th><th>B</th><th>C</th>${extraCols.map((c, ci) => `<th><div style="display:flex;align-items:center;gap:4px;"><input type="text" class="q2-input" data-tt-cname="${ci}" value="${attr(c.title)}" placeholder="¬A" style="width:90px;padding:3px 6px;font-size:0.85rem;"><button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-tt-cdel="${ci}" style="padding:2px 6px;">×</button></div></th>`).join('')}<th>Y</th></tr></thead>
+                    <tbody>
+                      ${rows.map((r, i) => `<tr><td>${r.a}</td><td>${r.b}</td><td>${r.c}</td>${extraCols.map((c, ci) => `<td><button type="button" class="q2-btn q2-btn-sm${c.vals[i] !== null ? ' is-picked' : ''}" data-tt-ecell="${ci}:${i}">${c.vals[i] === null ? '?' : c.vals[i]}</button></td>`).join('')}<td><button type="button" class="q2-btn q2-btn-sm${r.user !== null ? ' is-picked' : ''}" data-tt-row="${i}">${r.user === null ? '?' : r.user}</button></td></tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div class="q2-cb-actions">
                 <button type="button" class="q2-btn" data-tt-check>Проверить</button>
@@ -2482,6 +2488,24 @@
               </div>
             </div>
           `;
+          panel.querySelector('[data-tt-addcol]').addEventListener('click', () => {
+            if (extraCols.length >= 4) return;
+            extraCols.push({ title: '', vals: Array(8).fill(null) });
+            renderTT();
+          });
+          panel.querySelectorAll('[data-tt-cname]').forEach(inp => inp.addEventListener('input', () => {
+            extraCols[Number(inp.dataset.ttCname)].title = inp.value;
+          }));
+          panel.querySelectorAll('[data-tt-cdel]').forEach(b => b.addEventListener('click', () => {
+            extraCols.splice(Number(b.dataset.ttCdel), 1);
+            renderTT();
+          }));
+          panel.querySelectorAll('[data-tt-ecell]').forEach(b => b.addEventListener('click', () => {
+            const [ci, ri] = b.dataset.ttEcell.split(':').map(Number);
+            const cur = extraCols[ci].vals[ri];
+            extraCols[ci].vals[ri] = cur === null ? 0 : (cur === 0 ? 1 : 0);
+            renderTT();
+          }));
           panel.querySelectorAll('[data-tt-row]').forEach(b => b.addEventListener('click', () => {
             const r = rows[Number(b.dataset.ttRow)];
             r.user = r.user === null ? 0 : (r.user === 0 ? 1 : 0);
