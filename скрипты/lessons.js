@@ -415,7 +415,9 @@
 
   function _currentLessonRelPath() {
     const curPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
-    return curPath.replace(/^\/+/, '').replace(/^site\//, '');
+    const stripped = curPath.replace(/^\/+/, '').replace(/^site\//, '');
+    const match = stripped.match(/(?:^|\/)(\d+\s+класс[^/]*\/[^/]+\/[^/]+\.html)$/i);
+    return match ? match[1] : stripped;
   }
 
   function applyLessonSorEmbed(baseUrl) {
@@ -739,20 +741,30 @@
 
     visibilityRefreshRequest = (async () => {
       try {
-        const backendBase = _resolvePublicBackendUrl('');
-        if (backendBase) {
-          lastBackendBaseUrl = backendBase;
+        const primaryBase = _resolvePublicBackendUrl('');
+        const publicFallback = (window.ALASSTER_CABINET_URL || 'https://alasster-cabinet.onrender.com').replace(/\/+$/, '');
+        const candidates = [primaryBase];
+        if (primaryBase && primaryBase !== publicFallback && ['localhost', '127.0.0.1'].includes(location.hostname) && location.port !== '8010') {
+          candidates.push(publicFallback);
+        }
+        const timeoutMs = Object.keys(publicSorEmbeds).length > 0 ? 3500 : 8000;
+        for (const backendBase of candidates) {
+          if (!backendBase) continue;
           const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-          const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+          const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
           try {
             const response = await fetch(
               backendBase + '/api/lesson-visibility-public?t=' + Date.now(),
               { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }
             );
             if (!response.ok) throw new Error(`Visibility request failed: ${response.status}`);
+            lastBackendBaseUrl = backendBase;
             applyPublicVisibility(await response.json(), backendBase);
             remoteVisibilityLoaded = true;
             try { sessionStorage.setItem(VISIBILITY_FETCH_TS_KEY, String(Date.now())); } catch (_) {}
+            break;
+          } catch (err) {
+            if (backendBase === candidates[candidates.length - 1]) throw err;
           } finally {
             if (timer) clearTimeout(timer);
           }

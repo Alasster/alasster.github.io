@@ -2512,7 +2512,10 @@ class LessonVisibilityRequest(BaseModel):
 
 def lesson_visibility_public():
 
-    return {"version": 1, "lessons": _visibility_rows(), "sor_embeds": _sor_embed_rows()}
+    return JSONResponse(
+        {"version": 1, "lessons": _visibility_rows(), "sor_embeds": _sor_embed_rows()},
+        headers={"Access-Control-Allow-Origin": "*"},
+    )
 
 
 class SorEmbedRequest(BaseModel):
