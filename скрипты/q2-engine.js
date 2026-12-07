@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    ALASSTER.SITE — Q2 LESSON ENGINE
    Общий слой уроков 2 четверти (9, 10 ЕМН, 10 ОГН, 11 классы).
    Данные уроков лежат в q2-9.js, q2-10emn.js, q2-10ogn.js, q2-11.js.
@@ -2275,13 +2275,118 @@
         mainOp: 'ЭКВ (↔)'
       }
     ];
-    const analyzeTask = pick(analyzePool);
-    const analyzeState = { count: null, step1Done: false, order: [], mainOp: null };
-    const tasks = cfg?.tasks || [pick(tier1), pick(tier2), pick(tier3)];
-    const states = tasks.map(() => ({ gates: [], wires: [], nextId: 1, a: 0, b: 0, c: 0, zoom: 1, ...structuredClone(cfg?.initialState || {}) }));
-    const solved = tasks.map(() => false);
-    let current = 0;
+    const cbLessonKey = document.body.dataset.lessonId || location.pathname;
+    const cbSessionKey = `q2-cb-session-v1:${cbLessonKey}:${is3 ? 3 : 2}:${hasEq ? 1 : 0}:${task1Analyze ? 1 : 0}`;
+    let cbSaved = null;
+    try { cbSaved = JSON.parse(sessionStorage.getItem(cbSessionKey) || 'null'); } catch (_) {}
+
+    const exprSchemes = [
+      {
+        expr: '((¬A ∨ B) ∧ C) ⊕ (A ↔ B)',
+        fn: (a, b, c) => ((((!a || b) && c) ? 1 : 0) ^ (a === b ? 1 : 0)),
+        nodes: [
+          { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+          { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+          { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+          { id: 'g1', label: 'НЕ ¬', x: 110, y: 20, kind: 'gate' },
+          { id: 'g2', label: 'ИЛИ ∨', x: 225, y: 45, kind: 'gate' },
+          { id: 'g3', label: 'И ∧', x: 345, y: 75, kind: 'gate' },
+          { id: 'g4', label: 'ЭКВ ↔', x: 225, y: 155, kind: 'gate' },
+          { id: 'g5', label: 'XOR ⊕', x: 475, y: 110, kind: 'gate' },
+          { id: 'Y', label: 'Y', x: 595, y: 110, kind: 'out' }
+        ],
+        edges: [['A','g1'],['g1','g2'],['B','g2'],['g2','g3'],['C','g3'],['A','g4'],['B','g4'],['g3','g5'],['g4','g5'],['g5','Y']]
+      },
+      {
+        expr: '¬(A ∧ B) ↔ (B ∨ ¬C)',
+        fn: (a, b, c) => (((!(a && b)) === (b || !c)) ? 1 : 0),
+        nodes: [
+          { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+          { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+          { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+          { id: 'g1', label: 'И ∧', x: 135, y: 40, kind: 'gate' },
+          { id: 'g2', label: 'НЕ ¬', x: 270, y: 40, kind: 'gate' },
+          { id: 'g3', label: 'НЕ ¬', x: 135, y: 175, kind: 'gate' },
+          { id: 'g4', label: 'ИЛИ ∨', x: 270, y: 155, kind: 'gate' },
+          { id: 'g5', label: 'ЭКВ ↔', x: 435, y: 100, kind: 'gate' },
+          { id: 'Y', label: 'Y', x: 565, y: 100, kind: 'out' }
+        ],
+        edges: [['A','g1'],['B','g1'],['g1','g2'],['C','g3'],['B','g4'],['g3','g4'],['g2','g5'],['g4','g5'],['g5','Y']]
+      },
+      {
+        expr: '((A ⊕ ¬B) ↔ C) ∧ (A ∨ B)',
+        fn: (a, b, c) => ((((a ^ (b ? 0 : 1)) === c) && (a || b)) ? 1 : 0),
+        nodes: [
+          { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+          { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+          { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+          { id: 'g1', label: 'НЕ ¬', x: 110, y: 85, kind: 'gate' },
+          { id: 'g2', label: 'XOR ⊕', x: 225, y: 55, kind: 'gate' },
+          { id: 'g3', label: 'ИЛИ ∨', x: 225, y: 165, kind: 'gate' },
+          { id: 'g4', label: 'ЭКВ ↔', x: 350, y: 80, kind: 'gate' },
+          { id: 'g5', label: 'И ∧', x: 475, y: 115, kind: 'gate' },
+          { id: 'Y', label: 'Y', x: 595, y: 115, kind: 'out' }
+        ],
+        edges: [['B','g1'],['A','g2'],['g1','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
+      }
+    ];
+    const ttTasks = [
+      { expr: '((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', fn: (a, b, c) => ((((!a && b) || c) ? 1 : 0) === (a ^ b) ? 1 : 0) },
+      { expr: '¬((A ∨ ¬B) ∧ (B ⊕ C))', fn: (a, b, c) => (((a || !b) && (b ^ c)) ? 0 : 1) },
+      { expr: '((A ⊕ B) ↔ ¬C) ∨ (A ∧ B)', fn: (a, b, c) => ((((a ^ b) === (c ? 0 : 1)) || (a && b)) ? 1 : 0) }
+    ];
+
+    const analyzeIdx = (cbSaved && Number.isInteger(cbSaved.analyzeIdx) && cbSaved.analyzeIdx >= 0 && cbSaved.analyzeIdx < analyzePool.length)
+      ? cbSaved.analyzeIdx : Math.floor(Math.random() * analyzePool.length);
+    const analyzeTask = analyzePool[analyzeIdx];
+    const analyzeState = (cbSaved && cbSaved.analyzeState && typeof cbSaved.analyzeState === 'object')
+      ? { count: cbSaved.analyzeState.count ?? null, step1Done: !!cbSaved.analyzeState.step1Done, order: Array.isArray(cbSaved.analyzeState.order) ? cbSaved.analyzeState.order : [], mainOp: cbSaved.analyzeState.mainOp ?? null }
+      : { count: null, step1Done: false, order: [], mainOp: null };
+
+    const exprSchemeIdx = (cbSaved && Number.isInteger(cbSaved.exprSchemeIdx) && cbSaved.exprSchemeIdx >= 0 && cbSaved.exprSchemeIdx < exprSchemes.length)
+      ? cbSaved.exprSchemeIdx : Math.floor(Math.random() * exprSchemes.length);
+    const exprScheme = exprSchemes[exprSchemeIdx];
+    let exprUser = (cbSaved && typeof cbSaved.exprUser === 'string') ? cbSaved.exprUser : '';
+
+    const ttTaskIdx = (cbSaved && Number.isInteger(cbSaved.ttTaskIdx) && cbSaved.ttTaskIdx >= 0 && cbSaved.ttTaskIdx < ttTasks.length)
+      ? cbSaved.ttTaskIdx : Math.floor(Math.random() * ttTasks.length);
+    const ttTask = ttTasks[ttTaskIdx];
+    const ttRowsState = [];
+    for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
+      const savedVal = (cbSaved && Array.isArray(cbSaved.ttUserVals) && cbSaved.ttUserVals.length === 8) ? cbSaved.ttUserVals[ttRowsState.length] : null;
+      ttRowsState.push({ a, b, c, ans: ttTask.fn(a, b, c), user: (savedVal === 0 || savedVal === 1) ? savedVal : null });
+    }
+    const ttExtraCols = (cbSaved && Array.isArray(cbSaved.ttExtraCols))
+      ? cbSaved.ttExtraCols.slice(0, 4).map(col => ({
+          title: typeof col?.title === 'string' ? col.title : '',
+          vals: Array.isArray(col?.vals) && col.vals.length === 8 ? col.vals.map(v => (v === 0 || v === 1) ? v : null) : Array(8).fill(null)
+        }))
+      : [];
+
+    const tasks = cfg?.tasks || ((cbSaved && Array.isArray(cbSaved.tasks) && cbSaved.tasks.length === 3) ? cbSaved.tasks : [pick(tier1), pick(tier2), pick(tier3)]);
+    const defaultStates = () => tasks.map(() => ({ gates: [], wires: [], nextId: 1, a: 0, b: 0, c: 0, zoom: 1, ...structuredClone(cfg?.initialState || {}) }));
+    const states = (cbSaved && Array.isArray(cbSaved.states) && cbSaved.states.length === tasks.length) ? cbSaved.states : defaultStates();
+    const solved = (cbSaved && Array.isArray(cbSaved.solved) && cbSaved.solved.length === tasks.length) ? cbSaved.solved.map(Boolean) : tasks.map(() => false);
+    let current = (cbSaved && Number.isInteger(cbSaved.current) && cbSaved.current >= 0 && cbSaved.current < tasks.length) ? cbSaved.current : 0;
     let pendingFrom = null;
+
+    const saveCbSession = () => {
+      try {
+        sessionStorage.setItem(cbSessionKey, JSON.stringify({
+          current,
+          tasks,
+          states,
+          solved,
+          analyzeIdx,
+          analyzeState,
+          exprSchemeIdx,
+          exprUser,
+          ttTaskIdx,
+          ttUserVals: ttRowsState.map(r => r.user),
+          ttExtraCols
+        }));
+      } catch (_) {}
+    };
 
     const tabMarks = (cfg && Array.isArray(cfg.tabMarks) && cfg.tabMarks.length === 3)
       ? cfg.tabMarks
@@ -2306,9 +2411,10 @@
       pendingFrom = null;
       tabs.forEach((t, i) => {
         t.classList.toggle('is-active', i === idx);
-        t.classList.toggle('is-done', solved[i]);
+        t.classList.toggle('is-done', !!solved[i]);
         t.setAttribute('aria-selected', String(i === idx));
       });
+      saveCbSession();
       if (task1Analyze && !hasEq && idx === 0) {
         const shuffledSteps = shuffledCopy(analyzeTask.steps);
         const renderAnalyze = () => {
@@ -2429,61 +2535,11 @@
         return;
       }
       if (task1Analyze && hasEq && idx === 0) {
-        const exprSchemes = [
-          {
-            expr: '((¬A ∨ B) ∧ C) ⊕ (A ↔ B)',
-            fn: (a, b, c) => ((((!a || b) && c) ? 1 : 0) ^ (a === b ? 1 : 0)),
-            nodes: [
-              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
-              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
-              { id: 'g1', label: 'НЕ ¬', x: 110, y: 20, kind: 'gate' },
-              { id: 'g2', label: 'ИЛИ ∨', x: 230, y: 45, kind: 'gate' },
-              { id: 'g3', label: 'ЭКВ ↔', x: 230, y: 155, kind: 'gate' },
-              { id: 'g4', label: 'И ∧', x: 355, y: 80, kind: 'gate' },
-              { id: 'g5', label: 'XOR ⊕', x: 480, y: 115, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 600, y: 115, kind: 'out' }
-            ],
-            edges: [['A','g1'],['g1','g2'],['B','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
-          },
-          {
-            expr: '¬((A ∧ B) ⊕ (B ∨ ¬C))',
-            fn: (a, b, c) => (((a && b ? 1 : 0) ^ (b || !c ? 1 : 0)) ? 0 : 1),
-            nodes: [
-              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
-              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
-              { id: 'g1', label: 'И ∧', x: 130, y: 45, kind: 'gate' },
-              { id: 'g2', label: 'НЕ ¬', x: 130, y: 185, kind: 'gate' },
-              { id: 'g3', label: 'ИЛИ ∨', x: 255, y: 155, kind: 'gate' },
-              { id: 'g4', label: 'XOR ⊕', x: 380, y: 100, kind: 'gate' },
-              { id: 'g5', label: 'НЕ ¬', x: 495, y: 100, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 605, y: 100, kind: 'out' }
-            ],
-            edges: [['A','g1'],['B','g1'],['C','g2'],['B','g3'],['g2','g3'],['g1','g4'],['g3','g4'],['g4','g5'],['g5','Y']]
-          },
-          {
-            expr: '((A ⊕ ¬B) ↔ C) ∧ (A ∨ B)',
-            fn: (a, b, c) => ((((a ^ (b ? 0 : 1)) === c) && (a || b)) ? 1 : 0),
-            nodes: [
-              { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
-              { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
-              { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
-              { id: 'g1', label: 'НЕ ¬', x: 110, y: 85, kind: 'gate' },
-              { id: 'g2', label: 'XOR ⊕', x: 225, y: 55, kind: 'gate' },
-              { id: 'g3', label: 'ИЛИ ∨', x: 225, y: 165, kind: 'gate' },
-              { id: 'g4', label: 'ЭКВ ↔', x: 350, y: 80, kind: 'gate' },
-              { id: 'g5', label: 'И ∧', x: 475, y: 115, kind: 'gate' },
-              { id: 'Y', label: 'Y', x: 595, y: 115, kind: 'out' }
-            ],
-            edges: [['B','g1'],['A','g2'],['g1','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
-          }
-        ];
-        const scheme = exprSchemes[Math.floor(Math.random() * exprSchemes.length)];
-        let userExpr = '';
+        const scheme = exprScheme;
         const evalUserExpr = (raw, A, B, C) => {
           const expr = String(raw || '').toUpperCase()
             .replace(/\s+/g, '')
+            .replace(/[А]/g, 'A').replace(/[В]/g, 'B').replace(/[С]/g, 'C')
             .replace(/[!¬]/g, '!')
             .replace(/[∧&*]/g, '&&')
             .replace(/[∨|+]/g, '||')
@@ -2531,7 +2587,7 @@
               <div class="q2-cb-analyze-step">
                 <h4>1. Запишите логическое выражение по схеме:</h4>
                 <div class="q2-cb-canvas" style="min-height:220px;padding:12px;margin-bottom:12px;">${svgScheme()}</div>
-                <input type="text" class="q2-input" data-ex-input value="${attr(userExpr)}" placeholder="Например: (¬A ∨ B) ∧ C" style="width:100%;margin-bottom:10px;font-size:1.05rem;font-weight:700;">
+                <input type="text" class="q2-input" data-ex-input value="${attr(exprUser)}" placeholder="Например: (¬A ∨ B) ∧ C" style="width:100%;margin-bottom:10px;font-size:1.05rem;font-weight:700;">
                 <div class="q2-cb-pills" style="margin-bottom:10px;">
                   ${['A', 'B', 'C', '¬', '∧', '∨', '⊕', '↔', '(', ')'].map(ch => `<button type="button" class="q2-btn q2-btn-sm" data-ex-ch="${attr(ch)}">${esc(ch)}</button>`).join('')}
                   <button type="button" class="q2-btn q2-btn-sm q2-btn-ghost" data-ex-bk>⌫</button>
@@ -2545,27 +2601,34 @@
             </div>
           `;
           const inp = panel.querySelector('[data-ex-input]');
-          inp.addEventListener('input', () => { userExpr = inp.value; });
+          const fb = panel.querySelector('[data-ex-fb]');
+          if (solved[0]) {
+            fb.className = 'q2-feedback is-good';
+            fb.textContent = 'Верно! Выражение полностью соответствует схеме. (+3 балла)';
+          }
+          inp.addEventListener('input', () => { exprUser = inp.value; saveCbSession(); });
           panel.querySelectorAll('[data-ex-ch]').forEach(b => b.addEventListener('click', () => {
-            userExpr += b.dataset.exCh;
-            inp.value = userExpr;
+            exprUser += b.dataset.exCh;
+            inp.value = exprUser;
+            saveCbSession();
             inp.focus();
           }));
           panel.querySelector('[data-ex-bk]').addEventListener('click', () => {
-            userExpr = userExpr.slice(0, -1);
-            inp.value = userExpr;
+            exprUser = exprUser.slice(0, -1);
+            inp.value = exprUser;
+            saveCbSession();
             inp.focus();
           });
           panel.querySelector('[data-ex-clr]').addEventListener('click', () => {
-            userExpr = '';
+            exprUser = '';
             inp.value = '';
+            saveCbSession();
             inp.focus();
           });
           panel.querySelector('[data-ex-check]').addEventListener('click', () => {
-            const fb = panel.querySelector('[data-ex-fb]');
             let ok = true;
             for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
-              const v = evalUserExpr(userExpr, a, b, c);
+              const v = evalUserExpr(exprUser, a, b, c);
               if (v === null || v !== scheme.fn(a, b, c)) ok = false;
             }
             if (!ok) {
@@ -2574,8 +2637,9 @@
             } else {
               fb.className = 'q2-feedback is-good';
               fb.textContent = 'Верно! Выражение полностью соответствует схеме. (+3 балла)';
-              doneSet.add(0);
-              updateScore();
+              solved[0] = true;
+              tabs[0].classList.add('is-done');
+              saveCbSession();
             }
           });
         };
@@ -2583,17 +2647,9 @@
         return;
       }
       if (task1Analyze && hasEq && idx === 1) {
-        const ttTasks = [
-          { expr: '((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', fn: (a, b, c) => ((((!a && b) || c) ? 1 : 0) === (a ^ b) ? 1 : 0) },
-          { expr: '¬((A ∨ ¬B) ∧ (B ⊕ C))', fn: (a, b, c) => (((a || !b) && (b ^ c)) ? 0 : 1) },
-          { expr: '((A ⊕ B) ↔ ¬C) ∨ (A ∧ B)', fn: (a, b, c) => ((((a ^ b) === (c ? 0 : 1)) || (a && b)) ? 1 : 0) }
-        ];
-        const tt = ttTasks[Math.floor(Math.random() * ttTasks.length)];
-        const rows = [];
-        for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
-          rows.push({ a, b, c, ans: tt.fn(a, b, c), user: null });
-        }
-        const extraCols = [];
+        const tt = ttTask;
+        const rows = ttRowsState;
+        const extraCols = ttExtraCols;
         const renderTT = () => {
           panel.innerHTML = `
             <div class="q2-cb-formula"><div class="q2-math-display" role="math">${esc(tt.expr)}</div></div>
@@ -2618,31 +2674,40 @@
               </div>
             </div>
           `;
+          const fb = panel.querySelector('[data-tt-fb]');
+          if (solved[1]) {
+            fb.className = 'q2-feedback is-good';
+            fb.textContent = 'Отлично! Вся таблица истинности заполнена верно. (+3 балла)';
+          }
           panel.querySelector('[data-tt-addcol]').addEventListener('click', () => {
             if (extraCols.length >= 4) return;
             extraCols.push({ title: '', vals: Array(8).fill(null) });
+            saveCbSession();
             renderTT();
           });
           panel.querySelectorAll('[data-tt-cname]').forEach(inp => inp.addEventListener('input', () => {
             extraCols[Number(inp.dataset.ttCname)].title = inp.value;
+            saveCbSession();
           }));
           panel.querySelectorAll('[data-tt-cdel]').forEach(b => b.addEventListener('click', () => {
             extraCols.splice(Number(b.dataset.ttCdel), 1);
+            saveCbSession();
             renderTT();
           }));
           panel.querySelectorAll('[data-tt-ecell]').forEach(b => b.addEventListener('click', () => {
             const [ci, ri] = b.dataset.ttEcell.split(':').map(Number);
             const cur = extraCols[ci].vals[ri];
             extraCols[ci].vals[ri] = cur === null ? 0 : (cur === 0 ? 1 : 0);
+            saveCbSession();
             renderTT();
           }));
           panel.querySelectorAll('[data-tt-row]').forEach(b => b.addEventListener('click', () => {
             const r = rows[Number(b.dataset.ttRow)];
             r.user = r.user === null ? 0 : (r.user === 0 ? 1 : 0);
+            saveCbSession();
             renderTT();
           }));
           panel.querySelector('[data-tt-check]').addEventListener('click', () => {
-            const fb = panel.querySelector('[data-tt-fb]');
             const allFilled = rows.every(r => r.user !== null);
             const allOk = allFilled && rows.every(r => r.user === r.ans);
             if (!allFilled) {
@@ -2654,15 +2719,15 @@
             } else {
               fb.className = 'q2-feedback is-good';
               fb.textContent = 'Отлично! Вся таблица истинности заполнена верно. (+3 балла)';
-              doneSet.add(1);
-              updateScore();
+              solved[1] = true;
+              tabs[1].classList.add('is-done');
+              saveCbSession();
             }
           });
         };
         renderTT();
         return;
       }
-
       const st = states[idx];
       const evalSource = (src, A, B, C, visiting) => {
         if (src === 'A') return A;
@@ -2951,6 +3016,7 @@
           const onUp = () => {
             node.removeEventListener('pointermove', onMove);
             node.removeEventListener('pointerup', onUp);
+            saveCbSession();
           };
           node.addEventListener('pointermove', onMove);
           node.addEventListener('pointerup', onUp);
@@ -3019,6 +3085,7 @@
         }
         solved[idx] = true;
         tabs[idx].classList.add('is-done');
+        saveCbSession();
         feedback.className = 'q2-feedback is-good';
         feedback.textContent = is3
           ? 'Верно! Схема работает правильно на всех восьми наборах.'
@@ -3027,7 +3094,7 @@
     };
 
     tabs.forEach((tab, i) => tab.addEventListener('click', () => render(i)));
-    render(0);
+    render(current);
   };
 
   WIDGETS.circuitDecoder = function (el, cfg) {
@@ -3344,10 +3411,30 @@
       };
     };
 
-    const currentTrees = pools.map(pool => pick(pool));
-    const inputsVal = ['', '', ''];
-    const solved = [false, false, false];
-    let current = 0;
+    const cdLessonKey = document.body.dataset.lessonId || location.pathname;
+    const cdSessionKey = `q2-cd-session-v1:${cdLessonKey}`;
+    let cdSaved = null;
+    try { cdSaved = JSON.parse(sessionStorage.getItem(cdSessionKey) || 'null'); } catch (_) {}
+
+    const treeIndices = pools.map((pool, i) => (
+      cdSaved && Array.isArray(cdSaved.treeIndices) && Number.isInteger(cdSaved.treeIndices[i]) && cdSaved.treeIndices[i] >= 0 && cdSaved.treeIndices[i] < pool.length
+        ? cdSaved.treeIndices[i]
+        : Math.floor(Math.random() * pool.length)
+    ));
+    const currentTrees = pools.map((pool, i) => pool[treeIndices[i]]);
+    const inputsVal = (cdSaved && Array.isArray(cdSaved.inputsVal) && cdSaved.inputsVal.length === 3)
+      ? cdSaved.inputsVal.map(v => typeof v === 'string' ? v : '')
+      : ['', '', ''];
+    const solved = (cdSaved && Array.isArray(cdSaved.solved) && cdSaved.solved.length === 3)
+      ? cdSaved.solved.map(Boolean)
+      : [false, false, false];
+    let current = (cdSaved && Number.isInteger(cdSaved.current) && cdSaved.current >= 0 && cdSaved.current < 3) ? cdSaved.current : 0;
+
+    const saveCdSession = () => {
+      try {
+        sessionStorage.setItem(cdSessionKey, JSON.stringify({ current, treeIndices, inputsVal, solved }));
+      } catch (_) {}
+    };
 
     el.innerHTML = `
       <div class="q2-notebook-tabs" role="tablist" aria-label="Задания по расшифровке схем">
@@ -3361,6 +3448,7 @@
 
     const render = idx => {
       current = idx;
+      saveCdSession();
       tabs.forEach((t, i) => {
         t.setAttribute('aria-selected', String(i === idx));
         t.classList.toggle('is-active', i === idx);
@@ -3412,12 +3500,13 @@
         const chunk = needSpace ? ` ${str} ` : str;
         inp.value = (inp.value.slice(0, s) + chunk + inp.value.slice(e)).replace(/\s{2,}/g, ' ');
         inputsVal[idx] = inp.value;
+        saveCdSession();
         const nextPos = Math.min(inp.value.length, s + chunk.length);
         inp.focus();
         inp.setSelectionRange(nextPos, nextPos);
       };
 
-      inp.addEventListener('input', () => { inputsVal[idx] = inp.value; });
+      inp.addEventListener('input', () => { inputsVal[idx] = inp.value; saveCdSession(); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkAnswer(); } });
 
       panel.querySelectorAll('[data-cd-key]').forEach(btn => {
@@ -3434,11 +3523,13 @@
           inp.setSelectionRange(s - 1, s - 1);
         }
         inputsVal[idx] = inp.value;
+        saveCdSession();
         inp.focus();
       });
       panel.querySelector('[data-cd-clear]').addEventListener('click', () => {
         inp.value = '';
         inputsVal[idx] = '';
+        saveCdSession();
         feedback.className = 'q2-feedback';
         feedback.textContent = '';
         inp.focus();
@@ -3455,9 +3546,12 @@
       });
 
       panel.querySelector('[data-cd-new]').addEventListener('click', () => {
-        currentTrees[idx] = pick(pools[idx], currentTrees[idx]);
+        const nextTree = pick(pools[idx], currentTrees[idx]);
+        currentTrees[idx] = nextTree;
+        treeIndices[idx] = Math.max(0, pools[idx].indexOf(nextTree));
         inputsVal[idx] = '';
         solved[idx] = false;
+        saveCdSession();
         render(idx);
       });
 
@@ -3484,6 +3578,7 @@
         }
         solved[idx] = true;
         tabs[idx].classList.add('is-done');
+        saveCdSession();
         feedback.className = 'q2-feedback is-good';
         feedback.textContent = `Верно! Выражение совпадает со схемой на всех ${total} наборах: Y = ${formatFormula(tree, true)}.`;
       };
@@ -3492,7 +3587,7 @@
     };
 
     tabs.forEach((tab, i) => tab.addEventListener('click', () => render(i)));
-    render(0);
+    render(current);
   };
 
   WIDGETS.circuitDemo = function (el, cfg) {
