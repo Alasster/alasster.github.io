@@ -3038,28 +3038,28 @@
     };
 
     const tier1 = [
-      logicNot(logicBinary('and', 'A', 'B')),
-      logicNot(logicBinary('or', 'A', 'B')),
-      logicNot(logicBinary('xor', 'A', 'B')),
-      logicBinary('or', logicBinary('and', 'A', 'B'), 'C'),
-      logicBinary('and', logicBinary('or', 'A', 'B'), 'C'),
-      logicBinary('and', logicBinary('xor', 'A', 'B'), 'C')
-    ];
-    const tier2 = [
       logicBinary('and', logicNot(logicBinary('or', 'A', 'B')), 'C'),
       logicBinary('or', logicBinary('and', 'A', logicNot('B')), 'C'),
-      logicBinary('eq', logicBinary('xor', 'A', 'B'), logicNot('C')),
-      logicBinary('or', logicNot(logicBinary('and', 'A', 'B')), 'C'),
       logicBinary('and', logicBinary('or', logicNot('A'), 'B'), 'C'),
-      logicBinary('xor', logicBinary('eq', 'A', 'B'), 'C')
+      logicBinary('or', logicNot(logicBinary('and', 'A', 'B')), 'C'),
+      logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C')),
+      logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), 'C'))
     ];
-    const tier3 = [
+    const tier2 = [
       logicBinary('or', logicBinary('and', 'A', logicNot('B')), logicBinary('xor', 'B', 'C')),
       logicBinary('eq', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', 'B', 'C')),
-      logicBinary('and', logicBinary('or', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
       logicBinary('or', logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C')), 'A'),
       logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), logicNot('C'))),
-      logicBinary('and', logicBinary('eq', 'A', logicNot('B')), logicBinary('or', 'B', 'C'))
+      logicBinary('and', logicBinary('eq', 'A', logicNot('B')), logicBinary('or', 'B', 'C')),
+      logicBinary('xor', logicBinary('and', logicNot('A'), 'B'), logicBinary('or', 'A', 'C'))
+    ];
+    const tier3 = [
+      logicBinary('and', logicBinary('or', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
+      logicBinary('eq', logicBinary('and', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
+      logicBinary('or', logicNot(logicBinary('and', 'A', logicNot('B'))), logicBinary('xor', 'B', 'C')),
+      logicNot(logicBinary('and', logicBinary('or', 'A', logicNot('B')), logicBinary('eq', 'B', 'C'))),
+      logicBinary('xor', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', logicNot('B'), 'C')),
+      logicBinary('and', logicBinary('xor', 'A', logicNot('C')), logicBinary('eq', logicNot('A'), 'B'))
     ];
     const pools = [tier1, tier2, tier3];
     const tabMarks = (cfg && Array.isArray(cfg.tabMarks) && cfg.tabMarks.length === 3)
