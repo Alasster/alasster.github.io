@@ -416,7 +416,7 @@
   function _currentLessonRelPath() {
     const curPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
     const stripped = curPath.replace(/^\/+/, '').replace(/^site\//, '');
-    const match = stripped.match(/(?:^|\/)(\d+\s+класс[^/]*\/[^/]+\/[^/]+\.html)$/i);
+    const match = stripped.match(/(?:^|\/)([^/]+\/\d+\s+четверть\/[^/]+\.html)$/i);
     return match ? match[1] : stripped;
   }
 
