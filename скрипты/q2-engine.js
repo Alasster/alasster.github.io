@@ -2299,7 +2299,7 @@
       },
       {
         expr: '¬(A ∧ B) ↔ (B ∨ ¬C)',
-        fn: (a, b, c) => (((!(a && b)) === (b || !c)) ? 1 : 0),
+        fn: (a, b, c) => ((!(a && b)) === Boolean(b || !c) ? 1 : 0),
         nodes: [
           { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
           { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
@@ -2537,19 +2537,48 @@
       if (task1Analyze && hasEq && idx === 0) {
         const scheme = exprScheme;
         const evalUserExpr = (raw, A, B, C) => {
-          const expr = String(raw || '').toUpperCase()
-            .replace(/\s+/g, '')
-            .replace(/[А]/g, 'A').replace(/[В]/g, 'B').replace(/[С]/g, 'C')
-            .replace(/[!¬]/g, '!')
-            .replace(/[∧&*]/g, '&&')
-            .replace(/[∨|+]/g, '||')
-            .replace(/[⊕^]/g, '!=')
-            .replace(/[↔≡=]/g, '==')
-            .replace(/A/g, String(!!A))
-            .replace(/B/g, String(!!B))
-            .replace(/C/g, String(!!C));
-          if (!expr || /[^!&|=()\s]/.test(expr.replace(/true|false/g, ''))) return null;
-          try { return Function('"use strict";return Boolean(' + expr + ');')() ? 1 : 0; } catch (_) { return null; }
+          const normalized = String(raw || '')
+            .replace(/[Аа]/g, 'A').replace(/[Вв]/g, 'B').replace(/[Сс]/g, 'C')
+            .replace(/↔|<->|==|≡|=/g, ' ↔ ')
+            .replace(/→|->/g, ' → ')
+            .replace(/⊕|\^/g, ' ⊕ ')
+            .replace(/∧|&|\*/g, ' ∧ ')
+            .replace(/∨|\||\+/g, ' ∨ ')
+            .replace(/¬|!|~/g, ' ¬ ')
+            .replace(/\(/g, ' ( ').replace(/\)/g, ' ) ');
+          const rawTokens = normalized.trim().split(/\s+/).filter(Boolean);
+          if (!rawTokens.length) return null;
+          const toks = [];
+          for (const tok of rawTokens) {
+            const up = tok.toUpperCase();
+            if (up === 'A' || up === 'B' || up === 'C') toks.push({ t: 'var', v: up });
+            else if (up === '¬' || up === 'NOT' || up === 'НЕ') toks.push({ t: 'not' });
+            else if (up === '∧' || up === 'AND' || up === 'И') toks.push({ t: 'and' });
+            else if (up === '∨' || up === 'OR' || up === 'ИЛИ') toks.push({ t: 'or' });
+            else if (up === '⊕' || up === 'XOR') toks.push({ t: 'xor' });
+            else if (up === '↔' || up === 'EQ' || up === 'ЭКВ') toks.push({ t: 'eq' });
+            else if (up === '→' || up === 'IMP' || up === 'ИМП') toks.push({ t: 'imp' });
+            else if (tok === '(' || tok === ')') toks.push({ t: tok });
+            else return null;
+          }
+          let pos = 0;
+          const peek = () => toks[pos], eat = () => toks[pos++];
+          const parseEq = () => { let l = parseImp(); while (peek()?.t === 'eq') { eat(); l = (l === parseImp()) ? 1 : 0; } return l; };
+          const parseImp = () => { let l = parseOr(); while (peek()?.t === 'imp') { eat(); l = (!l || parseOr()) ? 1 : 0; } return l; };
+          const parseOr = () => { let l = parseAnd(); while (peek()?.t === 'or' || peek()?.t === 'xor') { const op = eat().t; const r = parseAnd(); l = op === 'or' ? (l | r) : (l ^ r); } return l; };
+          const parseAnd = () => { let l = parseNot(); while (peek()?.t === 'and') { eat(); l = l & parseNot(); } return l; };
+          const parseNot = () => { if (peek()?.t === 'not') { eat(); return 1 - parseNot(); } return parsePrimary(); };
+          const parsePrimary = () => {
+            const cur = peek();
+            if (!cur) throw Error('eof');
+            if (cur.t === 'var') { eat(); return cur.v === 'A' ? A : (cur.v === 'B' ? B : C); }
+            if (cur.t === '(') { eat(); const v = parseEq(); if (peek()?.t !== ')') throw Error('paren'); eat(); return v; }
+            throw Error('unexpected');
+          };
+          try {
+            const res = parseEq();
+            return pos === toks.length ? res : null;
+          } catch (_) { return null; }
         };
         const svgScheme = () => {
           const byId = Object.fromEntries(scheme.nodes.map(n => [n.id, n]));
