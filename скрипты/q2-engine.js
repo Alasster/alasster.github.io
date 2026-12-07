@@ -2607,17 +2607,34 @@
             fb.textContent = 'Верно! Выражение полностью соответствует схеме. (+3 балла)';
           }
           inp.addEventListener('input', () => { exprUser = inp.value; saveCbSession(); });
+          panel.querySelectorAll('[data-ex-ch], [data-ex-bk]').forEach(b => {
+            b.addEventListener('mousedown', e => e.preventDefault());
+          });
           panel.querySelectorAll('[data-ex-ch]').forEach(b => b.addEventListener('click', () => {
-            exprUser += b.dataset.exCh;
+            const ch = b.dataset.exCh;
+            const s = inp.selectionStart ?? inp.value.length;
+            const e = inp.selectionEnd ?? inp.value.length;
+            exprUser = inp.value.slice(0, s) + ch + inp.value.slice(e);
             inp.value = exprUser;
             saveCbSession();
             inp.focus();
+            inp.setSelectionRange(s + ch.length, s + ch.length);
           }));
           panel.querySelector('[data-ex-bk]').addEventListener('click', () => {
-            exprUser = exprUser.slice(0, -1);
-            inp.value = exprUser;
+            const s = inp.selectionStart ?? inp.value.length;
+            const e = inp.selectionEnd ?? inp.value.length;
+            if (s !== e) {
+              exprUser = inp.value.slice(0, s) + inp.value.slice(e);
+              inp.value = exprUser;
+              inp.focus();
+              inp.setSelectionRange(s, s);
+            } else if (s > 0) {
+              exprUser = inp.value.slice(0, s - 1) + inp.value.slice(s);
+              inp.value = exprUser;
+              inp.focus();
+              inp.setSelectionRange(s - 1, s - 1);
+            }
             saveCbSession();
-            inp.focus();
           });
           panel.querySelector('[data-ex-clr]').addEventListener('click', () => {
             exprUser = '';
@@ -3509,6 +3526,9 @@
       inp.addEventListener('input', () => { inputsVal[idx] = inp.value; saveCdSession(); });
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkAnswer(); } });
 
+      panel.querySelectorAll('[data-cd-key], [data-cd-back]').forEach(btn => {
+        btn.addEventListener('mousedown', e => e.preventDefault());
+      });
       panel.querySelectorAll('[data-cd-key]').forEach(btn => {
         btn.addEventListener('click', () => insertAtCursor(btn.dataset.cdKey));
       });
