@@ -2150,7 +2150,15 @@
     const hasEq = !!(cfg && cfg.eq);
     const useRect = !!(cfg && cfg.shape === 'rect');
     const task1Analyze = !!(cfg && cfg.task1Mode === 'analyze');
-    const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+    const randInt = max => {
+      if (window.crypto?.getRandomValues) {
+        const buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        return buf[0] % max;
+      }
+      return Math.floor(Math.random() * max);
+    };
+    const pick = arr => arr[randInt(arr.length)];
     const tier1 = is3 ? [
       logicBinary('xor', logicBinary('and', 'A', 'B'), 'C'),
       logicBinary('and', logicBinary('xor', 'A', 'B'), 'C'),
@@ -2193,7 +2201,19 @@
     const tier3 = is3 ? (hasEq ? [
       logicBinary('eq', logicBinary('and', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
       logicBinary('or', logicBinary('eq', logicNot('A'), 'B'), logicBinary('and', logicNot('B'), 'C')),
-      logicBinary('and', logicBinary('xor', 'A', 'C'), logicBinary('eq', logicNot('A'), logicNot('B')))
+      logicBinary('and', logicBinary('xor', 'A', 'C'), logicBinary('eq', logicNot('A'), logicNot('B'))),
+      logicBinary('xor', logicBinary('eq', 'A', logicNot('B')), logicBinary('or', 'B', logicNot('C'))),
+      logicBinary('eq', logicBinary('or', 'A', logicNot('B')), logicBinary('and', logicNot('A'), 'C')),
+      logicBinary('and', logicBinary('eq', 'A', 'C'), logicBinary('or', logicNot('B'), 'C')),
+      logicBinary('or', logicBinary('xor', logicNot('A'), 'C'), logicBinary('eq', 'B', logicNot('C'))),
+      logicBinary('eq', logicBinary('xor', 'A', 'B'), logicBinary('and', 'B', logicNot('C'))),
+      logicBinary('and', logicBinary('or', logicNot('A'), 'B'), logicBinary('eq', 'B', logicNot('C'))),
+      logicBinary('xor', logicBinary('and', 'A', logicNot('C')), logicBinary('eq', logicNot('A'), 'B')),
+      logicBinary('or', logicBinary('and', 'A', logicNot('B')), logicBinary('eq', 'A', logicNot('C'))),
+      logicBinary('eq', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', 'B', 'C')),
+      logicBinary('and', logicNot(logicBinary('eq', 'A', 'B')), logicBinary('or', 'A', logicNot('C'))),
+      logicBinary('xor', logicNot(logicBinary('and', 'A', 'C')), logicBinary('eq', 'B', 'C')),
+      logicBinary('or', logicBinary('eq', 'A', 'B'), logicBinary('xor', logicNot('B'), 'C'))
     ] : [
       logicBinary('xor', logicBinary('and', 'A', logicNot('B')), logicBinary('or', 'B', 'C')),
       logicBinary('or', logicBinary('xor', 'A', 'B'), logicBinary('and', logicNot('B'), 'C')),
@@ -2280,76 +2300,130 @@
     let cbSaved = null;
     try { cbSaved = JSON.parse(sessionStorage.getItem(cbSessionKey) || 'null'); } catch (_) {}
 
-    const exprSchemes = [
-      {
-        expr: '((¬A ∨ B) ∧ C) ⊕ (A ↔ B)',
-        fn: (a, b, c) => ((((!a || b) && c) ? 1 : 0) ^ (a === b ? 1 : 0)),
+    const gateLbl = { and: 'И ∧', or: 'ИЛИ ∨', not: 'НЕ ¬', xor: 'XOR ⊕', eq: 'ЭКВ ↔' };
+    const evalOp2 = (op, x, y) => op === 'and' ? (x & y) : op === 'or' ? (x | y) : op === 'xor' ? (x ^ y) : (x === y ? 1 : 0);
+    const mkLayoutA = (invVar, op2, op3, op4, op5) => {
+      const other = invVar === 'A' ? 'B' : 'A';
+      return {
+        fn: (a, b, c) => {
+          const map = { A: a, B: b, C: c };
+          const g1 = 1 - map[invVar];
+          const g2 = evalOp2(op2, g1, map[other]);
+          const g3 = evalOp2(op3, g2, c);
+          const g4 = evalOp2(op4, a, b);
+          return evalOp2(op5, g3, g4);
+        },
         nodes: [
           { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
           { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
           { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
           { id: 'g1', label: 'НЕ ¬', x: 110, y: 20, kind: 'gate' },
-          { id: 'g2', label: 'ИЛИ ∨', x: 225, y: 45, kind: 'gate' },
-          { id: 'g3', label: 'И ∧', x: 345, y: 75, kind: 'gate' },
-          { id: 'g4', label: 'ЭКВ ↔', x: 225, y: 155, kind: 'gate' },
-          { id: 'g5', label: 'XOR ⊕', x: 475, y: 110, kind: 'gate' },
+          { id: 'g2', label: gateLbl[op2], x: 225, y: 45, kind: 'gate' },
+          { id: 'g3', label: gateLbl[op3], x: 345, y: 75, kind: 'gate' },
+          { id: 'g4', label: gateLbl[op4], x: 225, y: 155, kind: 'gate' },
+          { id: 'g5', label: gateLbl[op5], x: 475, y: 110, kind: 'gate' },
           { id: 'Y', label: 'Y', x: 595, y: 110, kind: 'out' }
         ],
-        edges: [['A','g1'],['g1','g2'],['B','g2'],['g2','g3'],['C','g3'],['A','g4'],['B','g4'],['g3','g5'],['g4','g5'],['g5','Y']]
+        edges: [[invVar,'g1'],['g1','g2'],[other,'g2'],['g2','g3'],['C','g3'],['A','g4'],['B','g4'],['g3','g5'],['g4','g5'],['g5','Y']]
+      };
+    };
+    const mkLayoutB = (op1, op4, op5) => ({
+      fn: (a, b, c) => {
+        const g1 = evalOp2(op1, a, b);
+        const g2 = 1 - g1;
+        const g3 = 1 - c;
+        const g4 = evalOp2(op4, b, g3);
+        return evalOp2(op5, g2, g4);
       },
-      {
-        expr: '¬(A ∧ B) ↔ (B ∨ ¬C)',
-        fn: (a, b, c) => ((!(a && b)) === Boolean(b || !c) ? 1 : 0),
-        nodes: [
-          { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
-          { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
-          { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
-          { id: 'g1', label: 'И ∧', x: 135, y: 40, kind: 'gate' },
-          { id: 'g2', label: 'НЕ ¬', x: 270, y: 40, kind: 'gate' },
-          { id: 'g3', label: 'НЕ ¬', x: 135, y: 175, kind: 'gate' },
-          { id: 'g4', label: 'ИЛИ ∨', x: 270, y: 155, kind: 'gate' },
-          { id: 'g5', label: 'ЭКВ ↔', x: 435, y: 100, kind: 'gate' },
-          { id: 'Y', label: 'Y', x: 565, y: 100, kind: 'out' }
-        ],
-        edges: [['A','g1'],['B','g1'],['g1','g2'],['C','g3'],['B','g4'],['g3','g4'],['g2','g5'],['g4','g5'],['g5','Y']]
+      nodes: [
+        { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+        { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+        { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+        { id: 'g1', label: gateLbl[op1], x: 135, y: 40, kind: 'gate' },
+        { id: 'g2', label: 'НЕ ¬', x: 270, y: 40, kind: 'gate' },
+        { id: 'g3', label: 'НЕ ¬', x: 135, y: 175, kind: 'gate' },
+        { id: 'g4', label: gateLbl[op4], x: 270, y: 155, kind: 'gate' },
+        { id: 'g5', label: gateLbl[op5], x: 435, y: 100, kind: 'gate' },
+        { id: 'Y', label: 'Y', x: 565, y: 100, kind: 'out' }
+      ],
+      edges: [['A','g1'],['B','g1'],['g1','g2'],['C','g3'],['B','g4'],['g3','g4'],['g2','g5'],['g4','g5'],['g5','Y']]
+    });
+    const mkLayoutC = (op2, op3, op4, op5) => ({
+      fn: (a, b, c) => {
+        const g1 = 1 - b;
+        const g2 = evalOp2(op2, a, g1);
+        const g3 = evalOp2(op3, a, b);
+        const g4 = evalOp2(op4, g2, c);
+        return evalOp2(op5, g4, g3);
       },
-      {
-        expr: '((A ⊕ ¬B) ↔ C) ∧ (A ∨ B)',
-        fn: (a, b, c) => ((((a ^ (b ? 0 : 1)) === c) && (a || b)) ? 1 : 0),
-        nodes: [
-          { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
-          { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
-          { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
-          { id: 'g1', label: 'НЕ ¬', x: 110, y: 85, kind: 'gate' },
-          { id: 'g2', label: 'XOR ⊕', x: 225, y: 55, kind: 'gate' },
-          { id: 'g3', label: 'ИЛИ ∨', x: 225, y: 165, kind: 'gate' },
-          { id: 'g4', label: 'ЭКВ ↔', x: 350, y: 80, kind: 'gate' },
-          { id: 'g5', label: 'И ∧', x: 475, y: 115, kind: 'gate' },
-          { id: 'Y', label: 'Y', x: 595, y: 115, kind: 'out' }
-        ],
-        edges: [['B','g1'],['A','g2'],['g1','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
-      }
-    ];
-    const ttTasks = [
-      { expr: '((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', fn: (a, b, c) => ((((!a && b) || c) ? 1 : 0) === (a ^ b) ? 1 : 0) },
-      { expr: '¬((A ∨ ¬B) ∧ (B ⊕ C))', fn: (a, b, c) => (((a || !b) && (b ^ c)) ? 0 : 1) },
-      { expr: '((A ⊕ B) ↔ ¬C) ∨ (A ∧ B)', fn: (a, b, c) => ((((a ^ b) === (c ? 0 : 1)) || (a && b)) ? 1 : 0) }
+      nodes: [
+        { id: 'A', label: 'A', x: 25, y: 35, kind: 'in' },
+        { id: 'B', label: 'B', x: 25, y: 110, kind: 'in' },
+        { id: 'C', label: 'C', x: 25, y: 185, kind: 'in' },
+        { id: 'g1', label: 'НЕ ¬', x: 110, y: 85, kind: 'gate' },
+        { id: 'g2', label: gateLbl[op2], x: 225, y: 55, kind: 'gate' },
+        { id: 'g3', label: gateLbl[op3], x: 225, y: 165, kind: 'gate' },
+        { id: 'g4', label: gateLbl[op4], x: 350, y: 80, kind: 'gate' },
+        { id: 'g5', label: gateLbl[op5], x: 475, y: 115, kind: 'gate' },
+        { id: 'Y', label: 'Y', x: 595, y: 115, kind: 'out' }
+      ],
+      edges: [['B','g1'],['A','g2'],['g1','g2'],['A','g3'],['B','g3'],['g2','g4'],['C','g4'],['g4','g5'],['g3','g5'],['g5','Y']]
+    });
+
+    const exprSchemes = [
+      mkLayoutA('A', 'or',  'and', 'eq',  'xor'),
+      mkLayoutA('A', 'and', 'or',  'xor', 'eq'),
+      mkLayoutA('A', 'xor', 'and', 'or',  'eq'),
+      mkLayoutA('A', 'eq',  'or',  'and', 'xor'),
+      mkLayoutA('B', 'or',  'and', 'xor', 'eq'),
+      mkLayoutA('B', 'and', 'xor', 'eq',  'or'),
+      mkLayoutB('and', 'or',  'eq'),
+      mkLayoutB('or',  'and', 'eq'),
+      mkLayoutB('and', 'xor', 'or'),
+      mkLayoutB('xor', 'or',  'and'),
+      mkLayoutB('or',  'eq',  'xor'),
+      mkLayoutB('eq',  'and', 'or'),
+      mkLayoutC('xor', 'or',  'eq',  'and'),
+      mkLayoutC('and', 'xor', 'or',  'eq'),
+      mkLayoutC('or',  'and', 'xor', 'eq'),
+      mkLayoutC('eq',  'or',  'and', 'xor'),
+      mkLayoutC('xor', 'and', 'eq',  'or'),
+      mkLayoutC('and', 'eq',  'xor', 'or')
     ];
 
+    const ttAsts = [
+      ['((¬A ∧ B) ∨ C) ↔ (A ⊕ B)', logicBinary('eq', logicBinary('or', logicBinary('and', logicNot('A'), 'B'), 'C'), logicBinary('xor', 'A', 'B'))],
+      ['¬((A ∨ ¬B) ∧ (B ⊕ C))', logicNot(logicBinary('and', logicBinary('or', 'A', logicNot('B')), logicBinary('xor', 'B', 'C')))],
+      ['((A ⊕ B) ↔ ¬C) ∨ (A ∧ B)', logicBinary('or', logicBinary('eq', logicBinary('xor', 'A', 'B'), logicNot('C')), logicBinary('and', 'A', 'B'))],
+      ['(A ∧ ¬B) ⊕ (B ∨ ¬C)', logicBinary('xor', logicBinary('and', 'A', logicNot('B')), logicBinary('or', 'B', logicNot('C')))],
+      ['¬(A ∨ B) ↔ (¬B ∧ C)', logicBinary('eq', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', logicNot('B'), 'C'))],
+      ['((A ↔ B) ∧ ¬C) ∨ (¬A ∧ C)', logicBinary('or', logicBinary('and', logicBinary('eq', 'A', 'B'), logicNot('C')), logicBinary('and', logicNot('A'), 'C'))],
+      ['(¬A ∨ C) ∧ (B ⊕ ¬C)', logicBinary('and', logicBinary('or', logicNot('A'), 'C'), logicBinary('xor', 'B', logicNot('C')))],
+      ['¬(A ∧ ¬C) ⊕ (A ∨ B)', logicBinary('xor', logicNot(logicBinary('and', 'A', logicNot('C'))), logicBinary('or', 'A', 'B'))],
+      ['((A ∨ B) ↔ C) ∧ ¬(A ∧ C)', logicBinary('and', logicBinary('eq', logicBinary('or', 'A', 'B'), 'C'), logicNot(logicBinary('and', 'A', 'C')))],
+      ['(A ⊕ ¬B) ∨ (¬A ↔ C)', logicBinary('or', logicBinary('xor', 'A', logicNot('B')), logicBinary('eq', logicNot('A'), 'C'))],
+      ['¬(A ⊕ C) ∧ (B ∨ ¬A)', logicBinary('and', logicNot(logicBinary('xor', 'A', 'C')), logicBinary('or', 'B', logicNot('A')))],
+      ['((¬A ∨ B) ⊕ C) ↔ (A ∧ B)', logicBinary('eq', logicBinary('xor', logicBinary('or', logicNot('A'), 'B'), 'C'), logicBinary('and', 'A', 'B'))],
+      ['(A ∧ C) ∨ ¬(B ↔ C)', logicBinary('or', logicBinary('and', 'A', 'C'), logicNot(logicBinary('eq', 'B', 'C')))],
+      ['(¬B ∧ C) ↔ (A ⊕ ¬C)', logicBinary('eq', logicBinary('and', logicNot('B'), 'C'), logicBinary('xor', 'A', logicNot('C')))],
+      ['¬((¬A ∧ B) ∨ (A ↔ C))', logicNot(logicBinary('or', logicBinary('and', logicNot('A'), 'B'), logicBinary('eq', 'A', 'C')))]
+    ];
+    const ttTasks = ttAsts.map(([expr, ast]) => ({ expr, fn: (a, b, c) => logicValue(ast, a, b, c) }));
+
     const analyzeIdx = (cbSaved && Number.isInteger(cbSaved.analyzeIdx) && cbSaved.analyzeIdx >= 0 && cbSaved.analyzeIdx < analyzePool.length)
-      ? cbSaved.analyzeIdx : Math.floor(Math.random() * analyzePool.length);
+      ? cbSaved.analyzeIdx : randInt(analyzePool.length);
     const analyzeTask = analyzePool[analyzeIdx];
     const analyzeState = (cbSaved && cbSaved.analyzeState && typeof cbSaved.analyzeState === 'object')
       ? { count: cbSaved.analyzeState.count ?? null, step1Done: !!cbSaved.analyzeState.step1Done, order: Array.isArray(cbSaved.analyzeState.order) ? cbSaved.analyzeState.order : [], mainOp: cbSaved.analyzeState.mainOp ?? null }
       : { count: null, step1Done: false, order: [], mainOp: null };
 
     const exprSchemeIdx = (cbSaved && Number.isInteger(cbSaved.exprSchemeIdx) && cbSaved.exprSchemeIdx >= 0 && cbSaved.exprSchemeIdx < exprSchemes.length)
-      ? cbSaved.exprSchemeIdx : Math.floor(Math.random() * exprSchemes.length);
+      ? cbSaved.exprSchemeIdx : randInt(exprSchemes.length);
     const exprScheme = exprSchemes[exprSchemeIdx];
     let exprUser = (cbSaved && typeof cbSaved.exprUser === 'string') ? cbSaved.exprUser : '';
 
     const ttTaskIdx = (cbSaved && Number.isInteger(cbSaved.ttTaskIdx) && cbSaved.ttTaskIdx >= 0 && cbSaved.ttTaskIdx < ttTasks.length)
-      ? cbSaved.ttTaskIdx : Math.floor(Math.random() * ttTasks.length);
+      ? cbSaved.ttTaskIdx : randInt(ttTasks.length);
     const ttTask = ttTasks[ttTaskIdx];
     const ttRowsState = [];
     for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (let c = 0; c <= 1; c++) {
@@ -3145,34 +3219,73 @@
 
   WIDGETS.circuitDecoder = function (el, cfg) {
     el.classList.add('q2-circuit-decoder');
+    const randInt = max => {
+      if (window.crypto?.getRandomValues) {
+        const buf = new Uint32Array(1);
+        window.crypto.getRandomValues(buf);
+        return buf[0] % max;
+      }
+      return Math.floor(Math.random() * max);
+    };
     const pick = (arr, exclude) => {
       const pool = exclude ? arr.filter(item => item !== exclude) : arr;
-      return (pool.length ? pool : arr)[Math.floor(Math.random() * (pool.length ? pool : arr).length)];
+      const src = pool.length ? pool : arr;
+      return src[randInt(src.length)];
     };
 
+    // Задание 1: ровно 3 блока (15 вариантов)
     const tier1 = [
       logicBinary('and', logicNot(logicBinary('or', 'A', 'B')), 'C'),
       logicBinary('or', logicBinary('and', 'A', logicNot('B')), 'C'),
       logicBinary('and', logicBinary('or', logicNot('A'), 'B'), 'C'),
       logicBinary('or', logicNot(logicBinary('and', 'A', 'B')), 'C'),
       logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C')),
-      logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), 'C'))
+      logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), 'C')),
+      logicBinary('or', logicBinary('xor', logicNot('A'), 'B'), 'C'),
+      logicBinary('eq', logicBinary('and', 'A', 'B'), logicNot('C')),
+      logicBinary('xor', logicNot(logicBinary('or', 'A', 'B')), 'C'),
+      logicNot(logicBinary('and', logicBinary('or', 'A', 'B'), 'C')),
+      logicBinary('and', 'A', logicBinary('or', logicNot('B'), 'C')),
+      logicBinary('or', 'A', logicBinary('and', 'B', logicNot('C'))),
+      logicBinary('eq', logicBinary('or', logicNot('A'), 'B'), 'C'),
+      logicBinary('xor', logicBinary('and', 'A', logicNot('B')), 'C'),
+      logicNot(logicBinary('xor', logicBinary('and', 'A', 'B'), 'C'))
     ];
+    // Задание 2: ровно 4 блока (15 вариантов)
     const tier2 = [
       logicBinary('or', logicBinary('and', 'A', logicNot('B')), logicBinary('xor', 'B', 'C')),
       logicBinary('eq', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', 'B', 'C')),
       logicBinary('or', logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C')), 'A'),
       logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), logicNot('C'))),
       logicBinary('and', logicBinary('eq', 'A', logicNot('B')), logicBinary('or', 'B', 'C')),
-      logicBinary('xor', logicBinary('and', logicNot('A'), 'B'), logicBinary('or', 'A', 'C'))
+      logicBinary('xor', logicBinary('and', logicNot('A'), 'B'), logicBinary('or', 'A', 'C')),
+      logicBinary('and', logicNot(logicBinary('xor', 'A', 'B')), logicBinary('or', 'B', 'C')),
+      logicBinary('or', logicBinary('eq', logicNot('A'), 'B'), logicBinary('and', 'B', 'C')),
+      logicBinary('eq', logicBinary('and', 'A', logicNot('C')), logicBinary('or', 'A', 'B')),
+      logicNot(logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C'))),
+      logicBinary('xor', logicBinary('or', 'A', logicNot('B')), logicBinary('and', 'A', 'C')),
+      logicBinary('and', logicBinary('or', 'A', 'B'), logicNot(logicBinary('eq', 'B', 'C'))),
+      logicBinary('or', logicNot(logicBinary('and', 'A', 'C')), logicBinary('xor', 'A', 'B')),
+      logicBinary('eq', logicBinary('xor', logicNot('A'), 'B'), logicBinary('or', 'B', 'C')),
+      logicNot(logicBinary('eq', logicBinary('or', logicNot('A'), 'B'), 'C'))
     ];
+    // Задание 3: ровно 5 блоков (15 вариантов)
     const tier3 = [
       logicBinary('and', logicBinary('or', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
       logicBinary('eq', logicBinary('and', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
       logicBinary('or', logicNot(logicBinary('and', 'A', logicNot('B'))), logicBinary('xor', 'B', 'C')),
       logicNot(logicBinary('and', logicBinary('or', 'A', logicNot('B')), logicBinary('eq', 'B', 'C'))),
       logicBinary('xor', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', logicNot('B'), 'C')),
-      logicBinary('and', logicBinary('xor', 'A', logicNot('C')), logicBinary('eq', logicNot('A'), 'B'))
+      logicBinary('and', logicBinary('xor', 'A', logicNot('C')), logicBinary('eq', logicNot('A'), 'B')),
+      logicBinary('or', logicBinary('eq', logicNot('A'), 'B'), logicBinary('and', logicNot('B'), 'C')),
+      logicBinary('eq', logicNot(logicBinary('and', 'A', 'B')), logicBinary('or', 'B', logicNot('C'))),
+      logicNot(logicBinary('or', logicBinary('and', logicNot('A'), 'B'), logicBinary('xor', 'B', 'C'))),
+      logicBinary('and', logicNot(logicBinary('or', 'A', logicNot('B'))), logicBinary('eq', 'A', 'C')),
+      logicBinary('xor', logicBinary('and', 'A', logicNot('B')), logicBinary('eq', 'B', logicNot('C'))),
+      logicBinary('or', logicBinary('xor', logicNot('A'), 'C'), logicBinary('eq', logicNot('B'), 'C')),
+      logicNot(logicBinary('xor', logicBinary('and', 'A', logicNot('B')), logicBinary('or', 'B', 'C'))),
+      logicBinary('eq', logicBinary('or', logicNot('A'), 'C'), logicBinary('and', 'B', logicNot('C'))),
+      logicBinary('and', logicNot(logicBinary('xor', 'A', 'B')), logicBinary('or', logicNot('A'), 'C'))
     ];
     const pools = [tier1, tier2, tier3];
     const tabMarks = (cfg && Array.isArray(cfg.tabMarks) && cfg.tabMarks.length === 3)
@@ -3465,7 +3578,7 @@
     const treeIndices = pools.map((pool, i) => (
       cdSaved && Array.isArray(cdSaved.treeIndices) && Number.isInteger(cdSaved.treeIndices[i]) && cdSaved.treeIndices[i] >= 0 && cdSaved.treeIndices[i] < pool.length
         ? cdSaved.treeIndices[i]
-        : Math.floor(Math.random() * pool.length)
+        : randInt(pool.length)
     ));
     const currentTrees = pools.map((pool, i) => pool[treeIndices[i]]);
     const inputsVal = (cdSaved && Array.isArray(cdSaved.inputsVal) && cdSaved.inputsVal.length === 3)
