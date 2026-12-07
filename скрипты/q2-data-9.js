@@ -272,24 +272,53 @@
     <text x="683" y="64" text-anchor="middle" font-size="10.5" font-weight="600" fill="#64748b">дизъюнкция ИЛИ</text>
   </svg>`;
 
-  const READ_SVG = `<svg viewBox="0 0 480 250" role="img" aria-label="Как читать схему и записывать выражение">
-    <line x1="24" y1="70" x2="80" y2="70" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
-    <line x1="24" y1="112" x2="80" y2="112" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/>
-    <text x="14" y="74" font-size="12" font-weight="700" fill="#748097">A</text>
-    <text x="14" y="116" font-size="12" font-weight="700" fill="#748097">B</text>
-    <path d="M80 54 Q 128 91 80 128 Q 104 91 80 54 Z" fill="rgba(83,109,254,.12)" stroke="rgba(83,109,254,.5)" stroke-width="2.5"/>
-    <line x1="126" y1="91" x2="168" y2="91" stroke="#94a3b8" stroke-width="2.5"/>
-    <text x="147" y="80" text-anchor="middle" font-size="10" fill="#748097">S1</text>
-    <path d="M168 69 L 202 91 L 168 113 Z" fill="rgba(83,109,254,.12)" stroke="rgba(83,109,254,.5)" stroke-width="2.5"/>
-    <circle cx="210" cy="91" r="6" fill="rgba(255,255,255,.96)" stroke="rgba(83,109,254,.5)" stroke-width="2.5"/>
-    <line x1="216" y1="91" x2="252" y2="91" stroke="#94a3b8" stroke-width="2.5"/>
-    <text x="268" y="95" font-size="12" font-weight="800" fill="#263248">Y</text>
-    <rect x="300" y="52" width="160" height="80" rx="14" fill="rgba(255,255,255,.85)" stroke="rgba(148,163,184,.3)" stroke-width="1.5"/>
-    <text x="380" y="80" text-anchor="middle" font-size="12" font-weight="700" fill="#3e55d8">S1 = A ∨ B</text>
-    <text x="380" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#047857">Y = ¬S1</text>
-    <text x="380" y="122" text-anchor="middle" font-size="11" fill="#748097">= ¬(A ∨ B)</text>
-    <text x="240" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#475569">Читаем от входов к выходу и подписываем каждый промежуточный сигнал.</text>
-    <text x="240" y="212" text-anchor="middle" font-size="12" font-weight="600" fill="#748097">скобки появляются там, где сигнал идёт в следующий элемент целиком</text>
+  const READ_SVG = `<svg viewBox="0 0 740 198" role="img" aria-label="Как расшифровать логическую схему от выхода Y к входам">
+    <rect x="6" y="8" width="728" height="122" rx="18" fill="rgba(255,255,255,.72)" stroke="rgba(255,255,255,.95)" stroke-width="1.5"/>
+    <!-- Входы -->
+    <rect x="24" y="22" width="38" height="28" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="43" y="41" text-anchor="middle" font-size="13" font-weight="800" fill="#1e293b">A</text>
+    <rect x="24" y="58" width="38" height="28" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="43" y="77" text-anchor="middle" font-size="13" font-weight="800" fill="#1e293b">B</text>
+    <rect x="24" y="94" width="38" height="28" rx="9" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+    <text x="43" y="113" text-anchor="middle" font-size="13" font-weight="800" fill="#1e293b">C</text>
+    <!-- Провода -->
+    <path d="M62 36 C86 36, 92 44, 118 44" fill="none" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M62 72 C86 72, 92 64, 118 64" fill="none" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M214 54 H 284" fill="none" stroke="#0891b2" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M376 54 C412 54, 420 68, 464 68" fill="none" stroke="#d97706" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M62 108 H 408 C432 108, 438 88, 464 88" fill="none" stroke="#64748b" stroke-width="2.3" stroke-linecap="round"/>
+    <path d="M560 78 H 636" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- Блоки -->
+    <rect x="118" y="34" width="96" height="40" rx="12" fill="#ecfeff" stroke="#0891b2" stroke-width="2.4"/>
+    <text x="166" y="59" text-anchor="middle" font-size="13.5" font-weight="800" fill="#155e75">ИЛИ ∨</text>
+    <rect x="284" y="34" width="92" height="40" rx="12" fill="#fffbeb" stroke="#d97706" stroke-width="2.4"/>
+    <text x="330" y="59" text-anchor="middle" font-size="13.5" font-weight="800" fill="#92400e">НЕ ¬</text>
+    <rect x="464" y="58" width="96" height="40" rx="12" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.4"/>
+    <text x="512" y="83" text-anchor="middle" font-size="13.5" font-weight="800" fill="#5b21b6">И ∧</text>
+    <!-- Промежуточные подписи -->
+    <rect x="235" y="35" width="28" height="16" rx="6" fill="#ffffff" stroke="#bae6fd" stroke-width="1.2"/>
+    <text x="249" y="46.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#0369a1">S1</text>
+    <rect x="405" y="42" width="28" height="16" rx="6" fill="#ffffff" stroke="#fde68a" stroke-width="1.2"/>
+    <text x="419" y="53.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#b45309">S2</text>
+    <!-- Выход Y -->
+    <rect x="636" y="60" width="44" height="36" rx="11" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.4"/>
+    <text x="658" y="83" text-anchor="middle" font-size="15" font-weight="800" fill="#3730a3">Y</text>
+    <!-- Шаги расшифровки снизу -->
+    <rect x="14" y="144" width="152" height="44" rx="12" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+    <text x="90" y="162" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6d28d9">① От выхода Y</text>
+    <text x="90" y="179" text-anchor="middle" font-size="12.5" font-weight="800" fill="#4c1d95">Y = S2 ∧ C</text>
+    <text x="179" y="171" text-anchor="middle" font-size="15" font-weight="800" fill="#94a3b8">→</text>
+    <rect x="192" y="144" width="142" height="44" rx="12" fill="#fffbeb" stroke="#fde68a" stroke-width="1.5"/>
+    <text x="263" y="162" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309">② Раскрываем S2</text>
+    <text x="263" y="179" text-anchor="middle" font-size="12.5" font-weight="800" fill="#78350f">S2 = ¬S1</text>
+    <text x="347" y="171" text-anchor="middle" font-size="15" font-weight="800" fill="#94a3b8">→</text>
+    <rect x="360" y="144" width="146" height="44" rx="12" fill="#ecfeff" stroke="#a5f3fc" stroke-width="1.5"/>
+    <text x="433" y="162" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0e7490">③ Раскрываем S1</text>
+    <text x="433" y="179" text-anchor="middle" font-size="12.5" font-weight="800" fill="#155e75">S1 = A ∨ B</text>
+    <text x="519" y="171" text-anchor="middle" font-size="15" font-weight="800" fill="#94a3b8">=</text>
+    <rect x="532" y="144" width="194" height="44" rx="12" fill="#eef2ff" stroke="#818cf8" stroke-width="1.8"/>
+    <text x="629" y="161" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4338ca">Итоговое выражение</text>
+    <text x="629" y="179" text-anchor="middle" font-size="13" font-weight="800" fill="#312e81">Y = ¬(A ∨ B) ∧ C</text>
   </svg>`;
 
   /* ==========================================================================
@@ -1272,154 +1301,66 @@
       },
       {
         k: 'concept',
-        eyebrow: '03 · ЧТЕНИЕ',
-        title: 'Идите от выхода назад',
-        lead: 'Держите в голове один вопрос: «что стоит прямо перед выходом?». Ответ на него — последняя операция выражения.',
+        eyebrow: '03 · ЧТЕНИЕ СХЕМЫ',
+        title: 'Как расшифровать схему за 3 шага',
+        lead: 'Двигайтесь от выхода Y назад к входам A, B, C — каждый блок превращается в операцию, а каждый промежуточный провод S1, S2 — в скобки.',
         blocks: [
           { t: 'svg', svg: READ_SVG },
           {
-            t: 'steps',
-            items: [
-              { title: 'Шаг 1. Найдите выход Y', text: 'Элемент, соединённый с Y напрямую, даёт главную операцию.' },
-              { title: 'Шаг 2. Посмотрите на его входы', text: 'Что приходит на входы: буквы A, B, C или промежуточные сигналы S1, S2?' },
-              { title: 'Шаг 3. Разверните промежуточный сигнал', text: 'Замените S1 на выражение, которое его породило. Это выражение берут в скобки.' },
-              { title: 'Шаг 4. Проверьте на наборе', text: 'Подставьте значения в формулу и пройдите схему. Совпало — запись верна.' }
+            t: 'split',
+            left: [
+              {
+                t: 'steps',
+                items: [
+                  { title: 'Найдите блок у выхода Y', text: 'Операция прямо перед Y — главное (последнее) действие всей формулы.' },
+                  { title: 'Раскройте сигналы S1, S2', text: 'Заменяйте промежуточные провода выражениями в скобках, пока не дойдёте до A, B, C.' },
+                  { title: 'Проверьте на одном наборе', text: 'Подставьте, например, A = 0, B = 0, C = 1 в схему и в формулу: результаты должны совпасть.' }
+                ]
+              }
+            ],
+            right: [
+              {
+                t: 'callout',
+                tone: 'warn',
+                icon: 'fas fa-code',
+                title: 'Главное правило скобок',
+                text: '¬(A ∨ B) ≠ ¬A ∨ ¬B и (A ∨ B) ∧ C ≠ A ∨ B ∧ C. Если выход одного блока идёт в другой — берите его в скобки.'
+              },
+              {
+                t: 'callout',
+                tone: 'good',
+                icon: 'fas fa-microchip',
+                title: 'Подсказка прямо на блоках',
+                text: 'И ∧ · ИЛИ ∨ · НЕ ¬ · XOR ⊕ · ЭКВ ↔ — на каждом прямоугольном блоке схемы уже подписан его знак.'
+              }
             ]
-          },
-          {
-            t: 'table',
-            caption: 'Как элемент превращается в знак',
-            head: ['Элемент на схеме', 'Знак в выражении', 'Скобки'],
-            rows: [
-              ['Конъюнктор (D-форма)', '∧', 'Нужны, если рядом ИЛИ'],
-              ['Дизъюнктор (щит)', '∨', 'Нужны, если рядом И'],
-              ['Инвертор (треугольник)', '¬', 'Ставят перед скобкой'],
-              ['XOR (двойная дуга)', '⊕', 'Как у ИЛИ']
-            ]
-          },
-          {
-            t: 'callout',
-            tone: 'warn',
-            icon: 'fas fa-triangle-exclamation',
-            title: 'Скобки — это не украшение',
-            text: 'A ∨ B ∧ C и (A ∨ B) ∧ C — разные схемы. Скобки появляются там, где выход одного элемента идёт на вход другого.'
           }
         ]
       },
       {
         k: 'lab',
-        eyebrow: '04 · ТРЕНАЖЁР',
-        title: 'Три схемы — три выражения',
-        lead: 'Выберите выражение, которое точно описывает схему. После ответа станет доступна следующая схема.',
+        eyebrow: '04 · ПРАКТИКА',
+        title: 'Расшифруйте логическую схему',
+        lead: 'В каждом из трёх заданий сгенерирована случайная схема. Прочитайте её от выхода Y к входам и запишите логическое выражение.',
         widget: {
-          kind: 'circuit',
-          config: {
-            mode: 'read',
-            tasks: [
-              {
-                title: 'Схема 1',
-                inputs: ['A', 'B', 'C'],
-                slots: [
-                  { op: 'and', src: ['A', 'B'] },
-                  { op: 'or', src: ['S1', 'C'] }
-                ],
-                options: ['(A ∧ B) ∨ C', 'A ∧ (B ∨ C)', 'A ∧ B ∧ C', '(A ∨ B) ∧ C'],
-                answer: 0,
-                explain: 'Сначала И для A и B, затем ИЛИ с C. Скобки нужны, потому что S1 — это (A ∧ B).'
-              },
-              {
-                title: 'Схема 2',
-                inputs: ['A', 'B'],
-                slots: [
-                  { op: 'or', src: ['A', 'B'] },
-                  { op: 'not', src: ['S1'] }
-                ],
-                options: ['¬(A ∨ B)', '¬A ∨ ¬B', '¬A ∧ B', 'A ∨ ¬B'],
-                answer: 0,
-                explain: 'Инвертор стоит после дизъюнктора, значит отрицается весь результат: ¬(A ∨ B).'
-              },
-              {
-                title: 'Схема 3',
-                inputs: ['A', 'B', 'C'],
-                slots: [
-                  { op: 'xor', src: ['A', 'B'] },
-                  { op: 'and', src: ['S1', 'C'] }
-                ],
-                options: ['(A ⊕ B) ∧ C', '(A ∧ B) ⊕ C', 'A ⊕ (B ∧ C)', '(A ∨ B) ∧ C'],
-                answer: 0,
-                explain: 'Первый элемент — XOR для A и B, его выход умножается на C.'
-              }
-            ]
-          }
+          kind: 'circuitDecoder',
+          config: { tabMarks: ['3 балла', '3 балла', '4 балла'] }
         },
         after: [
           {
-            t: 'callout',
-            tone: 'good',
-            icon: 'fas fa-lightbulb',
-            title: 'Быстрая самопроверка',
-            text: 'Подставьте A = 1, B = 1, C = 0. Для схемы 1: (1 ∧ 1) ∨ 0 = 1. Если ваша формула даёт другой ответ — она не подходит.'
-          }
-        ]
-      },
-      {
-        k: 'concept',
-        eyebrow: '05 · ОШИБКИ',
-        title: 'Три типичные ошибки',
-        lead: 'На СОР теряют баллы не из-за сложных схем, а из-за мелочей. Проверьте себя по этому списку.',
-        blocks: [
-          {
-            t: 'compare',
-            left: {
-              title: 'Правильно',
-              items: ['Скобки вокруг промежуточного сигнала', 'Знак ¬ перед всей скобкой', 'Проверка на конкретном наборе', 'Подписанные входы и выход']
-            },
-            right: {
-              title: 'Ошибка',
-              items: ['¬A ∨ ¬B вместо ¬(A ∨ B)', 'Потерянные скобки', 'Элемент прочитан справа налево', 'Проверка «на глаз»']
-            },
-            vs: '≠'
-          },
-          {
-            t: 'table',
-            caption: 'Похожие записи — разные схемы',
-            head: ['Выражение', 'Смысл'],
-            rows: [
-              ['¬(A ∨ B)', 'Ни A, ни B: лампа горит только при двух нулях'],
-              ['¬A ∨ ¬B', 'Хотя бы один вход равен нулю'],
-              ['(A ∨ B) ∧ C', 'Есть A или B, и при этом включён C'],
-              ['A ∨ (B ∧ C)', 'A или одновременные B и C']
+            t: 'rubric',
+            title: 'Дескриптор · 10 баллов',
+            items: [
+              { mark: '3 балла', text: 'Задание 1 (базовая схема): верно определена главная операция (1 балл), правильно расставлены скобки и знаки (2 балла).' },
+              { mark: '3 балла', text: 'Задание 2 (схема с отрицанием и 3 входами): верно раскрыты промежуточные сигналы S1, S2 (1 балл), формула совпадает со схемой на всех 8 наборах (2 балла).' },
+              { mark: '4 балла', text: 'Задание 3 (сложная схема с двумя ветвями): верно определены обе ветви (2 балла), формула проходит проверку на всех 8 наборах (2 балла).' }
             ]
-          },
-          {
-            t: 'callout',
-            icon: 'fas fa-scale-balanced',
-            title: 'Закон де Моргана как проверка',
-            text: '¬(A ∨ B) = ¬A ∧ ¬B. Если в ответе получилось ¬A ∨ ¬B, значит отрицание «разошлось» не по тому закону.'
           }
-        ]
-      },
-      {
-        k: 'practice',
-        eyebrow: '06 · ПРАКТИКА',
-        title: 'Запишите выражение сами',
-        lead: 'Формулы записывайте символами ∧, ∨, ¬. Регистр букв не важен.',
-        tasks: [
-          { title: 'Схема из одного элемента', q: 'На схеме один конъюнктор, на его входы поданы A и B. Запишите выражение.', answer: ['a∧b', 'a&b', 'a и b', 'a and b', 'a*b'], explain: 'Один элемент И — это A ∧ B.', hint: 'Конъюнктор — это И.' },
-          { title: 'Инвертор после ИЛИ', q: 'A и B поданы на ИЛИ, результат инвертируется. Запишите выражение.', answer: ['¬(a∨b)', '¬(a|b)', 'не(a или b)', 'not(a or b)', '¬(a+b)'], explain: 'Сначала ИЛИ, затем НЕ: ¬(A ∨ B).', hint: 'Отрицание относится ко всей скобке.' },
-          { title: 'Скобки', q: 'A подаётся на И с результатом (B ∨ C). Запишите выражение.', answer: ['a∧(b∨c)', 'a&(b|c)', 'a и (b или c)', 'a and (b or c)'], explain: 'Главное действие — И, скобка — ИЛИ: A ∧ (B ∨ C).', hint: 'Скобка стоит справа от конъюнктора.' },
-          { title: 'Проверка значения', q: 'Схема реализует (A ∧ B) ∨ C. A = 1, B = 0, C = 0. Что на выходе?', answer: '0', type: 'number', explain: '(1 ∧ 0) ∨ 0 = 0 ∨ 0 = 0.', hint: 'Сначала скобка.' },
-          { title: 'Закон де Моргана', q: 'Схема реализует ¬(A ∨ B). Запишите равносильное выражение без отрицания над скобкой.', answer: ['¬a∧¬b', '¬a & ¬b', 'не a и не b', 'not a and not b'], explain: '¬(A ∨ B) = ¬A ∧ ¬B.', hint: 'Отрицание ИЛИ превращается в И отрицаний.' }
-        ],
-        criteria: [
-          { mark: '1 балл', text: 'Порядок операций в записи соответствует порядку элементов.' },
-          { mark: '1 балл', text: 'Скобки расставлены вокруг промежуточных сигналов.' },
-          { mark: '1 балл', text: 'Значение на выходе подтверждено вычислением.' }
         ]
       },
       {
         k: 'quiz',
-        eyebrow: '07 · ПРОВЕРКА',
+        eyebrow: '05 · ПРОВЕРКА',
         questions: [
           { q: 'С какого элемента начинают чтение схемы?', options: ['С левого верхнего', 'С того, что соединён с выходом Y', 'С любого', 'С лампы'], answer: 1, explain: 'Главная операция — та, что стоит у выхода.' },
           { q: 'Схема: A и B на И, затем НЕ. Какое выражение верно?', options: ['¬A ∧ B', '¬(A ∧ B)', 'A ∧ ¬B', '¬A ∨ ¬B'], answer: 1, explain: 'Отрицается весь результат И.' },

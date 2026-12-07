@@ -3030,6 +3030,471 @@
     render(0);
   };
 
+  WIDGETS.circuitDecoder = function (el, cfg) {
+    el.classList.add('q2-circuit-decoder');
+    const pick = (arr, exclude) => {
+      const pool = exclude ? arr.filter(item => item !== exclude) : arr;
+      return (pool.length ? pool : arr)[Math.floor(Math.random() * (pool.length ? pool : arr).length)];
+    };
+
+    const tier1 = [
+      logicNot(logicBinary('and', 'A', 'B')),
+      logicNot(logicBinary('or', 'A', 'B')),
+      logicNot(logicBinary('xor', 'A', 'B')),
+      logicBinary('or', logicBinary('and', 'A', 'B'), 'C'),
+      logicBinary('and', logicBinary('or', 'A', 'B'), 'C'),
+      logicBinary('and', logicBinary('xor', 'A', 'B'), 'C')
+    ];
+    const tier2 = [
+      logicBinary('and', logicNot(logicBinary('or', 'A', 'B')), 'C'),
+      logicBinary('or', logicBinary('and', 'A', logicNot('B')), 'C'),
+      logicBinary('eq', logicBinary('xor', 'A', 'B'), logicNot('C')),
+      logicBinary('or', logicNot(logicBinary('and', 'A', 'B')), 'C'),
+      logicBinary('and', logicBinary('or', logicNot('A'), 'B'), 'C'),
+      logicBinary('xor', logicBinary('eq', 'A', 'B'), 'C')
+    ];
+    const tier3 = [
+      logicBinary('or', logicBinary('and', 'A', logicNot('B')), logicBinary('xor', 'B', 'C')),
+      logicBinary('eq', logicNot(logicBinary('or', 'A', 'B')), logicBinary('and', 'B', 'C')),
+      logicBinary('and', logicBinary('or', logicNot('A'), 'B'), logicBinary('xor', 'B', logicNot('C'))),
+      logicBinary('or', logicBinary('and', logicBinary('xor', 'A', 'B'), logicNot('C')), 'A'),
+      logicNot(logicBinary('or', logicBinary('and', 'A', 'B'), logicNot('C'))),
+      logicBinary('and', logicBinary('eq', 'A', logicNot('B')), logicBinary('or', 'B', 'C'))
+    ];
+    const pools = [tier1, tier2, tier3];
+    const tabMarks = (cfg && Array.isArray(cfg.tabMarks) && cfg.tabMarks.length === 3)
+      ? cfg.tabMarks
+      : ['3 балла', '3 балла', '4 балла'];
+
+    const GATE_META = {
+      and: { label: 'И ∧', fill: '#f5f3ff', stroke: '#7c3aed', text: '#5b21b6' },
+      or:  { label: 'ИЛИ ∨', fill: '#ecfeff', stroke: '#0891b2', text: '#155e75' },
+      not: { label: 'НЕ ¬', fill: '#fffbeb', stroke: '#d97706', text: '#92400e' },
+      xor: { label: 'XOR ⊕', fill: '#fdf2f8', stroke: '#db2777', text: '#9d174d' },
+      eq:  { label: 'ЭКВ ↔', fill: '#eff6ff', stroke: '#2563eb', text: '#1e40af' }
+    };
+
+    const usedVars = node => {
+      const set = new Set();
+      const walk = n => {
+        if (typeof n === 'string') { set.add(n); return; }
+        if (n.op === 'not') walk(n.child);
+        else { walk(n.left); walk(n.right); }
+      };
+      walk(node);
+      return ['A', 'B', 'C'].filter(v => set.has(v));
+    };
+
+    const formatFormula = (node, top = true) => {
+      if (typeof node === 'string') return node;
+      if (node.op === 'not') {
+        if (typeof node.child === 'string') return `¬${node.child}`;
+        return `¬(${formatFormula(node.child, true)})`;
+      }
+      const left = typeof node.left === 'string' || node.left.op === 'not'
+        ? formatFormula(node.left, false)
+        : `(${formatFormula(node.left, true)})`;
+      const right = typeof node.right === 'string' || node.right.op === 'not'
+        ? formatFormula(node.right, false)
+        : `(${formatFormula(node.right, true)})`;
+      const expr = `${left} ${logicSign[node.op]} ${right}`;
+      return top ? expr : `(${expr})`;
+    };
+
+    const parseBoolExpr = (raw, varsList) => {
+      const normalized = String(raw || '')
+        .replace(/[Аа]/g, 'A').replace(/[Вв]/g, 'B').replace(/[Сс]/g, 'C')
+        .replace(/↔|<->|==|≡|=/g, ' ↔ ')
+        .replace(/→|->/g, ' → ')
+        .replace(/⊕|\^/g, ' ⊕ ')
+        .replace(/∧|&|\*/g, ' ∧ ')
+        .replace(/∨|\||\+/g, ' ∨ ')
+        .replace(/¬|!|~/g, ' ¬ ')
+        .replace(/\(/g, ' ( ').replace(/\)/g, ' ) ');
+      const rawTokens = normalized.trim().split(/\s+/).filter(Boolean);
+      if (!rawTokens.length) return { error: 'Введите логическое выражение.' };
+
+      const tokens = [];
+      for (const tok of rawTokens) {
+        const up = tok.toUpperCase();
+        if (up === 'A' || up === 'B' || up === 'C') {
+          if (!varsList.includes(up)) return { error: `На этой схеме нет входа ${up}. Используйте только: ${varsList.join(', ')}.` };
+          tokens.push({ t: 'var', v: up });
+        } else if (up === '¬' || up === 'NOT' || up === 'НЕ') {
+          tokens.push({ t: 'not' });
+        } else if (up === '∧' || up === 'AND' || up === 'И') {
+          tokens.push({ t: 'and' });
+        } else if (up === '∨' || up === 'OR' || up === 'ИЛИ') {
+          tokens.push({ t: 'or' });
+        } else if (up === '⊕' || up === 'XOR') {
+          tokens.push({ t: 'xor' });
+        } else if (up === '↔' || up === 'EQ' || up === 'ЭКВ') {
+          tokens.push({ t: 'eq' });
+        } else if (up === '→' || up === 'IMP' || up === 'ИМП') {
+          tokens.push({ t: 'imp' });
+        } else if (tok === '(' || tok === ')') {
+          tokens.push({ t: tok });
+        } else {
+          return { error: `Непонятный символ «${tok}». Используйте кнопки символов ниже.` };
+        }
+      }
+
+      let pos = 0;
+      const peek = () => tokens[pos];
+      const eat = () => tokens[pos++];
+
+      const parseEq = () => {
+        let left = parseImp();
+        while (peek()?.t === 'eq') { eat(); left = { op: 'eq', left, right: parseImp() }; }
+        return left;
+      };
+      const parseImp = () => {
+        let left = parseOr();
+        while (peek()?.t === 'imp') { eat(); left = { op: 'imp', left, right: parseOr() }; }
+        return left;
+      };
+      const parseOr = () => {
+        let left = parseAnd();
+        while (peek()?.t === 'or' || peek()?.t === 'xor') {
+          const op = eat().t;
+          left = { op, left, right: parseAnd() };
+        }
+        return left;
+      };
+      const parseAnd = () => {
+        let left = parseNot();
+        while (peek()?.t === 'and') { eat(); left = { op: 'and', left, right: parseNot() }; }
+        return left;
+      };
+      const parseNot = () => {
+        if (peek()?.t === 'not') { eat(); return { op: 'not', child: parseNot() }; }
+        return parsePrimary();
+      };
+      const parsePrimary = () => {
+        const cur = peek();
+        if (!cur) throw new Error('Выражение не закончено: не хватает переменной или закрывающей скобки.');
+        if (cur.t === 'var') { eat(); return cur.v; }
+        if (cur.t === '(') {
+          eat();
+          const inner = parseEq();
+          if (peek()?.t !== ')') throw new Error('Не хватает закрывающей скобки «)».');
+          eat();
+          return inner;
+        }
+        throw new Error('Неожиданный знак операции. Проверьте скобки и порядок символов.');
+      };
+
+      try {
+        const ast = parseEq();
+        if (pos < tokens.length) {
+          return { error: 'Между переменными или скобками не хватает знака операции (например, ∧ или ∨).' };
+        }
+        return { ast };
+      } catch (err) {
+        return { error: err.message };
+      }
+    };
+
+    const evalParsed = (node, A, B, C) => {
+      if (node === 'A') return A;
+      if (node === 'B') return B;
+      if (node === 'C') return C;
+      if (node.op === 'not') return 1 - evalParsed(node.child, A, B, C);
+      const l = evalParsed(node.left, A, B, C);
+      const r = evalParsed(node.right, A, B, C);
+      if (node.op === 'and') return l & r;
+      if (node.op === 'or') return l | r;
+      if (node.op === 'xor') return l ^ r;
+      if (node.op === 'eq') return l === r ? 1 : 0;
+      if (node.op === 'imp') return (!l || r) ? 1 : 0;
+      return 0;
+    };
+
+    const renderCircuitSVG = root => {
+      const vars = usedVars(root);
+      const gates = [];
+      let sigIdx = 0;
+
+      const buildGraph = node => {
+        if (typeof node === 'string') return { kind: 'input', name: node, depth: 0 };
+        if (node.op === 'not') {
+          const ch = buildGraph(node.child);
+          const g = { kind: 'gate', op: 'not', children: [ch], depth: ch.depth + 1, node };
+          gates.push(g);
+          return g;
+        }
+        const l = buildGraph(node.left);
+        const r = buildGraph(node.right);
+        const g = { kind: 'gate', op: node.op, children: [l, r], depth: Math.max(l.depth, r.depth) + 1, node };
+        gates.push(g);
+        return g;
+      };
+
+      const rootObj = buildGraph(root);
+      gates.forEach(g => { g.sig = g === rootObj ? 'Y' : `S${++sigIdx}`; });
+
+      const maxDepth = rootObj.depth;
+      const gateW = 92;
+      const gateH = 38;
+      const colGap = 148;
+      const leftPad = 48;
+      const rightPad = 76;
+      const svgW = Math.max(520, leftPad + maxDepth * colGap + gateW + rightPad);
+
+      const cols = Array.from({ length: maxDepth + 1 }, () => []);
+      const inputMap = {};
+      vars.forEach(v => {
+        const obj = { kind: 'input', name: v, depth: 0 };
+        inputMap[v] = obj;
+        cols[0].push(obj);
+      });
+      gates.forEach(g => cols[g.depth].push(g));
+
+      const maxRows = Math.max(...cols.map(c => c.length), vars.length);
+      const rowStep = 64;
+      const topPad = 34;
+      const svgH = Math.max(176, topPad * 2 + (maxRows - 1) * rowStep + gateH);
+
+      // Place inputs evenly
+      const innerH = svgH - topPad * 2;
+      cols[0].forEach((inp, i) => {
+        inp.x = leftPad;
+        inp.y = cols[0].length === 1 ? svgH / 2 : topPad + (innerH * i) / (cols[0].length - 1);
+      });
+
+      const resolveNode = ref => (ref.kind === 'input' ? inputMap[ref.name] : ref);
+
+      // Place gate columns left-to-right centered on children, then de-overlap
+      for (let d = 1; d <= maxDepth; d++) {
+        const col = cols[d];
+        const cx = leftPad + d * colGap;
+        col.forEach(g => {
+          g.x = cx;
+          const ys = g.children.map(ch => resolveNode(ch).y);
+          g.y = ys.reduce((a, b) => a + b, 0) / ys.length;
+        });
+        col.sort((a, b) => a.y - b.y);
+        const minGap = 58;
+        for (let i = 1; i < col.length; i++) {
+          if (col[i].y - col[i - 1].y < minGap) col[i].y = col[i - 1].y + minGap;
+        }
+        const overflow = col[col.length - 1].y - (svgH - topPad);
+        if (overflow > 0) col.forEach(g => { g.y -= overflow; });
+        if (col[0].y < topPad) {
+          const shift = topPad - col[0].y;
+          col.forEach(g => { g.y += shift; });
+        }
+      }
+
+      const wiresSvg = [];
+      const labelsSvg = [];
+      const wirePath = (x1, y1, x2, y2, color) => {
+        const mx = (x1 + x2) / 2;
+        return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/>`;
+      };
+
+      gates.forEach(g => {
+        const meta = GATE_META[g.op] || GATE_META.and;
+        const leftX = g.x - gateW / 2;
+        g.children.forEach((rawCh, idx) => {
+          const ch = resolveNode(rawCh);
+          const x1 = ch.kind === 'input' ? ch.x + 22 : ch.x + gateW / 2;
+          const y1 = ch.y;
+          const y2 = g.children.length === 1 ? g.y : (idx === 0 ? g.y - 10 : g.y + 10);
+          wiresSvg.push(wirePath(x1, y1, leftX, y2, ch.kind === 'gate' ? (GATE_META[ch.op]?.stroke || '#64748b') : '#64748b'));
+          if (ch.kind === 'gate') {
+            const lx = (x1 + leftX) / 2;
+            const ly = (y1 + y2) / 2 - 8;
+            labelsSvg.push(`<rect x="${(lx - 13).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="26" height="15" rx="6" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/><text x="${lx.toFixed(1)}" y="${(ly + 1).toFixed(1)}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#475569">${ch.sig}</text>`);
+          }
+        });
+      });
+
+      const outX = rootObj.x + gateW / 2 + 48;
+      wiresSvg.push(wirePath(rootObj.x + gateW / 2, rootObj.y, outX - 20, rootObj.y, GATE_META[rootObj.op]?.stroke || '#4f46e5'));
+
+      const inputsSvg = cols[0].map(inp => `
+        <g>
+          <rect x="${(inp.x - 22).toFixed(1)}" y="${(inp.y - 16).toFixed(1)}" width="44" height="32" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+          <text x="${inp.x.toFixed(1)}" y="${(inp.y + 5).toFixed(1)}" text-anchor="middle" font-size="14" font-weight="800" fill="#1e293b">${inp.name}</text>
+        </g>`).join('');
+
+      const gatesSvg = gates.map(g => {
+        const meta = GATE_META[g.op] || GATE_META.and;
+        const gx = g.x - gateW / 2;
+        const gy = g.y - gateH / 2;
+        return `<g>
+          <rect x="${gx.toFixed(1)}" y="${gy.toFixed(1)}" width="${gateW}" height="${gateH}" rx="12" fill="${meta.fill}" stroke="${meta.stroke}" stroke-width="2.4"/>
+          <text x="${g.x.toFixed(1)}" y="${(g.y + 5).toFixed(1)}" text-anchor="middle" font-size="13.5" font-weight="800" fill="${meta.text}">${meta.label}</text>
+        </g>`;
+      }).join('');
+
+      const outputSvg = `
+        <g>
+          <rect x="${(outX - 20).toFixed(1)}" y="${(rootObj.y - 17).toFixed(1)}" width="40" height="34" rx="11" fill="#eef2ff" stroke="#4f46e5" stroke-width="2.4"/>
+          <text x="${outX.toFixed(1)}" y="${(rootObj.y + 5.5).toFixed(1)}" text-anchor="middle" font-size="15" font-weight="800" fill="#3730a3">Y</text>
+        </g>`;
+
+      const hintSteps = gates.map(g => `${g.sig} = ${formatFormula(g.node, true)}`);
+
+      return {
+        svg: `<svg viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="Логическая схема для расшифровки" style="width:100%;max-height:260px;height:auto;display:block;">${wiresSvg.join('')}${inputsSvg}${gatesSvg}${outputSvg}${labelsSvg.join('')}</svg>`,
+        vars,
+        hintSteps
+      };
+    };
+
+    const currentTrees = pools.map(pool => pick(pool));
+    const inputsVal = ['', '', ''];
+    const solved = [false, false, false];
+    let current = 0;
+
+    el.innerHTML = `
+      <div class="q2-notebook-tabs" role="tablist" aria-label="Задания по расшифровке схем">
+        ${pools.map((_, i) => `<button type="button" role="tab" class="q2-notebook-tab" data-cd-tab="${i}" aria-selected="${i === 0}">Задание ${i + 1} · ${tabMarks[i]}</button>`).join('')}
+      </div>
+      <div data-cd-panel></div>
+    `;
+
+    const tabs = [...el.querySelectorAll('[data-cd-tab]')];
+    const panel = el.querySelector('[data-cd-panel]');
+
+    const render = idx => {
+      current = idx;
+      tabs.forEach((t, i) => {
+        t.setAttribute('aria-selected', String(i === idx));
+        t.classList.toggle('is-active', i === idx);
+        t.classList.toggle('is-done', solved[i]);
+      });
+
+      const tree = currentTrees[idx];
+      const { svg, vars, hintSteps } = renderCircuitSVG(tree);
+      const keys = [...vars, '(', ')', '¬', '∧', '∨', '⊕', '↔'];
+
+      panel.innerHTML = `
+        <div class="q2-cd-card">
+          <div class="q2-cd-top">
+            <span class="q2-cd-badge">Задание ${idx + 1} из 3 · ${tabMarks[idx]}</span>
+            <button type="button" class="q2-btn q2-btn-ghost q2-cd-refresh" data-cd-new title="Сгенерировать другую случайную схему">↻ Другая схема</button>
+          </div>
+          <div class="q2-cd-canvas">${svg}</div>
+          <div class="q2-cd-input-row">
+            <span class="q2-cd-prefix" aria-hidden="true">Y =</span>
+            <input type="text" class="q2-input q2-cd-input" data-cd-input value="${attr(inputsVal[idx])}" placeholder="Запишите выражение, например: (A ∧ ¬B) ∨ C" autocomplete="off" spellcheck="false" aria-label="Логическое выражение для схемы ${idx + 1}">
+          </div>
+          <div class="q2-cd-keypad" role="group" aria-label="Кнопки логических символов">
+            ${keys.map(k => `<button type="button" class="q2-cd-key" data-cd-key="${attr(k)}">${k}</button>`).join('')}
+            <button type="button" class="q2-cd-key q2-cd-key-util" data-cd-back aria-label="Стереть символ">⌫</button>
+            <button type="button" class="q2-cd-key q2-cd-key-util" data-cd-clear>Очистить</button>
+          </div>
+          <div class="q2-cd-actions">
+            <button type="button" class="q2-btn q2-btn-primary" data-cd-check>Проверить</button>
+            <button type="button" class="q2-btn q2-btn-ghost" data-cd-hint>Подсказка по сигналам</button>
+          </div>
+          <div class="q2-cd-hint-box" data-cd-hint-box hidden></div>
+          <div class="q2-feedback" data-cd-feedback></div>
+        </div>
+      `;
+
+      const inp = panel.querySelector('[data-cd-input]');
+      const feedback = panel.querySelector('[data-cd-feedback]');
+      const hintBox = panel.querySelector('[data-cd-hint-box]');
+
+      if (solved[idx]) {
+        feedback.className = 'q2-feedback is-good';
+        feedback.textContent = `Верно! Схема расшифрована: Y = ${formatFormula(tree, true)}.`;
+      }
+
+      const insertAtCursor = str => {
+        const s = inp.selectionStart ?? inp.value.length;
+        const e = inp.selectionEnd ?? inp.value.length;
+        const needSpace = ['∧', '∨', '⊕', '↔'].includes(str);
+        const chunk = needSpace ? ` ${str} ` : str;
+        inp.value = (inp.value.slice(0, s) + chunk + inp.value.slice(e)).replace(/\s{2,}/g, ' ');
+        inputsVal[idx] = inp.value;
+        const nextPos = Math.min(inp.value.length, s + chunk.length);
+        inp.focus();
+        inp.setSelectionRange(nextPos, nextPos);
+      };
+
+      inp.addEventListener('input', () => { inputsVal[idx] = inp.value; });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); checkAnswer(); } });
+
+      panel.querySelectorAll('[data-cd-key]').forEach(btn => {
+        btn.addEventListener('click', () => insertAtCursor(btn.dataset.cdKey));
+      });
+      panel.querySelector('[data-cd-back]').addEventListener('click', () => {
+        const s = inp.selectionStart ?? inp.value.length;
+        const e = inp.selectionEnd ?? inp.value.length;
+        if (s !== e) {
+          inp.value = inp.value.slice(0, s) + inp.value.slice(e);
+          inp.setSelectionRange(s, s);
+        } else if (s > 0) {
+          inp.value = inp.value.slice(0, s - 1) + inp.value.slice(s);
+          inp.setSelectionRange(s - 1, s - 1);
+        }
+        inputsVal[idx] = inp.value;
+        inp.focus();
+      });
+      panel.querySelector('[data-cd-clear]').addEventListener('click', () => {
+        inp.value = '';
+        inputsVal[idx] = '';
+        feedback.className = 'q2-feedback';
+        feedback.textContent = '';
+        inp.focus();
+      });
+
+      panel.querySelector('[data-cd-hint]').addEventListener('click', () => {
+        const intermediates = hintSteps.slice(0, -1);
+        if (!intermediates.length) {
+          hintBox.textContent = 'На схеме один-два элемента: начните с блока прямо перед выходом Y.';
+        } else {
+          hintBox.innerHTML = `<strong>Промежуточные сигналы:</strong> ${intermediates.map(s => `<code>${s}</code>`).join(' · ')}. Теперь запишите выход <code>Y</code>.`;
+        }
+        hintBox.hidden = !hintBox.hidden;
+      });
+
+      panel.querySelector('[data-cd-new]').addEventListener('click', () => {
+        currentTrees[idx] = pick(pools[idx], currentTrees[idx]);
+        inputsVal[idx] = '';
+        solved[idx] = false;
+        render(idx);
+      });
+
+      const checkAnswer = () => {
+        const parsed = parseBoolExpr(inp.value, vars);
+        if (parsed.error) {
+          feedback.className = 'q2-feedback is-bad';
+          feedback.textContent = parsed.error;
+          return;
+        }
+        const total = vars.length === 2 ? 4 : 8;
+        for (let mask = 0; mask < total; mask++) {
+          const A = vars.length === 2 ? (mask >> 1) & 1 : (mask >> 2) & 1;
+          const B = vars.length === 2 ? mask & 1 : (mask >> 1) & 1;
+          const C = vars.length === 2 ? 0 : mask & 1;
+          const expected = logicValue(tree, A, B, C);
+          const got = evalParsed(parsed.ast, A, B, C);
+          if (expected !== got) {
+            const combo = vars.length === 2 ? `A = ${A}, B = ${B}` : `A = ${A}, B = ${B}, C = ${C}`;
+            feedback.className = 'q2-feedback is-bad';
+            feedback.textContent = `Не совпадает при ${combo}: схема даёт ${expected}, а ваше выражение — ${got}. Проверьте скобки и порядок действий.`;
+            return;
+          }
+        }
+        solved[idx] = true;
+        tabs[idx].classList.add('is-done');
+        feedback.className = 'q2-feedback is-good';
+        feedback.textContent = `Верно! Выражение совпадает со схемой на всех ${total} наборах: Y = ${formatFormula(tree, true)}.`;
+      };
+
+      panel.querySelector('[data-cd-check]').addEventListener('click', checkAnswer);
+    };
+
+    tabs.forEach((tab, i) => tab.addEventListener('click', () => render(i)));
+    render(0);
+  };
+
   WIDGETS.circuitDemo = function (el, cfg) {
     if (cfg && cfg.mode === 'threeVarSingle') {
       let a = 1, b = 0, c = 0;
