@@ -9,6 +9,7 @@ from openpyxl.utils.cell import quote_sheetname
 from openpyxl.worksheet.hyperlink import Hyperlink
 
 TASK_TYPE_NAMES = {
+    "adjacency_matrix": "Матрица смежности графа",
     "single_choice": "Один правильный выбор",
     "multi_choice": "Множественный выбор",
     "dropdown": "Выпадающий список",

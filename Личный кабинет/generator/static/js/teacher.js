@@ -795,6 +795,7 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 // 10 типов заданий в редакторе учителя
 const TASK_TYPES = {
   truth_table: "Таблица истинности",
+  adjacency_matrix: "Матрица смежности графа",
   logic_circuit: "Построение логической схемы",
   single_choice: "1. Один правильный выбор",
   multi_choice: "2. Множественный выбор",
@@ -822,7 +823,7 @@ function renderTaskEditorForm() {
   let typeSpecificHtml = "";
 
   // 1 & 2. Single & Multi Choice
-  if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+  if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
     typeSpecificHtml = LogicTasks.keyView(t);
   } else if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
     const isMulti = t.question_type === "multi_choice";
@@ -1209,7 +1210,7 @@ function changeTaskType(newType) {
   if (!activeTask) return;
   activeTask.question_type = newType;
 
-  if (newType === "truth_table" || newType === "logic_circuit") {
+  if (newType === "truth_table" || newType === "logic_circuit" || newType === "adjacency_matrix") {
     Object.assign(activeTask, LogicTasks.defaults(newType));
   } else if (newType === "true_false") {
     activeTask.options = ["Верно", "Неверно"];
@@ -1643,7 +1644,7 @@ function evaluatePreviewAnswers() {
     const key = t.answer_key;
     let earned = 0.0;
 
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       earned = LogicTasks.score(t, ans);
     } else if (t.question_type === "single_choice" || t.question_type === "dropdown") {
       if (ans && String(ans).trim() === String(key).trim()) earned = maxSc;
@@ -1782,7 +1783,7 @@ function renderStudentPreviewContent() {
     let inputHtml = "";
 
     // 1. Single Choice
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => { previewStudentAnswers[t.id] = value; }, "legacy-preview");
     } else if (t.question_type === "single_choice") {
       inputHtml = `<div class="options-list">`;
@@ -2544,7 +2545,7 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
   const qType = t.question_type;
   const studentAns = ans?.answer_parsed;
   const correctKey = t.answer_key;
-  if (qType === 'truth_table' || qType === 'logic_circuit') return LogicTasks.readOnly(qType,studentAns)+LogicTasks.keyView(t);
+  if (qType === 'truth_table' || qType === 'logic_circuit' || qType === 'adjacency_matrix') return LogicTasks.readOnly(qType,studentAns)+LogicTasks.keyView(t);
 
   if (qType === "single_choice" || qType === "dropdown" || qType === "true_false") {
     let options = Array.isArray(t.options) && t.options.length ? [...t.options] : [];

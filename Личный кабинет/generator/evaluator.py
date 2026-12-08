@@ -33,6 +33,10 @@ def evaluate_answer(
     if student_answer is None or student_answer == "":
         return 0.0, True
 
+    if task_type == 'adjacency_matrix':
+        from graph_materials import score_matrix
+        return score_matrix(student_answer, answer_key, max_score), True
+
     if task_type in ("truth_table", "logic_circuit"):
         return score_logic(task_type, student_answer, answer_key, float(max_score)), True
 

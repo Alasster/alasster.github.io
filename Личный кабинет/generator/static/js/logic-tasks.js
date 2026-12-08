@@ -196,5 +196,43 @@
     const labels=['A','B',...Array.from({length:width-1},(_,i)=>`S${i+1}`),'Y'];
     return `<table style="width:100%;text-align:center;border-collapse:collapse"><thead><tr>${labels.map(h=>`<th style="padding:6px">${h}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td>${row[0]}</td><td>${row[1]}</td>${Array.from({length:width},(_,i)=>`<td style="padding:6px">${esc(answer?.[row]?.[i]??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   }
-  window.LogicTasks={render,score,outputs,defaults,keyView,readOnly};
+  const matrixStates = new Map();
+  const labels = ['A','B','C','D'];
+  function matrixView(answer, disabled=false, id='') {
+    return `<table class="adjacency-table"><thead><tr><th></th>${labels.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${labels.map(row=>`<tr><th scope="row">${row}</th>${labels.map((col,i)=>`<td><select data-matrix-id="${esc(id)}" data-row="${row}" data-col="${i}" aria-label="${row} → ${col}" ${disabled?'disabled':''}><option value="">—</option>${['0','1'].map(v=>`<option value="${v}" ${String(answer?.[row]?.[i]??'')===v?'selected':''}>${v}</option>`).join('')}</select></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function graphView(task, answer, onChange, scope) {
+    const id = `${scope}-${task.id||'matrix'}`;
+    matrixStates.set(id,{answer:structuredClone(answer||{}),onChange});
+    let graph;
+    try {graph=JSON.parse(task.options[0]);} catch {return '<p>Не удалось прочитать граф.</p>';}
+    const pos=[[50,45],[310,45],[50,205],[310,205]];
+    const marker=`arrow-${id.replace(/[^a-zA-Z0-9-]/g,'')}`;
+    const edges=graph.edges.map(([a,b])=>{
+      const [x,y]=pos[a], [tx,ty]=pos[b], length=Math.hypot(tx-x,ty-y);
+      const dx=(tx-x)/length, dy=(ty-y)/length;
+      return `<line x1="${x+21*dx}" y1="${y+21*dy}" x2="${tx-24*dx}" y2="${ty-24*dy}" stroke="#728298" stroke-width="2" ${graph.directed?`marker-end="url(#${marker})"`:''}/>`;
+    }).join('');
+    return `<div class="adjacency-layout">${matrixView(answer,scope==='key',id)}<div><p style="text-align:center;font-weight:600">${graph.directed?'Ориентированный':'Неориентированный'} граф</p><svg viewBox="0 0 360 250" role="img" aria-label="Граф с вершинами A, B, C, D"><defs><marker id="${marker}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#728298"/></marker></defs>${edges}${pos.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="19" fill="#fff0e8" stroke="#d9b8a8"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" fill="#513c34">${labels[i]}</text>`).join('')}</svg></div></div>`;
+  }
+  document.addEventListener('change',event=>{
+    const control=event.target;
+    if(!control.matches('select[data-matrix-id]')) return;
+    const state=matrixStates.get(control.dataset.matrixId);
+    if(!state) return;
+    state.answer[control.dataset.row] ||= Array(4).fill('');
+    state.answer[control.dataset.row][Number(control.dataset.col)]=control.value;
+    state.onChange(structuredClone(state.answer));
+  });
+  const matrixScore=(task,answer)=>Math.round(labels.filter(row=>Array.isArray(answer?.[row]) && answer[row].length===4 && answer[row].every((v,i)=>String(v)===String(task.answer_key?.[row]?.[i]))).length * Number(task.max_score||0)/4*100)/100;
+  function matrixDefaults() {
+    return {question_text:'Заполните матрицу смежности. Строка — откуда, столбец — куда. 1 — есть связь, 0 — нет. Петель нет. Для неориентированного графа заполните обе симметричные ячейки.',options:[JSON.stringify({directed:false,edges:[[0,1],[0,2],[1,3],[2,3]]})],answer_key:{A:[0,1,1,0],B:[1,0,0,1],C:[1,0,0,1],D:[0,1,1,0]},max_score:4,check_method:'partial',descriptor:'По 1 баллу за полностью верную строку матрицы, включая диагональ. Максимум 4 балла.'};
+  }
+  window.LogicTasks={
+    render:(t,a,cb,s='exam')=>t.question_type==='adjacency_matrix'?graphView(t,a,cb,s):render(t,a,cb,s),
+    score:(t,a)=>t.question_type==='adjacency_matrix'?matrixScore(t,a):score(t,a),
+    defaults:kind=>kind==='adjacency_matrix'?matrixDefaults():defaults(kind),
+    keyView:t=>t.question_type==='adjacency_matrix'?'<p>Эталон для учителя</p>'+graphView(t,t.answer_key,()=>{},'key'):keyView(t),
+    readOnly:(kind,a)=>kind==='adjacency_matrix'?matrixView(a,true):readOnly(kind,a),outputs
+  };
 })();

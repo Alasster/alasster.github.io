@@ -51,3 +51,11 @@
 .q2-cb-assessment .q2-cb-port.is-active { background:var(--primary,#536dfe); }
 .q2-cb-assessment .q2-cb-layout { padding:10px; margin:-10px; }
 .q2-cb-assessment .q2-cb-actions { margin-top:16px; }
+/* Adjacency matrix task: table first, graph second, stacked on phones. */
+.adjacency-layout {display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:24px;align-items:center;margin:16px 0}
+.adjacency-layout svg {width:100%;max-height:290px}
+.adjacency-table {width:100%;text-align:center;border-spacing:4px;background:#fff;border:1px solid #e0e6ef;border-radius:16px;padding:4px}
+.adjacency-table th {background:#fbefe8;color:#62453b;padding:8px}
+.adjacency-table select {width:100%;min-width:38px;padding:9px 4px;text-align:center;border:1px solid #d5deeb;border-radius:10px;color:#845e50;background:#fff;font:inherit}
+.adjacency-table select:disabled {opacity:1}
+@media(max-width:650px){.adjacency-layout{grid-template-columns:minmax(0,1fr);gap:12px}}

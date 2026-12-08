@@ -781,7 +781,7 @@ function renderTasks() {
     let inputHtml = "";
 
     // 1. Один выбор
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => saveAnswer(t.id, value));
     } else if (t.question_type === "single_choice") {
       inputHtml = `<div class="options-list">`;
@@ -2470,7 +2470,7 @@ function renderStructuredAnswerHtml(value, questionType, isCorrectKey = false, r
   }
 
   // 1. Объекты: Сопоставление, Классификация по группам, Таблица утверждений, Пропуски в тексте
-  if (questionType === 'truth_table' || questionType === 'logic_circuit') return LogicTasks.readOnly(questionType, value);
+  if (questionType === 'truth_table' || questionType === 'logic_circuit' || questionType === 'adjacency_matrix') return LogicTasks.readOnly(questionType, value);
 
   if (value && typeof value === "object" && !Array.isArray(value)) {
     const entries = Object.entries(value);
@@ -2638,6 +2638,7 @@ window.alert = function(msg) {
 };
 
 function initCustomSelect(select) {
+  if (select?.hasAttribute('data-matrix-id')) return;
   if (select?.closest('[data-logic-id]')) return;
   if (!select || select.dataset.customized === "true") return;
   select.dataset.customized = "true";

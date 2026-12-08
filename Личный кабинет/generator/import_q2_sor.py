@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
-IMPORT_NAME = 'sor-q2-2026-v2'
+IMPORT_NAME = 'sor-q2-2026-v3-graph'
 
 
 def load_banks():
@@ -72,6 +72,10 @@ def import_banks(db, teacher_id=None, *, once=False):
             test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:{slug}'))
             exists = db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone()
             if exists:
+                if once:
+                    if slug == '11':
+                        _upgrade_graph_tasks(db, test_id, bank, now)
+                    continue
                 db.execute(
                     'UPDATE tests SET title = ?, variant = ?, has_variants = ?, class_letters_json = ?, instructions = ?, updated_at = ? WHERE id = ?',
                     (
@@ -98,6 +102,8 @@ def import_banks(db, teacher_id=None, *, once=False):
                     results.append((test_id, f'updated title + added {added} v2 tasks'))
                 else:
                     results.append((test_id, f'updated metadata (v2 already has {v2_count} tasks)'))
+                if slug == '11':
+                    _upgrade_graph_tasks(db, test_id, bank, now)
                 continue
             fields = ['title', 'exam_type', 'subject', 'grade_level', 'quarter', 'variant',
                       'has_variants', 'duration_minutes', 'section', 'instructions',
@@ -124,6 +130,22 @@ def import_banks(db, teacher_id=None, *, once=False):
 
 def insert(db, table, record):
     db.execute(f'INSERT INTO {table} ({", ".join(record)}) VALUES ({", ".join("?" for _ in record)})', tuple(record.values()))
+
+
+def _upgrade_graph_tasks(db, test_id, bank, now):
+    """Replace only the two authored task-10 slots; preserve launches and edits."""
+    for task in bank['tasks']:
+        if task['question_type'] != 'adjacency_matrix':
+            continue
+        task_id = str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index'])))
+        row = db.execute('SELECT question_type, question_text FROM tasks WHERE id=?', (task_id,)).fetchone()
+        if row and row[0] == 'group_classification' and row[1] in (
+                'Выберите тип графа по смыслу связи.',
+                'Распределите модели по типу связи.'):
+            db.execute('UPDATE tasks SET question_type=?, question_text=?, options_json=?, answer_key_json=?, max_score=?, descriptor=?, check_method=?, comment_explanation=?, categories_json=? WHERE id=?',
+                       (task['question_type'], task['question_text'], json.dumps(task['options']),
+                        json.dumps(task['answer_key']), task['max_score'], task['descriptor'],
+                        task['check_method'], task['comment_explanation'], '[]', task_id))
 
 
 def import_owner_banks(owner_username):

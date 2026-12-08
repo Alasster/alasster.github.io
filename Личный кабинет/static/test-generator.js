@@ -1652,6 +1652,7 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 
 const TASK_TYPES = {
   truth_table: "Таблица истинности",
+  adjacency_matrix: "Матрица смежности графа",
   logic_circuit: "Построение логической схемы",
   single_choice: "1. Один правильный выбор",
   multi_choice: "2. Множественный выбор",
@@ -1853,7 +1854,7 @@ function renderTaskEditorForm() {
 
   // 1 & 2. Single & Multi Choice
 
-  if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+  if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
     typeSpecificHtml = LogicTasks.keyView(t);
   } else if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
 
@@ -2677,7 +2678,7 @@ function changeTaskType(newType) {
 
   activeTask.question_type = newType;
 
-  if (newType === "truth_table" || newType === "logic_circuit") {
+  if (newType === "truth_table" || newType === "logic_circuit" || newType === "adjacency_matrix") {
     Object.assign(activeTask, LogicTasks.defaults(newType));
   } else if (newType === "true_false") {
     activeTask.options = ["Верно", "Неверно"];
@@ -3983,7 +3984,7 @@ function evaluatePreviewAnswers() {
 
     let earned = 0.0;
 
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       earned = LogicTasks.score(t, ans);
     } else if (t.question_type === "single_choice" || t.question_type === "dropdown") {
 
@@ -4272,7 +4273,7 @@ function renderStudentPreviewContent() {
 
     // 1. Single Choice
 
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit") {
+    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => { previewStudentAnswers[t.id] = value; }, "preview");
     } else if (t.question_type === "single_choice") {
 
@@ -5921,7 +5922,7 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
 
   const correctKey = t.answer_key;
 
-  if (qType === "truth_table" || qType === "logic_circuit") {
+  if (qType === "truth_table" || qType === "logic_circuit" || qType === "adjacency_matrix") {
     return LogicTasks.readOnly(qType, studentAns) + LogicTasks.keyView(t);
   }
 
@@ -7995,6 +7996,8 @@ window.initTestGenerator = async function() {
 // =========================================================================
 
 function initCustomSelect(select) {
+  if (select?.hasAttribute('data-matrix-id')) return;
+  if (select?.hasAttribute('data-matrix-id')) return;
   if (select?.closest('[data-logic-id]')) return;
   if (!select || select.dataset.customized === "true") return;
   select.dataset.customized = "true";
