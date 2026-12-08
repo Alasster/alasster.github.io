@@ -1919,6 +1919,25 @@
     return result;
   }
 
+  function truthTableError(task, rows, columns) {
+    const required = logicColumns(task.ast).slice(0, -1);
+    if (columns.length !== required.length) return `Добавьте все промежуточные столбцы: требуется ${required.length}. Одного столбца Y недостаточно.`;
+    if (columns.some(col => !col.title.trim() || col.vals.length !== rows.length || col.vals.some(v => v !== 0 && v !== 1))) {
+      return 'Подпишите и заполните все строки промежуточных столбцов.';
+    }
+    // Independent branches may be calculated in either order. Match each signal
+    // once, so copies of a correct column cannot replace missing intermediate work.
+    const remaining = required.slice();
+    for (const col of columns) {
+      const match = remaining.findIndex(node => rows.every((r, i) => col.vals[i] === logicValue(node, r.a, r.b, r.c)));
+      if (match < 0) return 'Есть ошибки в промежуточных столбцах. Вычислите отдельный столбец для каждого промежуточного действия формулы.';
+      remaining.splice(match, 1);
+    }
+    if (rows.some(r => r.user !== 0 && r.user !== 1)) return 'Заполните все 8 строк столбца Y.';
+    if (rows.some(r => r.user !== r.ans)) return 'Есть ошибки в столбце Y. Пересчитайте значения.';
+    return '';
+  }
+
   WIDGETS.truthNotebook = function (el, cfg) {
     const varsCount = cfg && cfg.vars === 3 ? 3 : 2;
     const storageKey = varsCount === 3 ? 'q2-9-3-notebook' : 'q2-9-2-notebook';
@@ -2408,7 +2427,7 @@
       ['(¬B ∧ C) ↔ (A ⊕ ¬C)', logicBinary('eq', logicBinary('and', logicNot('B'), 'C'), logicBinary('xor', 'A', logicNot('C')))],
       ['¬((¬A ∧ B) ∨ (A ↔ C))', logicNot(logicBinary('or', logicBinary('and', logicNot('A'), 'B'), logicBinary('eq', 'A', 'C')))]
     ];
-    const ttTasks = ttAsts.map(([expr, ast]) => ({ expr, fn: (a, b, c) => logicValue(ast, a, b, c) }));
+    const ttTasks = ttAsts.map(([expr, ast]) => ({ expr, ast, fn: (a, b, c) => logicValue(ast, a, b, c) }));
 
     const analyzeIdx = (cbSaved && Number.isInteger(cbSaved.analyzeIdx) && cbSaved.analyzeIdx >= 0 && cbSaved.analyzeIdx < analyzePool.length)
       ? cbSaved.analyzeIdx : randInt(analyzePool.length);
@@ -2431,7 +2450,7 @@
       ttRowsState.push({ a, b, c, ans: ttTask.fn(a, b, c), user: (savedVal === 0 || savedVal === 1) ? savedVal : null });
     }
     const ttExtraCols = (cbSaved && Array.isArray(cbSaved.ttExtraCols))
-      ? cbSaved.ttExtraCols.slice(0, 4).map(col => ({
+      ? cbSaved.ttExtraCols.slice(0, logicColumns(ttTask.ast).length - 1).map(col => ({
           title: typeof col?.title === 'string' ? col.title : '',
           vals: Array.isArray(col?.vals) && col.vals.length === 8 ? col.vals.map(v => (v === 0 || v === 1) ? v : null) : Array(8).fill(null)
         }))
@@ -2441,6 +2460,7 @@
     const defaultStates = () => tasks.map(() => ({ gates: [], wires: [], nextId: 1, a: 0, b: 0, c: 0, zoom: 1, ...structuredClone(cfg?.initialState || {}) }));
     const states = (cbSaved && Array.isArray(cbSaved.states) && cbSaved.states.length === tasks.length) ? cbSaved.states : defaultStates();
     const solved = (cbSaved && Array.isArray(cbSaved.solved) && cbSaved.solved.length === tasks.length) ? cbSaved.solved.map(Boolean) : tasks.map(() => false);
+    if (task1Analyze && hasEq && truthTableError(ttTask, ttRowsState, ttExtraCols)) solved[1] = false;
     let current = (cbSaved && Number.isInteger(cbSaved.current) && cbSaved.current >= 0 && cbSaved.current < tasks.length) ? cbSaved.current : 0;
     let pendingFrom = null;
 
@@ -2770,14 +2790,25 @@
         const tt = ttTask;
         const rows = ttRowsState;
         const extraCols = ttExtraCols;
+        const requiredColumns = logicColumns(tt.ast).length - 1;
+        const invalidateTT = () => {
+          solved[1] = false;
+          tabs[1].classList.remove('is-done');
+          const feedback = panel.querySelector('[data-tt-fb]');
+          if (feedback) {
+            feedback.className = 'q2-feedback';
+            feedback.textContent = 'Таблица изменена. Проверьте её ещё раз.';
+          }
+          saveCbSession();
+        };
         const renderTT = () => {
           panel.innerHTML = `
             <div class="q2-cb-formula"><div class="q2-math-display" role="math">${esc(tt.expr)}</div></div>
             <div class="q2-cb-analyze">
               <div class="q2-cb-analyze-step">
                 <div class="q2-cb-analyze-head">
-                  <h4>2. Заполните таблицу истинности (нажмите на 0/1 в столбце Y):</h4>
-                  <button type="button" class="q2-btn q2-btn-sm" data-tt-addcol>+ Добавить столбец</button>
+                  <h4>2. Добавьте и заполните промежуточные столбцы (${requiredColumns}), затем столбец Y:</h4>
+                  <button type="button" class="q2-btn q2-btn-sm" data-tt-addcol ${extraCols.length >= requiredColumns ? 'disabled' : ''}>+ Добавить столбец</button>
                 </div>
                 <div style="overflow-x:auto;">
                   <table class="q2-table" style="min-width:420px;margin:0 auto;">
@@ -2800,42 +2831,41 @@
             fb.textContent = 'Отлично! Вся таблица истинности заполнена верно. (+3 балла)';
           }
           panel.querySelector('[data-tt-addcol]').addEventListener('click', () => {
-            if (extraCols.length >= 4) return;
+            if (extraCols.length >= requiredColumns) return;
             extraCols.push({ title: '', vals: Array(8).fill(null) });
-            saveCbSession();
+            invalidateTT();
             renderTT();
           });
           panel.querySelectorAll('[data-tt-cname]').forEach(inp => inp.addEventListener('input', () => {
             extraCols[Number(inp.dataset.ttCname)].title = inp.value;
-            saveCbSession();
+            invalidateTT();
           }));
           panel.querySelectorAll('[data-tt-cdel]').forEach(b => b.addEventListener('click', () => {
             extraCols.splice(Number(b.dataset.ttCdel), 1);
-            saveCbSession();
+            invalidateTT();
             renderTT();
           }));
           panel.querySelectorAll('[data-tt-ecell]').forEach(b => b.addEventListener('click', () => {
             const [ci, ri] = b.dataset.ttEcell.split(':').map(Number);
             const cur = extraCols[ci].vals[ri];
             extraCols[ci].vals[ri] = cur === null ? 0 : (cur === 0 ? 1 : 0);
-            saveCbSession();
+            invalidateTT();
             renderTT();
           }));
           panel.querySelectorAll('[data-tt-row]').forEach(b => b.addEventListener('click', () => {
             const r = rows[Number(b.dataset.ttRow)];
             r.user = r.user === null ? 0 : (r.user === 0 ? 1 : 0);
-            saveCbSession();
+            invalidateTT();
             renderTT();
           }));
           panel.querySelector('[data-tt-check]').addEventListener('click', () => {
-            const allFilled = rows.every(r => r.user !== null);
-            const allOk = allFilled && rows.every(r => r.user === r.ans);
-            if (!allFilled) {
+            const error = truthTableError(tt, rows, extraCols);
+            if (error) {
+              solved[1] = false;
+              tabs[1].classList.remove('is-done');
               fb.className = 'q2-feedback is-bad';
-              fb.textContent = 'Заполните все 8 строк столбца Y.';
-            } else if (!allOk) {
-              fb.className = 'q2-feedback is-bad';
-              fb.textContent = 'Есть ошибки в таблице. Пересчитайте значения.';
+              fb.textContent = error;
+              saveCbSession();
             } else {
               fb.className = 'q2-feedback is-good';
               fb.textContent = 'Отлично! Вся таблица истинности заполнена верно. (+3 балла)';
