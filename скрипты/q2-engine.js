@@ -3861,7 +3861,6 @@
             <svg class="lf-svg" data-lf="wires" aria-label="Провода"></svg>
             <svg class="lf-svg" data-lf="preview" aria-hidden="true"></svg>
             <div data-lf="nodes"></div>
-            <div class="lf-tag">LOGIC FLOW / ЛАБОРАТОРИЯ СИГНАЛОВ</div>
           </div>
         </div>
         <div class="lf-palette" data-lf="palette"></div>
