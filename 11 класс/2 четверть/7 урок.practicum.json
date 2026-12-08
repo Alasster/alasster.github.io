@@ -7,17 +7,26 @@
   "interface_language": "ru",
   "content_language": "ru",
   "learning_objectives": [
-    {"id": "practice-graph-dictionary", "text": "Построить граф по заданным вершинам и рёбрам, самостоятельно создать словарь соседей Python, вывести все вершины, соседей и степени."}
+    {
+      "id": "practice-graph-dictionary",
+      "text": "Построить граф по заданным вершинам и рёбрам, самостоятельно создать словарь соседей Python, вывести все вершины, соседей и степени."
+    }
   ],
   "objective_source": "teacher_text",
-  "task_ids": ["draw-graph", "dictionary-vertices", "all-neighbors", "print-neighbors", "print-degrees"],
+  "task_ids": [
+    "draw-graph",
+    "dictionary-vertices",
+    "all-neighbors",
+    "print-neighbors",
+    "print-degrees"
+  ],
   "scoring": "feedback_only",
-  "scope": "Teacher-requested individual classwork. Drawing self-check covers two units; teacher checks the Python file/output for the other eight. Total ten for the lesson, separate from SOR. This is foundational graph representation practice, not a claim that BFS/DFS efficiency analysis has been assessed.",
-  "model": "Generated simple connected undirected graph with 6-8 labelled vertices and n+2 to n+4 edges (8-12 edges overall). Seed persists per browser. Canvas starts empty. No loops or duplicate edges. The Python hint creates a dictionary, initializes two vertices and adds only the first assigned edge in both directions; no full solution or output loops are shown.",
+  "scope": "Single practical slide after unchanged SOR: editor and all Python tasks visible together. Exactly three controls: add vertices, connect, undo. Ten lesson units are separate from SOR; teacher checks the eight Python units.",
+  "model": "Simple undirected graph with 6-8 vertices and 4-6 edges. Disconnected and isolated vertices are allowed; their degree is zero and they still need dictionary entries. Five-line Python hint shows only the first edge. No full solution or output loops.",
   "browser_checks": {
     "status": "checked",
-    "environment": "Headless Chrome on Windows, viewports 1440x1100 and 390x1100; local page and assets; touch taps for blank-canvas placement on the narrow viewport.",
-    "evidence": "скрипты/tests/test_graph_drawing.py: generation of 900 tasks; pointer/touch placement; edge creation; loop/duplicate rejection; extra edge grading; dragging with connected edges; reload persistence; SVG download; no horizontal overflow; minimal Python hint; unchanged original second slide.",
+    "environment": "Headless Chrome on Windows, viewports 1366x768 and 390x900; local page/assets.",
+    "evidence": "скрипты/tests/test_graph_drawing.py: 900 generated variants, exactly three controls, all tasks on one slide, fits viewport 1366x768, drawing/connecting, undo edge and drag, reload persistence, partial Python hint, unchanged SOR slide, no horizontal overflow at 390px.",
     "limits": "No authenticated live browser or physical phone/classroom trial. Twenty-minute classroom pacing is an estimate."
   }
 }
