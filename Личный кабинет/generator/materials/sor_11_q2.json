@@ -1,5 +1,5 @@
 {
-  "title": "СОР · 2 четверть · 11 · банк 20 заданий",
+  "title": "Суммативная работа за раздел «Теория графов. Представление графа в Python»",
   "exam_type": "СОР",
   "subject": "Информатика",
   "grade_level": "11",
@@ -13,13 +13,13 @@
     "Ж"
   ],
   "quarter": 2,
-  "variant": "1",
-  "has_variants": false,
+  "variant": "1,2",
+  "has_variants": true,
   "duration_minutes": 20,
   "section": "Теория графов. Представление графа в Python",
   "learning_objectives": "Урок 1. 11.2.1.1: Описывать объекты и связи между ними с помощью графов.\nУрок 2. 11.2.1.1: Различать ориентированные и взвешенные графы и использовать их для моделирования.\nУрок 3. 11.2.2.3: Применять алгоритмы обхода графов для нахождения кратчайшего пути в прикладных задачах (маршрутизация, логистика).\nУрок 4. 11.2.2.3: Применять алгоритмы обхода графов для нахождения кратчайшего пути в прикладных задачах (маршрутизация, логистика).",
   "assessment_criteria": "Проверяемые действия и баллы указаны в дескрипторах карточек.",
-  "instructions": "20 минут. Итоговая работа — 10 баллов. Банк из 20 заданий по 1 баллу для отбора учителем: перед запуском оставьте задания на сумму 10 баллов. Рекомендуемый набор: 1, 3, 4, 6, 8, 12, 14, 16, 19, 20.",
+  "instructions": "В каждом варианте — 20 заданий для отбора учителем. Время выполнения выбранной работы — 20 минут, максимум — 10 баллов. Перед запуском оставьте в каждом варианте задания на сумму 10 баллов. Рекомендуемые номера внутри каждого варианта: 1, 3, 4, 6, 8, 12, 14, 16, 19, 20.",
   "target_score": 10,
   "recommended_task_numbers": [
     1,
@@ -400,6 +400,366 @@
       "descriptor": "Урок 4. Восстанавливает рёбра — 1 балл.",
       "comment_explanation": "Ответ: [\"AB\", \"AC\", \"BD\"]",
       "order_index": 20
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "В графе авиасообщения вершины обозначают города. Что обозначают рёбра?",
+      "answer_key": "Прямые авиарейсы между городами",
+      "options": [
+        "Названия городов",
+        "Прямые авиарейсы между городами",
+        "Число жителей",
+        "Только номера аэропортов"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Определяет связи модели — 1 балл.",
+      "comment_explanation": "Ответ: \"Прямые авиарейсы между городами\"",
+      "order_index": 21
+    },
+    {
+      "question_type": "matching",
+      "question_text": "Сопоставьте описание и термин.",
+      "answer_key": {
+        "Объект, обозначенный точкой": "Вершина",
+        "Связь двух объектов": "Ребро",
+        "Количество рёбер у вершины": "Степень вершины",
+        "Объект без связей": "Изолированная вершина"
+      },
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Использует терминологию. Балл = число верных элементов / 4 (максимум 1).",
+      "comment_explanation": "Ответ: {\"Объект, обозначенный точкой\": \"Вершина\", \"Связь двух объектов\": \"Ребро\", \"Количество рёбер у вершины\": \"Степень вершины\", \"Объект без связей\": \"Изолированная вершина\"}",
+      "order_index": 22
+    },
+    {
+      "question_type": "number",
+      "question_text": "Неориентированный граф без петель задан рёбрами AB, BC, BD, BE, CD. Найдите степень B.",
+      "answer_key": 4,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Считает рёбра у вершины — 1 балл.",
+      "comment_explanation": "Ответ: 4",
+      "order_index": 23
+    },
+    {
+      "question_type": "number",
+      "question_text": "В неориентированном графе без петель 8 рёбер. Найдите сумму степеней всех вершин.",
+      "answer_key": 16,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Применяет лемму о рукопожатиях — 1 балл.",
+      "comment_explanation": "Ответ: 16",
+      "order_index": 24
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "Сумма степеней вершин неориентированного графа без петель всегда чётная.",
+      "answer_key": "Верно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Проверяет чётность суммы — 1 балл.",
+      "comment_explanation": "Ответ: \"Верно\"",
+      "order_index": 25
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Какая модель подходит для двусторонних дорог с указанным расстоянием между городами?",
+      "answer_key": "Неориентированный взвешенный",
+      "options": [
+        "Ориентированный невзвешенный",
+        "Неориентированный взвешенный",
+        "Ориентированный взвешенный",
+        "Неориентированный невзвешенный"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Выбирает модель дорог — 1 балл.",
+      "comment_explanation": "Ответ: \"Неориентированный взвешенный\"",
+      "order_index": 26
+    },
+    {
+      "question_type": "multi_choice",
+      "question_text": "Выберите величины, которые могут служить весами рёбер сети доставки.",
+      "answer_key": [
+        "Длина дороги в километрах",
+        "Время доставки в минутах",
+        "Стоимость перевозки в тенге"
+      ],
+      "options": [
+        "Длина дороги в километрах",
+        "Название склада",
+        "Время доставки в минутах",
+        "Стоимость перевозки в тенге"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Интерпретирует вес — 1 балл.",
+      "comment_explanation": "Ответ: [\"Длина дороги в километрах\", \"Время доставки в минутах\", \"Стоимость перевозки в тенге\"]",
+      "order_index": 27
+    },
+    {
+      "question_type": "number",
+      "question_text": "На маршруте P → Q → R → S время проезда участков равно 5, 6 и 4 минуты. Найдите общее время.",
+      "answer_key": 15,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Суммирует веса маршрута — 1 балл.",
+      "comment_explanation": "Ответ: 15",
+      "order_index": 28
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "Если в ориентированном графе есть дуга P → Q, обратная дуга Q → P может отсутствовать.",
+      "answer_key": "Верно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Учитывает направление — 1 балл.",
+      "comment_explanation": "Ответ: \"Верно\"",
+      "order_index": 29
+    },
+    {
+      "question_type": "group_classification",
+      "question_text": "Распределите модели по типу связи.",
+      "answer_key": {
+        "Взаимное знакомство людей": "Неориентированный",
+        "Кабельное соединение устройств с обменом в обе стороны": "Неориентированный",
+        "Ссылка с одной веб-страницы на другую": "Ориентированный",
+        "Передача посылки от отправителя получателю": "Ориентированный"
+      },
+      "options": [
+        "Взаимное знакомство людей",
+        "Кабельное соединение устройств с обменом в обе стороны",
+        "Ссылка с одной веб-страницы на другую",
+        "Передача посылки от отправителя получателю"
+      ],
+      "categories": [
+        "Неориентированный",
+        "Ориентированный"
+      ],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Различает направленные связи. Балл = число верных элементов / 4 (максимум 1).",
+      "comment_explanation": "Ответ: {\"Взаимное знакомство людей\": \"Неориентированный\", \"Кабельное соединение устройств с обменом в обе стороны\": \"Неориентированный\", \"Ссылка с одной веб-страницы на другую\": \"Ориентированный\", \"Передача посылки от отправителя получателю\": \"Ориентированный\"}",
+      "order_index": 30
+    },
+    {
+      "question_type": "number",
+      "question_text": "В графе 6 вершин. Сколько ячеек в его матрице смежности?",
+      "answer_key": 36,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Вычисляет размер матрицы — 1 балл.",
+      "comment_explanation": "Ответ: 36",
+      "order_index": 31
+    },
+    {
+      "question_type": "dropdown",
+      "question_text": "В матрице смежности 0/1 значение 0 в строке P и столбце Q означает: _____.",
+      "answer_key": "Нет связи из P в Q",
+      "options": [
+        "Есть связь из P в Q",
+        "Нет связи из P в Q",
+        "В графе нет вершины P",
+        "Вес любой связи равен 0"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Читает элемент матрицы — 1 балл.",
+      "comment_explanation": "Ответ: \"Нет связи из P в Q\"",
+      "order_index": 32
+    },
+    {
+      "question_type": "number",
+      "question_text": "В неориентированном графе без петель строка B матрицы равна [1, 0, 1, 1, 1]. Найдите степень B.",
+      "answer_key": 4,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Находит степень по матрице — 1 балл.",
+      "comment_explanation": "Ответ: 4",
+      "order_index": 33
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Вершины P, Q, R; неориентированные рёбра PQ и PR, петель нет. Выберите строку P матрицы в порядке P, Q, R.",
+      "answer_key": "0 1 1",
+      "options": [
+        "1 0 1",
+        "1 1 0",
+        "0 1 1",
+        "0 0 1"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Строит строку матрицы — 1 балл.",
+      "comment_explanation": "Ответ: \"0 1 1\"",
+      "order_index": 34
+    },
+    {
+      "question_type": "short_text",
+      "question_text": "В матрице смежности неориентированного графа a[1][3] = 0. Чему равно a[3][1]?",
+      "answer_key": [
+        "0"
+      ],
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Использует симметрию — 1 балл.",
+      "comment_explanation": "Ответ: [\"0\"]",
+      "order_index": 35
+    },
+    {
+      "question_type": "number",
+      "question_text": "Что выведет код?\ngraph = {\"P\": [\"Q\", \"R\", \"S\"], \"Q\": [\"P\"], \"R\": [\"P\"], \"S\": [\"P\"]}\nprint(len(graph[\"P\"]))",
+      "answer_key": 3,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Читает список соседей — 1 балл.",
+      "comment_explanation": "Ответ: 3",
+      "order_index": 36
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Введена строка Q R S. Что вернёт input().split()?",
+      "answer_key": "[\"Q\", \"R\", \"S\"]",
+      "options": [
+        "[\"QRS\"]",
+        "\"Q R S\"",
+        "[\"Q\", \"R\", \"S\"]",
+        "3"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Преобразует ввод — 1 балл.",
+      "comment_explanation": "Ответ: \"[\\\"Q\\\", \\\"R\\\", \\\"S\\\"]\"",
+      "order_index": 37
+    },
+    {
+      "question_type": "ordering",
+      "question_text": "Словарь graph уже создан. Сначала вводят название вершины, затем строку соседей. Восстановите порядок.",
+      "answer_key": [
+        "Прочитать name = input()",
+        "Прочитать links = input().split()",
+        "Выполнить graph[name] = links",
+        "Вывести len(graph[name])"
+      ],
+      "options": [
+        "Прочитать links = input().split()",
+        "Выполнить graph[name] = links",
+        "Вывести len(graph[name])",
+        "Прочитать name = input()"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Восстанавливает последовательность ввода — 1 балл.",
+      "comment_explanation": "Ответ: [\"Прочитать name = input()\", \"Прочитать links = input().split()\", \"Выполнить graph[name] = links\", \"Вывести len(graph[name])\"]",
+      "order_index": 38
+    },
+    {
+      "question_type": "text_manual",
+      "question_text": "В неориентированный граф добавили ребро P—Q строкой graph[\"Q\"].append(\"P\"). Списки обеих вершин уже созданы. Добавьте недостающую строку и объясните.",
+      "answer_key": "graph[\"P\"].append(\"Q\"). Неориентированное ребро должно быть записано у обоих концов.",
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Дополняет хранение ребра и объясняет взаимность. 0,5 балла за верное исправление; 0,5 за объяснение.",
+      "comment_explanation": "Ответ: \"graph[\\\"P\\\"].append(\\\"Q\\\"). Неориентированное ребро должно быть записано у обоих концов.\"",
+      "order_index": 39
+    },
+    {
+      "question_type": "multi_choice",
+      "question_text": "Неориентированный граф задан списками: P: [Q, S]; Q: [P]; R: [S]; S: [P, R]. Выберите все рёбра.",
+      "answer_key": [
+        "PQ",
+        "PS",
+        "RS"
+      ],
+      "options": [
+        "PQ",
+        "PR",
+        "PS",
+        "QR",
+        "RS"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Восстанавливает рёбра — 1 балл.",
+      "comment_explanation": "Ответ: [\"PQ\", \"PS\", \"RS\"]",
+      "order_index": 40
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "title": "СОР · 2 четверть · 10 ЕМН · банк 20 заданий",
+  "title": "Суммативная работа за раздел «Рекурсия. Введение в сортировку»",
   "exam_type": "СОР",
   "subject": "Информатика",
   "grade_level": "10 ЕМН",
@@ -9,13 +9,13 @@
     "Е"
   ],
   "quarter": 2,
-  "variant": "1",
-  "has_variants": false,
+  "variant": "1,2",
+  "has_variants": true,
   "duration_minutes": 20,
   "section": "Рекурсия. Введение в сортировку",
   "learning_objectives": "Урок 1. 10.2.1.1: Вспомнить функции Python и научиться находить в рекурсии шаг и условие остановки.\nУрок 2. 10.2.1.1: Выделять базу и рекурсивный шаг в рекурсивной функции.\nУрок 3. 10.2.1.1: Понять принцип работы стека вызовов LIFO, научиться анализировать прямой и обратный ход и управлять глубиной рекурсии.\nУрок 4. 10.2.1.1: Освоить классические математические рекуррентные алгоритмы, понять структуру дерева рекурсии и ветвление вызовов.\nУрок 5. 10.2.1.1: Освоить декомпозицию целых чисел в рекурсии, научиться вычислять сумму цифр и переводить числа в двоичную систему счисления.\nУрок 6. 10.2.1.1: Научиться применять рекурсию к строкам и спискам через срезы [0] и [1:], решать задачи на поиск и симметрию.\nУрок 7. 10.2.1.1: Сравнить циклы и рекурсию по времени и памяти, научиться транслировать циклы в рекурсию и выбирать лучший инструмент.\nУрок 8. 10.2.1.1: Закрепить навыки работы с рекурсией: выполнять трассировку, вычислять значения функций и проверять программы в Python.\nУрок 9. 10.2.2.1: 10.2.2.1 объяснять принцип работы алгоритмов сортировки сравнивая их эффективность.\nУрок 10. 10.2.2.1: Объяснять принцип пузырьковой сортировки и выполнять её по шагам.",
   "assessment_criteria": "Проверяемые действия и баллы указаны в дескрипторах карточек.",
-  "instructions": "20 минут. Итоговая работа — 10 баллов. Банк из 20 заданий по 1 баллу для отбора учителем: перед запуском оставьте задания на сумму 10 баллов. Рекомендуемый набор: 1, 3, 6, 8, 10, 12, 15, 16, 17, 19.",
+  "instructions": "В каждом варианте — 20 заданий для отбора учителем. Время выполнения выбранной работы — 20 минут, максимум — 10 баллов. Перед запуском оставьте в каждом варианте задания на сумму 10 баллов. Рекомендуемые номера внутри каждого варианта: 1, 3, 6, 8, 10, 12, 15, 16, 17, 19.",
   "target_score": 10,
   "recommended_task_numbers": [
     1,
@@ -394,6 +394,357 @@
       "descriptor": "Урок 10. Определяет число сравнений — 1 балл.",
       "comment_explanation": "Ответ: 5",
       "order_index": 20
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Какой вызов делает функцию f рекурсивной?",
+      "answer_key": "Вызов f внутри тела f",
+      "options": [
+        "Вызов print внутри f",
+        "Вызов f внутри тела f",
+        "Вызов len внутри f",
+        "Вызов f только из основной программы"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Распознаёт рекурсию — 1 балл.",
+      "comment_explanation": "Ответ: \"Вызов f внутри тела f\"",
+      "order_index": 21
+    },
+    {
+      "question_type": "matching",
+      "question_text": "Сопоставьте действие с понятием.",
+      "answer_key": {
+        "Остановить дальнейшие вызовы при n == 0": "Базовый случай",
+        "Вызвать функцию с n - 1": "Рекурсивный шаг",
+        "Сохранить ожидающий вызов и его данные": "Стек вызовов",
+        "Передать вычисленное значение вызывающей функции": "return"
+      },
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 1–3. Объясняет элементы рекурсии. Балл = число верных элементов / 4 (максимум 1).",
+      "comment_explanation": "Ответ: {\"Остановить дальнейшие вызовы при n == 0\": \"Базовый случай\", \"Вызвать функцию с n - 1\": \"Рекурсивный шаг\", \"Сохранить ожидающий вызов и его данные\": \"Стек вызовов\", \"Передать вычисленное значение вызывающей функции\": \"return\"}",
+      "order_index": 22
+    },
+    {
+      "question_type": "number",
+      "question_text": "Чему равно fact(5)?\ndef fact(n):\n    if n == 0:\n        return 1\n    return n * fact(n - 1)",
+      "answer_key": 120,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Вычисляет факториал — 1 балл.",
+      "comment_explanation": "Ответ: 120",
+      "order_index": 23
+    },
+    {
+      "question_type": "short_text",
+      "question_text": "Заполните базовый результат суммы от 1 до n:\ndef s(n):\n    if n == 0:\n        return _____\n    return n + s(n - 1)",
+      "answer_key": [
+        "0"
+      ],
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Определяет базовый результат суммы — 1 балл.",
+      "comment_explanation": "Ответ: [\"0\"]",
+      "order_index": 24
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "При рекурсии исходный вызов всегда завершается раньше всех вызовов, которые он породил.",
+      "answer_key": "Неверно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Объясняет LIFO — 1 балл.",
+      "comment_explanation": "Ответ: \"Неверно\"",
+      "order_index": 25
+    },
+    {
+      "question_type": "ordering",
+      "question_text": "Функция g(n) при n > 1 вызывает g(n - 1); g(1) сразу возвращает значение. Вызвана g(4). Расположите возвраты.",
+      "answer_key": [
+        "Возврат из g(1)",
+        "Возврат из g(2)",
+        "Возврат из g(3)",
+        "Возврат из g(4)"
+      ],
+      "options": [
+        "Возврат из g(2)",
+        "Возврат из g(3)",
+        "Возврат из g(4)",
+        "Возврат из g(1)"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Прослеживает обратный ход — 1 балл.",
+      "comment_explanation": "Ответ: [\"Возврат из g(1)\", \"Возврат из g(2)\", \"Возврат из g(3)\", \"Возврат из g(4)\"]",
+      "order_index": 26
+    },
+    {
+      "question_type": "number",
+      "question_text": "Сколько вызовов g будет при g(4), включая исходный и базовый?\ndef g(n):\n    if n == 0:\n        return 0\n    return 1 + g(n - 1)",
+      "answer_key": 5,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Учитывает базовый вызов — 1 балл.",
+      "comment_explanation": "Ответ: 5",
+      "order_index": 27
+    },
+    {
+      "question_type": "number",
+      "question_text": "Дано fib(0)=0, fib(1)=1, fib(n)=fib(n-1)+fib(n-2). Найдите fib(7).",
+      "answer_key": 13,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Вычисляет число Фибоначчи — 1 балл.",
+      "comment_explanation": "Ответ: 13",
+      "order_index": 28
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Что повторно вычисляется в наивном дереве вызовов fib(5), если fib(n)=fib(n-1)+fib(n-2)?",
+      "answer_key": "Значения функций для одинаковых аргументов",
+      "options": [
+        "Только fib(5)",
+        "Значения функций для одинаковых аргументов",
+        "Только имя функции",
+        "Ни одно значение"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Объясняет повторные вычисления — 1 балл.",
+      "comment_explanation": "Ответ: \"Значения функций для одинаковых аргументов\"",
+      "order_index": 29
+    },
+    {
+      "question_type": "number",
+      "question_text": "Найдите digit_sum(608).\ndef digit_sum(n):\n    if n < 10:\n        return n\n    return n % 10 + digit_sum(n // 10)",
+      "answer_key": 14,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 5. Вычисляет сумму цифр — 1 балл.",
+      "comment_explanation": "Ответ: 14",
+      "order_index": 30
+    },
+    {
+      "question_type": "short_text",
+      "question_text": "Запишите двоичную запись числа 11 без префикса 0b и пробелов.",
+      "answer_key": [
+        "1011"
+      ],
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 5. Получает двоичную запись — 1 балл.",
+      "comment_explanation": "Ответ: [\"1011\"]",
+      "order_index": 31
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Что вернёт rev(\"дом\")?\ndef rev(s):\n    if len(s) <= 1:\n        return s\n    return rev(s[1:]) + s[0]",
+      "answer_key": "мод",
+      "options": [
+        "дом",
+        "одм",
+        "мод",
+        "дмо"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 6. Прослеживает разворот строки — 1 балл.",
+      "comment_explanation": "Ответ: \"мод\"",
+      "order_index": 32
+    },
+    {
+      "question_type": "multi_choice",
+      "question_text": "Выберите все палиндромы. Все буквы строчные, пробелов нет.",
+      "answer_key": [
+        "шалаш",
+        "довод"
+      ],
+      "options": [
+        "шалаш",
+        "список",
+        "довод",
+        "код"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 6. Проверяет симметрию — 1 балл.",
+      "comment_explanation": "Ответ: [\"шалаш\", \"довод\"]",
+      "order_index": 33
+    },
+    {
+      "question_type": "group_classification",
+      "question_text": "Для рекурсивной суммы элементов списка определите роль фрагментов.",
+      "answer_key": {
+        "if not a: return 0": "Базовый случай",
+        "if len(a) == 0: return 0": "Базовый случай",
+        "return a[0] + s(a[1:])": "Рекурсивный шаг",
+        "return s(a[1:]) + a[0]": "Рекурсивный шаг"
+      },
+      "options": [
+        "if not a: return 0",
+        "if len(a) == 0: return 0",
+        "return a[0] + s(a[1:])",
+        "return s(a[1:]) + a[0]"
+      ],
+      "categories": [
+        "Базовый случай",
+        "Рекурсивный шаг"
+      ],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 2, 7. Различает базу и шаг обработки списка. Балл = число верных элементов / 4 (максимум 1).",
+      "comment_explanation": "Ответ: {\"if not a: return 0\": \"Базовый случай\", \"if len(a) == 0: return 0\": \"Базовый случай\", \"return a[0] + s(a[1:])\": \"Рекурсивный шаг\", \"return s(a[1:]) + a[0]\": \"Рекурсивный шаг\"}",
+      "order_index": 34
+    },
+    {
+      "question_type": "text_manual",
+      "question_text": "Функция должна возвращать сумму от 1 до n при n ≥ 0. Исправьте последнюю строку и объясните ошибку:\ndef total(n):\n    if n == 0:\n        return 0\n    return n + total(n)",
+      "answer_key": "return n + total(n - 1). При total(n) аргумент не меняется и база не достигается; уменьшение на 1 обеспечивает завершение.",
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 7–8. Исправляет шаг и объясняет завершение. 0,5 балла за верное исправление; 0,5 за объяснение.",
+      "comment_explanation": "Ответ: \"return n + total(n - 1). При total(n) аргумент не меняется и база не достигается; уменьшение на 1 обеспечивает завершение.\"",
+      "order_index": 35
+    },
+    {
+      "question_type": "number",
+      "question_text": "Что выведет код?\ndef count(a):\n    if not a:\n        return 0\n    return 1 + count(a[1:])\nprint(count([9, 2, 0, 6]))",
+      "answer_key": 4,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 8. Трассирует обработку списка — 1 балл.",
+      "comment_explanation": "Ответ: 4",
+      "order_index": 36
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "После a.sort() переменная a по-прежнему содержит список с исходным порядком элементов, даже если он был неотсортированным.",
+      "answer_key": "Неверно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 9. Различает способы сортировки — 1 балл.",
+      "comment_explanation": "Ответ: \"Неверно\"",
+      "order_index": 37
+    },
+    {
+      "question_type": "dropdown",
+      "question_text": "Чтобы получить новый список по возрастанию: sorted(a, reverse=_____)",
+      "answer_key": "False",
+      "options": [
+        "True",
+        "None",
+        "False",
+        "1"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 9. Выбирает направление — 1 балл.",
+      "comment_explanation": "Ответ: \"False\"",
+      "order_index": 38
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Выполните один проход пузырька слева направо по [7, 3, 6, 2] с обменом при левом > правого.",
+      "answer_key": "[3, 6, 2, 7]",
+      "options": [
+        "[2, 3, 6, 7]",
+        "[3, 7, 2, 6]",
+        "[3, 6, 2, 7]",
+        "[7, 6, 3, 2]"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 10. Выполняет проход пузырька — 1 балл.",
+      "comment_explanation": "Ответ: \"[3, 6, 2, 7]\"",
+      "order_index": 39
+    },
+    {
+      "question_type": "number",
+      "question_text": "Сколько сравнений соседних элементов выполняется в первом проходе пузырька for j in range(n - 1) при n = 8?",
+      "answer_key": 7,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "2",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 10. Определяет число сравнений — 1 балл.",
+      "comment_explanation": "Ответ: 7",
+      "order_index": 40
     }
   ]
 }
