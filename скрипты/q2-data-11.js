@@ -1781,7 +1781,7 @@ Q2.add('11-q2-3', {
                 t: 'code',
                 title: 'routes.py · основа прошлого урока',
                 copyable: true,
-                code: 'from collections import deque  # очередь для BFS\n\n# ЗДЕСЬ наберите функцию BFS с 6-го слайда:\n# от def bfs(graph, start): до return dist, parent.\n# Строки graph = {...} и print(bfs(...)) НЕ переносите.\n\nvertices = input("Вершины через пробел: ").split()\ngraph = {}  # вершина → список соседей\nfor vertex in vertices:\n    graph[vertex] = []\n\nm = int(input("Число рёбер: "))\nfor i in range(m):\n    u, v = input("Две вершины ребра: ").split()\n    graph[u].append(v)  # связь u → v\n    graph[v].append(u)  # обратная связь v → u\n\nprint("Связи графа:")\nfor vertex in graph:\n    print(vertex, ":", *graph[vertex])\n\n# После вывода связей наберите вызов BFS и вывод пути.'
+                code: 'from collections import deque  # очередь для BFS\n\n# ЗДЕСЬ наберите функцию BFS с 6-го слайда:\n# от def bfs(graph, start): до return dist, parent.\n# Строки graph = {...} и print(bfs(...)) НЕ переносите.\n\nvertices = input("Вершины через пробел: ").split()\ngraph = {}  # вершина → список соседей\nfor vertex in vertices:\n    graph[vertex] = []\n\nm = int(input("Число рёбер: "))\nfor i in range(m):\n    u, v = input("Две вершины ребра: ").split()\n    graph[u].append(v)  # связь u → v\n    graph[v].append(u)  # обратная связь v → u\n\nprint("Связи графа:")\nfor vertex in graph:\n    print(vertex, ":", *graph[vertex])\n\nstart = input("Стартовая вершина: ")\nfinish = input("Конечная вершина: ")\ndist, parent = bfs(graph, start)\n\n# Ниже наберите вывод пути из подсказки.'
               },
               {
                 t: 'code',
@@ -1802,7 +1802,7 @@ Q2.add('11-q2-3', {
               {
                 t: 'code',
                 title: 'Подсказка к заданию 3 · наберите вручную',
-                code: 'path = []  # сюда соберём маршрут\nvertex = "F"  # конечная вершина\nwhile vertex is not None:  # идём назад до старта\n    path.append(vertex)  # добавляем вершину в путь\n    vertex = parent[vertex]  # откуда мы в неё пришли\npath.reverse()  # разворачиваем: теперь от A к F\nprint("Маршрут:", " → ".join(path))\nprint("Переходов:", dist["F"])'
+                code: 'path = []  # сюда соберём маршрут\nvertex = finish  # конечная вершина\nwhile vertex is not None:  # идём назад по родителям\n    path.append(vertex)  # добавляем вершину\n    vertex = parent[vertex]  # откуда мы в неё пришли\npath.reverse()  # разворачиваем: теперь от старта к финишу\nprint("Маршрут:", " → ".join(path))\nprint("Переходов:", dist[finish])'
               }
             ]
           }
