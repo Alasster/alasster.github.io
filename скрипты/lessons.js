@@ -603,6 +603,9 @@
     }
 
     const slideTitle = embed.title || 'Правила проведения суммативной работы';
+    const sorScale = document.body.dataset.lessonId === '11-q2-7'
+      ? ['11–12 баллов', '8–10 баллов', '5–7 баллов', '0–4 балла']
+      : ['9–10 баллов', '7–8 баллов', '4–6 баллов', '0–3 балла'];
     container.innerHTML = `
       <header class="sor-embed-head">
         <span class="eyebrow">02 · РЕГЛАМЕНТ И ЧЕСТНОСТЬ</span>
@@ -668,19 +671,19 @@
         <div class="sor-embed-scales">
           <div class="sor-embed-scale s5">
             <strong>«5»</strong>
-            <span>9–10 баллов</span>
+            <span>${sorScale[0]}</span>
           </div>
           <div class="sor-embed-scale s4">
             <strong>«4»</strong>
-            <span>7–8 баллов</span>
+            <span>${sorScale[1]}</span>
           </div>
           <div class="sor-embed-scale s3">
             <strong>«3»</strong>
-            <span>4–6 баллов</span>
+            <span>${sorScale[2]}</span>
           </div>
           <div class="sor-embed-scale s2">
             <strong>«2»</strong>
-            <span>0–3 балла</span>
+            <span>${sorScale[3]}</span>
           </div>
         </div>
       </div>
