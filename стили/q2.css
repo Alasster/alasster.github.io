@@ -7037,8 +7037,11 @@ html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf:hover,
 .q2-lf .lf-channel.unknown { stroke: #8fa2b7; stroke-dasharray: 3 9; }
 .q2-lf .lf-current { fill: none; stroke: #e3fff5; stroke-width: 3.2; stroke-dasharray: 17 27; stroke-linecap: round; filter: drop-shadow(0 0 3px #10a880); }
 .q2-lf .lf-electron { fill: #fff9cc; stroke: #148974; stroke-width: 1.2; filter: drop-shadow(0 0 4px #ffffb5); pointer-events: none; }
-.q2-lf .lf-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
-.q2-lf .lf-hit:hover { stroke: #e3747a55; }
+.q2-lf .lf-hit { fill: none; stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; outline: none; }
+.q2-lf .lf-hit:focus,
+.q2-lf .lf-hit:focus-visible { outline: none !important; }
+.q2-lf .lf-hit:hover,
+.q2-lf .lf-hit:focus-visible { stroke: #e3747a55; }
 .q2-lf .lf-preview { fill: none; stroke: #7964b6; stroke-width: 4; stroke-dasharray: 7 7; pointer-events: none; }
 .q2-lf .lf-node { position: absolute; width: 108px; height: 90px; border-radius: 18px; background: linear-gradient(140deg, #f5f8fc, #dfe8f1); box-shadow: 6px 6px 12px #becbd7, -6px -6px 12px #ffffff; display: flex; align-items: center; justify-content: center; flex-direction: column; user-select: none; touch-action: none; border-top: 3px solid var(--accent, #8c9cb0); }
 .q2-lf .lf-node.gate { cursor: grab; }
