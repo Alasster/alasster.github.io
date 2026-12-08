@@ -478,6 +478,31 @@ function logoutStudentAndReset() {
 }
 
 // Проверка наличия активной попытки
+function restoreFromOfflineDraft() {
+  // Local answers alone cannot reconstruct tasks or authorize a new attempt.
+  // Keep the token and stored answers so retrying after a restart is safe.
+  setSaveStatus("offline");
+  showStudentStatus("Нет связи с сервером", "Не удалось загрузить работу. Сохранённые ответы остаются в браузере. Дождитесь восстановления соединения и повторите вход или обновите страницу.");
+}
+
+function mergeOfflineDrafts() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(`bagalau_draft_${launchId}`) || '{}');
+    if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return;
+    for (const task of currentTasks) {
+      const draft = stored[task.id];
+      const server = localDrafts[task.id];
+      if (draft && typeof draft === 'object' && Object.hasOwn(draft, 'answer') &&
+          draft.synced === false && Number.isSafeInteger(draft.version) && draft.version > 0 &&
+          (!server || draft.version > Number(server.version || 0))) {
+        localDrafts[task.id] = {answer:draft.answer, version:draft.version, synced:false};
+      }
+    }
+  } catch (_) {
+    // A blocked storage API or malformed draft must not prevent entry.
+  }
+}
+
 async function checkExistingAttempt() {
   const token = getStudentToken();
   if (!token) {
@@ -745,6 +770,7 @@ async function startExamSession() {
   }
 
   currentTasks = (currentAttempt && currentAttempt.tasks) ? currentAttempt.tasks : [];
+  mergeOfflineDrafts();
   // 1. Немедленно запускаем таймер и опрос статуса до рендеринга DOM
   startTimer(currentAttempt?.server_deadline, currentAttempt?.started_at);
   startHeartbeatAndPoll();
@@ -752,6 +778,10 @@ async function startExamSession() {
   // 2. Отрисовываем задания и прогресс
   renderTasks();
   updateProgressIndicator();
+
+  for (const [taskId, draft] of Object.entries(localDrafts)) {
+    if (draft.synced === false) saveAnswer(taskId, draft.answer);
+  }
 
   if (window.renderMathInElement) {
     renderMathInElement(document.getElementById("tasks-container"), {
