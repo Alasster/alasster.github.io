@@ -3781,17 +3781,6 @@
     ];
 
     el.innerHTML = `
-      <div class="lf-header">
-        <div>
-          <div class="lf-brand">logic<span>flow.</span></div>
-          <div class="lf-sub">10 шагов · 6 элементов · один поток идей</div>
-        </div>
-        <div class="lf-nav">
-          <button type="button" class="lf-btn" data-lf="flowToggle" aria-pressed="true">Ток: движение</button>
-          <button type="button" class="lf-btn" data-lf="sound" aria-pressed="false">Звук: выкл.</button>
-          <button type="button" class="lf-btn" data-lf="help">Как играть</button>
-        </div>
-      </div>
       <div class="lf-levels" data-lf="levels" aria-label="Уровни"></div>
       <div class="lf-mission lf-panel">
         <div class="lf-mission-main">
@@ -3801,9 +3790,9 @@
           <p data-lf="concept" class="lf-note"></p>
         </div>
         <div class="lf-mission-side">
+          <div data-lf="formula" class="lf-formula"></div>
           <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
           <div class="lf-solution-hint" data-lf="solutionHint" hidden>
-            <div data-lf="formula" class="lf-formula"></div>
             <p data-lf="solutionText" class="lf-hint"></p>
           </div>
         </div>
@@ -3815,6 +3804,7 @@
             <span data-lf="counter" class="lf-sub"></span>
           </div>
           <div class="lf-tools">
+            <button type="button" class="lf-btn" data-lf="help">Как играть</button>
             <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
             <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
             <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
@@ -4269,8 +4259,6 @@
     lf('inspect').onclick = () => lf('winDialog').close();
     lf('help').onclick = () => lf('helpDialog').showModal();
     lf('closeHelp').onclick = () => lf('helpDialog').close();
-    lf('sound').onclick = () => { soundOn = !soundOn; lf('sound').textContent = soundOn ? 'Звук: вкл.' : 'Звук: выкл.'; lf('sound').setAttribute('aria-pressed', String(soundOn)); beep(); };
-    lf('flowToggle').onclick = () => { flowMoving = !flowMoving; lf('flowToggle').textContent = flowMoving ? 'Ток: движение' : 'Ток: пауза'; lf('flowToggle').setAttribute('aria-pressed', String(flowMoving)); };
 
     document.addEventListener('keydown', e => {
       if (!el.closest('.slide')?.classList.contains('active')) return;
