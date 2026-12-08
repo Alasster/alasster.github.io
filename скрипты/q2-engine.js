@@ -3875,13 +3875,29 @@
         </div>
       </section>
       <dialog class="lf-dialog lf-help" data-lf="helpDialog">
-        <h3>Управляй потоком</h3>
-        <p>Добавь доступные модули. Все выданные модули должны участвовать в цепочке к ядру. Перемещай их за корпус.</p>
-        <p>Соединяй круглые контакты кликами или перетаскиванием. К одному входу подходит один провод; выход можно разветвлять. Новый провод заменяет прежний, а «Отменить» возвращает его.</p>
-        <p>Нажимай 0/1 на источниках. При единице внутри кабеля течёт светящийся поток. Ноль — подключённая цепь без тока; пунктир — неизвестный сигнал.</p>
-        <p>У импликации порядок важен: верхний вход P — условие, нижний Q — следствие. P → Q равен 0 только при P = 1 и Q = 0.</p>
-        <p>«Запустить» проверяет все комбинации. Прогресс сохраняется в этом браузере. Следующий уровень открывается после прохождения предыдущего.</p>
-        <button type="button" class="lf-btn lf-primary" data-lf="closeHelp">Понятно</button>
+        <div class="lf-eyebrow">ИНСТРУКЦИЯ</div>
+        <h3 class="lf-help-title">Как играть</h3>
+        <div class="lf-help-list">
+          <div class="lf-help-item">
+            <span class="lf-help-num">1</span>
+            <div><strong>Добавь модули</strong> — выбери доступные блоки снизу и расставь их на плате. Нужны все выданные модули.</div>
+          </div>
+          <div class="lf-help-item">
+            <span class="lf-help-num">2</span>
+            <div><strong>Соедини контакты</strong> — кликни по выходу справа и входу слева (или протяни провод). Клик по проводу удаляет его.</div>
+          </div>
+          <div class="lf-help-item">
+            <span class="lf-help-num">3</span>
+            <div><strong>Проверь сигналы</strong> — нажимай <code>0 / 1</code> на источниках: поток тока — <code>1</code>, без тока — <code>0</code>. У <code>→</code> верхний вход <code>P</code>, нижний <code>Q</code>.</div>
+          </div>
+          <div class="lf-help-item">
+            <span class="lf-help-num">4</span>
+            <div><strong>Запусти проверку</strong> — нажми <strong>⚡ Запустить</strong>, чтобы проверить все наборы и открыть следующий уровень.</div>
+          </div>
+        </div>
+        <div class="lf-help-footer">
+          <button type="button" class="lf-btn lf-primary" data-lf="closeHelp">Понятно</button>
+        </div>
       </dialog>
       <dialog class="lf-dialog lf-victory" data-lf="winDialog">
         <div class="lf-medal">✦</div>
