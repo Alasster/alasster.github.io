@@ -33,7 +33,7 @@
     return {vertices,missing,extra,score:Number(vertices)+Number(!missing.length&&!extra.length)};
   }
   function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}document.dispatchEvent(new CustomEvent('graph-drawing-progress'));}
-  function snippet(){const [a,b]=state.task.edges[0].split('-');return `graph = {}\ngraph["${a}"] = []\ngraph["${b}"] = []\ngraph["${a}"].append("${b}")\ngraph["${b}"].append("${a}")`;}
+  function snippet(){const [a,b]=state.task.edges[0].split('-');const keys=[a,b,state.task.labels.find(n=>n!==a&&n!==b)].sort();return 'graph = {'+keys.map(n=>'"'+n+'": []').join(', ')+'}\n'+'graph["'+a+'"].append("'+b+'")\n'+'graph["'+b+'"].append("'+a+'")';}
   const rubric=[
     ['Рисунок','Все вершины — 1. Все заданные рёбра без лишних — 1.'],
     ['Словарь','Все вершины стали ключами — 1. Значения — списки — 1.'],
@@ -60,7 +60,7 @@
         '<footer class="gd-status"><span>Вершины '+state.nodes.length+'/'+state.task.labels.length+' · Рёбра '+state.edges.length+'/'+state.task.edges.length+(result.extra.length?' · Лишних: '+result.extra.length:'')+'</span><b>'+(result.score===2?'✓ Граф верный · ':'')+result.score+'/2 балла</b></footer></div>'+
         '<div class="gd-side"><header><h3>Дальше — сам в Python</h3><span>Ещё 8 баллов</span></header>'+Q2.block({t:'code',title:'Только первое ребро '+first+'—'+last,code:snippet(),compact:true})+
         '<div class="gd-tasks">'+[
-          ['Создай словарь','Все вершины — ключи. Значения — списки.'],
+          ['Создай словарь','В образце 3 вершины. Добавь остальные ключи сам.'],
           ['Добавь всех соседей','Каждое заданное ребро — в обе стороны.'],
           ['Выведи вершины и соседей','Для каждой вершины покажи её список соседей.'],
           ['Выведи все степени','Для каждой вершины покажи число её соседей.']

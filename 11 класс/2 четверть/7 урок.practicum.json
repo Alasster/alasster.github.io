@@ -22,7 +22,7 @@
   ],
   "scoring": "feedback_only",
   "scope": "Single practical slide after unchanged SOR: editor and all Python tasks visible together. Exactly three controls: add vertices, connect, undo. Ten lesson units are separate from SOR; teacher checks the eight Python units.",
-  "model": "Simple undirected graph with 6-8 vertices and 4-6 edges. Disconnected and isolated vertices are allowed; their degree is zero and they still need dictionary entries. Five-line Python hint shows only the first edge. No full solution or output loops.",
+  "model": "Simple undirected graph with 6-8 vertices and 4-6 edges. Disconnected and isolated vertices are allowed; their degree is zero and they still need dictionary entries. Three-line Python hint initializes exactly three dictionary keys in one line, then adds only the first edge in both directions. No full solution or output loops.",
   "browser_checks": {
     "status": "checked",
     "environment": "Headless Chrome on Windows, viewports 1366x768 and 390x900; local page/assets.",
