@@ -33,7 +33,7 @@
     return {vertices,missing,extra,score:Number(vertices)+Number(!missing.length&&!extra.length)};
   }
   function save(){try{localStorage.setItem(key,JSON.stringify(state));}catch(_){}document.dispatchEvent(new CustomEvent('graph-drawing-progress'));}
-  function snippet(){const [a,b]=state.task.edges[0].split('-');const keys=[a,b,state.task.labels.find(n=>n!==a&&n!==b)].sort();return 'graph = {'+keys.map(n=>'"'+n+'": []').join(', ')+'}\n'+'graph["'+a+'"].append("'+b+'")\n'+'graph["'+b+'"].append("'+a+'")';}
+  function snippet(){const [a,b]=state.task.edges[0].split('-');const keys=[a,b,state.task.labels.find(n=>n!==a&&n!==b)].sort();return 'graph = {'+keys.map(n=>'"'+n+'": []').join(', ')+'}\n'+'graph["'+a+'"].append("'+b+'")';}
   const rubric=[
     ['Рисунок','Все вершины — 1. Все заданные рёбра без лишних — 1.'],
     ['Словарь','Все вершины стали ключами — 1. Значения — списки — 1.'],
@@ -55,16 +55,16 @@
         state.nodes.map(n=>'<g data-node="'+n.id+'" role="button" tabindex="0" aria-label="Вершина '+n.id+'" class="'+(selected===n.id?'is-selected':'')+'"><circle cx="'+n.x+'" cy="'+n.y+'" r="25"/><text x="'+n.x+'" y="'+(n.y+7)+'" text-anchor="middle">'+n.id+'</text></g>').join('')+
         (!state.nodes.length?'<text class="gd-empty" x="400" y="225" text-anchor="middle">Нажми на поле — появится A</text>':'')+'</svg>';
       el.innerHTML='<div class="gd-app"><div class="gd-draw"><header><span class="gd-id">ВАРИАНТ '+state.task.seed+'</span><h3>'+state.task.labels.length+' вершин · '+state.task.edges.length+' рёбер</h3><p>Вершины: <b>'+state.task.labels.join(', ')+'</b></p><div class="gd-pairs">'+state.task.edges.map(e=>'<span>'+e.replace('-','—')+'</span>').join('')+'</div></header>'+
-        '<div class="gd-toolbar"><button type="button" data-mode="vertex" aria-pressed="'+(mode==='vertex')+'" class="'+(mode==='vertex'?'is-active':'')+'">Добавить вершины</button><button type="button" data-mode="edge" aria-pressed="'+(mode==='edge')+'" class="'+(mode==='edge'?'is-active':'')+'">Соединить</button><button type="button" data-undo '+(!history.length&&!selected?'disabled':'')+'>↶ Отмена</button></div>'+
+        '<div class="gd-toolbar"><button type="button" data-mode="vertex" aria-pressed="'+(mode==='vertex')+'" class="'+(mode==='vertex'?'is-active':'')+'">Добавить вершины</button><button type="button" data-mode="edge" aria-pressed="'+(mode==='edge')+'" class="'+(mode==='edge'?'is-active':'')+'">Соединить</button><button type="button" data-undo '+(!history.length&&!selected?'disabled':'')+'>↶ Отмена</button><button type="button" data-clear '+(!state.nodes.length?'disabled':'')+'>Очистить</button></div>'+
         '<div class="gd-hint" role="status" aria-live="polite">'+(notice||(selected?'Теперь нажми вторую вершину.':mode==='vertex'?'Нажимай на поле. Вершины можно перетаскивать.':'Нажми две вершины.'))+'</div>'+diagram+
         '<footer class="gd-status"><span>Вершины '+state.nodes.length+'/'+state.task.labels.length+' · Рёбра '+state.edges.length+'/'+state.task.edges.length+(result.extra.length?' · Лишних: '+result.extra.length:'')+'</span><b>'+(result.score===2?'✓ Граф верный · ':'')+result.score+'/2 балла</b></footer></div>'+
         '<div class="gd-side"><header><h3>Дальше — сам в Python</h3><span>Ещё 8 баллов</span></header>'+Q2.block({t:'code',title:'Только первое ребро '+first+'—'+last,code:snippet(),compact:true})+
         '<div class="gd-tasks">'+[
           ['Создай словарь','В образце 3 вершины. Добавь остальные ключи сам.'],
           ['Добавь всех соседей','Каждое заданное ребро — в обе стороны.'],
-          ['Выведи вершины и соседей','Для каждой вершины покажи её список соседей.'],
+          ['Выведи вершины и соседей','Начни цикл. Вывод внутри напиши сам.'],
           ['Выведи все степени','Для каждой вершины покажи число её соседей.']
-        ].map(([title,text],i)=>'<article><b>'+(i+1)+'. '+title+'</b><span>2 б.</span><p>'+text+'</p></article>').join('')+'</div>'+
+        ].map(([title,text],i)=>'<article><b>'+(i+1)+'. '+title+'</b><span>2 б.</span><p>'+text+'</p>'+(i===2?'<code class="gd-loop">for vertex in graph:</code>':'')+'</article>').join('')+'</div>'+
         '<p class="gd-note">Без связей? Вершина всё равно нужна в словаре, её степень — 0. Для вывода пригодится <code>for</code>, для длины — <code>len(...)</code>.</p>'+
         '<div class="gd-total">Рисунок 2 + Python 8 = <b>10 баллов за урок</b><small>Код и результат запуска покажи учителю. СОР отдельно.</small></div></div></div>';
       if(focus)el.querySelector(focus)?.focus({preventScroll:true});
@@ -93,6 +93,7 @@
       if(suppress){suppress=false;return;}
       const tool=e.target.closest('[data-mode]');if(tool){mode=tool.dataset.mode;selected='';notice='';render('[data-mode="'+mode+'"]');return;}
       if(e.target.closest('[data-undo]')){undo();return;}
+      if(e.target.closest('[data-clear]')){if(!state.nodes.length)return;remember();state.nodes=[];state.edges=[];selected='';notice='';save();render('[data-clear]');return;}
       const node=e.target.closest('[data-node]');if(node){onNode(node.dataset.node);return;}
       const canvas=e.target.closest('[data-canvas]');if(canvas&&mode==='vertex'){const p=point(canvas,e);add(p.x,p.y);}
     });
