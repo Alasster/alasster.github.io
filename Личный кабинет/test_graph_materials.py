@@ -47,14 +47,24 @@ class GraphTests(unittest.TestCase):
         from import_q2_sor import _upgrade_graph_tasks, load_banks
         bank = next(bank for slug, bank in load_banks() if slug == '11')
         db = sqlite3.connect(':memory:')
-        db.execute('CREATE TABLE tasks (id TEXT, question_type TEXT, question_text TEXT, options_json TEXT, answer_key_json TEXT, max_score REAL, descriptor TEXT, check_method TEXT, comment_explanation TEXT, categories_json TEXT)')
+        db.execute('CREATE TABLE tasks (id TEXT, test_id TEXT, variant TEXT, order_index INTEGER, created_at TEXT, tolerance REAL, question_type TEXT, question_text TEXT, options_json TEXT, answer_key_json TEXT, max_score REAL, descriptor TEXT, check_method TEXT, comment_explanation TEXT, categories_json TEXT)')
         test_id = str(uuid.uuid4())
         for order, text in [(10, 'Выберите тип графа по смыслу связи.'), (30, 'Распределите модели по типу связи.')]:
-            db.execute('INSERT INTO tasks (id,question_type,question_text) VALUES (?,?,?)', (str(uuid.uuid5(uuid.UUID(test_id), str(order))), 'group_classification', text))
+            db.execute('INSERT INTO tasks (id,test_id,variant,order_index,question_type,question_text) VALUES (?,?,?,?,?,?)', (str(uuid.uuid5(uuid.UUID(test_id), str(order))), test_id, '1' if order == 10 else '2', order, 'group_classification', text))
         _upgrade_graph_tasks(db, test_id, bank, '')
         self.assertEqual(db.execute("SELECT COUNT(*) FROM tasks WHERE question_type='adjacency_matrix' AND max_score=4").fetchone()[0], 2)
         _upgrade_graph_tasks(db, test_id, bank, '')
         self.assertEqual(db.execute('SELECT COUNT(*) FROM tasks').fetchone()[0], 2)
+        db.execute('DELETE FROM tasks')
+        for variant in ('1', '2'):
+            for order in range(1, 10):
+                db.execute('INSERT INTO tasks (id,test_id,variant,order_index,question_type,question_text,max_score) VALUES (?,?,?,?,?,?,?)',
+                           (str(uuid.uuid4()), test_id, variant, order, 'number', 'Teacher-selected card', 1))
+        _upgrade_graph_tasks(db, test_id, bank, '')
+        _upgrade_graph_tasks(db, test_id, bank, '')
+        for variant in ('1', '2'):
+            self.assertEqual(db.execute('SELECT COUNT(*),SUM(max_score) FROM tasks WHERE variant=?', (variant,)).fetchone(), (10, 13))
+            self.assertEqual(db.execute("SELECT order_index FROM tasks WHERE variant=? AND question_type='adjacency_matrix'", (variant,)).fetchone()[0], 10)
         db.close()
 
     def test_browser_matrix(self):

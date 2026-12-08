@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
-IMPORT_NAME = 'sor-q2-2026-v3-graph'
+IMPORT_NAME = 'sor-q2-2026-v4-graph-add'
 
 
 def load_banks():
@@ -40,13 +40,13 @@ def load_banks():
     return banks
 
 
-def _insert_task(db, test_id, task, now):
+def _insert_task(db, test_id, task, now, task_id=None):
     record = {k: task[k] for k in ('order_index', 'question_text', 'question_type',
               'max_score', 'descriptor', 'check_method', 'tolerance',
               'comment_explanation', 'variant')}
     for field in ('options', 'categories', 'answer_key'):
         record[field + '_json'] = json.dumps(task[field], ensure_ascii=False)
-    record.update(id=str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
+    record.update(id=task_id or str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
                   test_id=test_id, created_at=now)
     insert(db, 'tasks', record)
 
@@ -133,9 +133,12 @@ def insert(db, table, record):
 
 
 def _upgrade_graph_tasks(db, test_id, bank, now):
-    """Replace only the two authored task-10 slots; preserve launches and edits."""
+    """Ensure a graph in both variants, including teacher-trimmed nine-task banks."""
     for task in bank['tasks']:
         if task['question_type'] != 'adjacency_matrix':
+            continue
+        if db.execute('SELECT id FROM tasks WHERE test_id=? AND variant=? AND question_type=?',
+                      (test_id, task['variant'], 'adjacency_matrix')).fetchone():
             continue
         task_id = str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index'])))
         row = db.execute('SELECT question_type, question_text FROM tasks WHERE id=?', (task_id,)).fetchone()
@@ -146,6 +149,14 @@ def _upgrade_graph_tasks(db, test_id, bank, now):
                        (task['question_type'], task['question_text'], json.dumps(task['options']),
                         json.dumps(task['answer_key']), task['max_score'], task['descriptor'],
                         task['check_method'], task['comment_explanation'], '[]', task_id))
+        else:
+            # The authored slot may have been deleted or edited during selection.
+            # Append without replacing any of the teacher's remaining cards.
+            last = db.execute('SELECT MAX(order_index) FROM tasks WHERE test_id=? AND variant=?',
+                              (test_id, task['variant'])).fetchone()[0]
+            added = dict(task, order_index=(last or 0) + 1)
+            added_id = str(uuid.uuid5(uuid.UUID(test_id), 'adjacency-matrix-' + task['variant']))
+            _insert_task(db, test_id, added, now, task_id=added_id)
 
 
 def import_owner_banks(owner_username):
