@@ -3752,6 +3752,553 @@
     render(current);
   };
 
+  WIDGETS.logicFlow = function (el) {
+    el.classList.add('q2-lf');
+    const TYPES = {
+      AND: { symbol: '∧', label: 'И', name: 'Конъюнкция', n: 2, desc: '1, только когда оба входа равны 1.' },
+      OR:  { symbol: '∨', label: 'ИЛИ', name: 'Дизъюнкция', n: 2, desc: '1, когда хотя бы один вход равен 1.' },
+      NOT: { symbol: '¬', label: 'НЕ', name: 'Инверсия', n: 1, desc: 'Меняет 0 на 1 и 1 на 0.' },
+      XOR: { symbol: '⊕', label: 'XOR', name: 'Исключающее ИЛИ', n: 2, desc: '1, когда входы различаются.' },
+      EQ:  { symbol: '↔', label: '↔', name: 'Эквивалентность', n: 2, desc: '1, когда входы совпадают.' },
+      IMP: { symbol: '→', label: '→', name: 'Импликация', n: 2, desc: 'P → Q: 0 только при P = 1, Q = 0. Верхний вход — P, нижний — Q.' }
+    };
+    const operation = (t, v) => {
+      if (v.some(x => x === null || x === undefined)) return null;
+      const [a, b] = v;
+      return ({ AND: () => a & b, OR: () => a | b, NOT: () => 1 - a, XOR: () => a ^ b, EQ: () => 1 - (a ^ b), IMP: () => (1 - a) | b })[t]();
+    };
+    const LEVELS = [
+      { title: 'Два ключа', topic: 'И + НЕ', inputs: ['A', 'B'], gates: ['AND', 'NOT'], formula: 'Y = ¬(A ∧ B)', text: 'Защити ядро: оно должно выключаться только тогда, когда оба ключа включены.', concept: 'И проверяет оба условия вместе. НЕ переворачивает полученный результат.', hint: 'A и B → И → НЕ → ядро.', target: ({ A, B }) => Number(!(A && B)) },
+      { title: 'Резервный источник', topic: 'Дизъюнкция', inputs: ['A', 'B', 'C'], gates: ['OR', 'AND'], formula: 'Y = (A ∨ B) ∧ C', text: 'Подай питание от A или B, но только если разрешение C включено.', concept: 'ИЛИ достаточно одного активного входа. И добавляет обязательное разрешение.', hint: 'Объедини A и B через ИЛИ. Его выход и C подай на И.', target: ({ A, B, C }) => Number((A || B) && C) },
+      { title: 'Стоп-сигнал', topic: 'Инверсия', inputs: ['A', 'B', 'C'], gates: ['NOT', 'OR', 'AND'], formula: 'Y = (A ∨ B) ∧ ¬C', text: 'Питай ядро от любого источника, пока аварийный сигнал C выключен.', concept: 'НЕ меняет смысл условия: «авария выключена» превращается в разрешение.', hint: 'Инвертируй C. Объедини A и B через ИЛИ. Оба результата соедини через И.', target: ({ A, B, C }) => Number((A || B) && !C) },
+      { title: 'Только один', topic: 'XOR', inputs: ['A', 'B', 'C'], gates: ['XOR', 'AND'], formula: 'Y = (A ⊕ B) ∧ C', text: 'Ядро принимает ровно один из двух источников. C — общий выключатель.', concept: 'XOR, в отличие от ИЛИ, выключается при двух единицах. Проверяй строку A = B = 1.', hint: 'A и B → XOR. Затем результат и C → И.', target: ({ A, B, C }) => Number(A !== B && !!C) },
+      { title: 'Синхронизация', topic: 'Эквивалентность', inputs: ['A', 'B', 'C'], gates: ['EQ', 'AND'], formula: 'Y = (A ↔ B) ∧ C', text: 'Запускай ядро, когда датчики A и B согласны, а C разрешает запуск.', concept: 'Эквивалентность даёт 1 для 00 и 11. Это противоположность XOR.', hint: 'Сравни A и B элементом ↔, затем добавь разрешение C через И.', target: ({ A, B, C }) => Number(A === B && !!C) },
+      { title: 'Обещание', topic: 'Импликация', inputs: ['A', 'B', 'C'], gates: ['IMP', 'AND'], formula: 'Y = (A → B) ∧ C', text: 'A — запрос, B — ответ. При разрешении C включай ядро, если обещание «есть запрос — есть ответ» не нарушено.', concept: 'Импликация ложна лишь при 1 → 0. Без запроса обещание не нарушено, даже если ответа нет.', hint: 'A подключи к верхнему входу P, B — к нижнему Q элемента →. Результат и C подай на И.', target: ({ A, B, C }) => Number((!A || B) && C) },
+      { title: 'Два маршрута', topic: 'Комбинация', inputs: ['A', 'B', 'C'], gates: ['XOR', 'AND', 'OR'], formula: 'Y = (A ⊕ B) ∨ (B ∧ C)', text: 'Ядро работает при разных A и B либо при совместном включении B и C.', concept: 'Один источник можно разветвлять. B участвует сразу в двух независимых ветвях.', hint: 'Собери XOR(A,B) и И(B,C), затем объедини их через ИЛИ.', target: ({ A, B, C }) => Number((A !== B) || (B && C)) },
+      { title: 'Проверка согласия', topic: 'Две ветви', inputs: ['A', 'B', 'C'], gates: ['EQ', 'IMP', 'AND'], formula: 'Y = (A ↔ B) ∧ (C → A)', text: 'A и B должны совпадать. Дополнительно запрос C должен сопровождаться сигналом A.', concept: 'Сравнение симметрично, импликация — нет. Не перепутай порядок C и A.', hint: 'В первой ветви сравни A и B. Во второй собери C → A. Соедини результаты через И.', target: ({ A, B, C }) => Number(A === B && (!C || A)) },
+      { title: 'Нарушенное обещание', topic: 'Четыре модуля', inputs: ['A', 'B', 'C'], gates: ['IMP', 'NOT', 'XOR', 'OR'], formula: 'Y = ¬(A → B) ∨ (B ⊕ C)', text: 'Включай тревогу при нарушенном обещании A → B или при разных показаниях B и C.', concept: 'Отрицание импликации обнаруживает нарушение: запрос есть, ответа нет.', hint: 'A → B инвертируй через НЕ. В другой ветви собери XOR(B,C). Объедини через ИЛИ.', target: ({ A, B, C }) => Number((A && !B) || (B !== C)) },
+      { title: 'Главный процессор', topic: 'Все 6 элементов', inputs: ['A', 'B', 'C'], gates: ['XOR', 'IMP', 'AND', 'EQ', 'NOT', 'OR'], formula: 'Y = ((A ⊕ B) ∧ (C → A)) ∨ ¬(B ↔ C)', text: 'Собери контроллер из всех шести элементов. Левая ветвь проверяет разные A и B вместе с обещанием C → A. Правая обнаруживает несовпадение B и C.', concept: 'Разбей большую формулу на независимые ветви, проверь их отдельно и только потом соедини.', hint: 'XOR(A,B) и IMP(C,A) → И. EQ(B,C) → НЕ. Результаты ветвей → ИЛИ.', target: ({ A, B, C }) => Number(((A !== B) && (!C || A)) || !(B === C)) }
+    ];
+
+    el.innerHTML = `
+      <div class="lf-header">
+        <div>
+          <div class="lf-brand">logic<span>flow.</span></div>
+          <div class="lf-sub">10 шагов · 6 элементов · один поток идей</div>
+        </div>
+        <div class="lf-nav">
+          <button type="button" class="lf-btn" data-lf="flowToggle" aria-pressed="true">Ток: движение</button>
+          <button type="button" class="lf-btn" data-lf="sound" aria-pressed="false">Звук: выкл.</button>
+          <button type="button" class="lf-btn" data-lf="help">Как играть</button>
+        </div>
+      </div>
+      <div class="lf-levels" data-lf="levels" aria-label="Уровни"></div>
+      <div class="lf-main">
+        <aside class="lf-panel lf-sidebar">
+          <section>
+            <div data-lf="badge" class="lf-eyebrow"></div>
+            <h3 data-lf="title" class="lf-title"></h3>
+            <p data-lf="description" class="lf-desc"></p>
+            <p data-lf="concept" class="lf-note"></p>
+            <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
+            <div class="lf-solution-hint" data-lf="solutionHint" hidden>
+              <div data-lf="formula" class="lf-formula"></div>
+              <p data-lf="solutionText" class="lf-hint"></p>
+            </div>
+            <p data-lf="selection" class="lf-hint"></p>
+          </section>
+          <section>
+            <h4 class="lf-h4">Испытания схемы</h4>
+            <div class="lf-table-wrap">
+              <table class="lf-table"><thead data-lf="tableHead"></thead><tbody data-lf="results"></tbody></table>
+            </div>
+            <div class="lf-legend">
+              <span class="lf-flow-demo"></span>1 — ток идёт<br>
+              0 — тока нет · ? — нет соединения<br>
+              Свечение ядра: зелёное — верно, красное — ошибка для текущих входов. После проверки — итог всей схемы.
+            </div>
+          </section>
+        </aside>
+        <section class="lf-panel">
+          <div class="lf-toolbar">
+            <div>
+              <h4 class="lf-h4" style="margin:0;">Энергоплата</h4>
+              <span data-lf="counter" class="lf-sub"></span>
+            </div>
+            <div class="lf-tools">
+              <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
+              <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
+              <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
+              <button type="button" class="lf-btn lf-primary" data-lf="check">⚡ Запустить</button>
+            </div>
+          </div>
+          <div class="lf-hud">
+            <div>
+              <b data-lf="step"></b><br>
+              <span data-lf="stepHint"></span>
+              <div class="lf-meter"><i data-lf="progress"></i></div>
+            </div>
+            <strong data-lf="score" class="lf-score"></strong>
+          </div>
+          <div class="lf-board-scroll">
+            <div class="lf-board" data-lf="board">
+              <div class="lf-guide" data-lf="guide">Добавь модули снизу.<br>Затем проведи ток к ядру.</div>
+              <svg class="lf-svg" data-lf="wires" aria-label="Провода"></svg>
+              <svg class="lf-svg" data-lf="preview" aria-hidden="true"></svg>
+              <div data-lf="nodes"></div>
+              <div class="lf-tag">LOGIC FLOW / ЛАБОРАТОРИЯ СИГНАЛОВ</div>
+            </div>
+          </div>
+          <div class="lf-palette" data-lf="palette"></div>
+          <div class="lf-status" data-lf="status" role="status" aria-live="polite"></div>
+          <p class="lf-hint">Соедини точки двумя кликами или протяни провод между ними. Можно начать с любого конца. Выход справа, входы слева. Провод удаляется кликом; блок — кнопкой или Delete. Esc — отмена.</p>
+        </section>
+      </div>
+      <dialog class="lf-dialog lf-help" data-lf="helpDialog">
+        <h3>Управляй потоком</h3>
+        <p>Добавь доступные модули. Все выданные модули должны участвовать в цепочке к ядру. Перемещай их за корпус.</p>
+        <p>Соединяй круглые контакты кликами или перетаскиванием. К одному входу подходит один провод; выход можно разветвлять. Новый провод заменяет прежний, а «Отменить» возвращает его.</p>
+        <p>Нажимай 0/1 на источниках. При единице внутри кабеля течёт светящийся поток. Ноль — подключённая цепь без тока; пунктир — неизвестный сигнал.</p>
+        <p>У импликации порядок важен: верхний вход P — условие, нижний Q — следствие. P → Q равен 0 только при P = 1 и Q = 0.</p>
+        <p>«Запустить» проверяет все комбинации. Прогресс сохраняется в этом браузере. Следующий уровень открывается после прохождения предыдущего.</p>
+        <button type="button" class="lf-btn lf-primary" data-lf="closeHelp">Понятно</button>
+      </dialog>
+      <dialog class="lf-dialog lf-victory" data-lf="winDialog">
+        <div class="lf-medal">✦</div>
+        <div class="lf-eyebrow">МИССИЯ ВЫПОЛНЕНА</div>
+        <h3 data-lf="winTitle"></h3>
+        <p data-lf="winText"></p>
+        <div class="lf-actions">
+          <button type="button" class="lf-btn lf-primary" data-lf="next">Следующий уровень</button>
+          <button type="button" class="lf-btn" data-lf="inspect">Посмотреть схему</button>
+        </div>
+      </dialog>
+    `;
+
+    const lf = name => el.querySelector(`[data-lf="${name}"]`);
+    const NS = 'http://www.w3.org/2000/svg';
+    const KEY = 'logicflow-campaign-v1';
+
+    const evaluate = (nodesArr, edgesArr, id, inputsObj, memo = {}, visiting = new Set()) => {
+      if (Object.hasOwn(memo, id)) return memo[id];
+      if (visiting.has(id)) return null;
+      const n = nodesArr.find(x => x.id === id);
+      if (!n) return null;
+      if (n.type === 'SOURCE') return inputsObj[id];
+      visiting.add(id);
+      const count = n.type === 'SINK' ? 1 : TYPES[n.type].n;
+      const v = Array.from({ length: count }, (_, p) => {
+        const e = edgesArr.find(x => x.to === id && x.port === p);
+        return e ? evaluate(nodesArr, edgesArr, e.from, inputsObj, memo, visiting) : null;
+      });
+      visiting.delete(id);
+      return (memo[id] = n.type === 'SINK' ? v[0] : operation(n.type, v));
+    };
+    const wouldCycle = (edgesArr, from, to) => {
+      const seen = new Set();
+      const walk = id => {
+        if (id === from) return true;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return edgesArr.filter(e => e.from === id).some(e => walk(e.to));
+      };
+      return walk(to);
+    };
+    const unlockedLevel = done => { let n = 0; while (n < 9 && done.includes(n)) n++; return n; };
+    const coreVerdict = (value, expected, checked = null) => checked || (value === null ? 'neutral' : value === expected ? 'good' : 'bad');
+
+    let level = 0, nodes = [], edges = [], inputs = {}, serial = 0, history = [];
+    let selected = null, pending = null, gesture = null, busy = false, run = 0;
+    let soundOn = false, audioCtx = null, completed = [], drafts = {}, passed = 0;
+    let suppressClick = false, checkedVerdict = null, flowTracks = [], flowMoving = true;
+
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      completed = Array.isArray(s.completed) ? s.completed.filter(i => Number.isInteger(i) && i >= 0 && i < 10) : [];
+      drafts = s.drafts && typeof s.drafts === 'object' ? s.drafts : {};
+      level = Number.isInteger(s.level) && s.level >= 0 && s.level < 10 ? s.level : 0;
+    } catch (_) {}
+    completed = completed.filter(i => i <= unlockedLevel(completed));
+    level = Math.min(level, unlockedLevel(completed));
+
+    const spec = () => LEVELS[level];
+    const say = t => { lf('status').textContent = t; };
+    const boardW = () => Math.max(760, lf('board').clientWidth || 0);
+    const cases = (l = spec()) => Array.from({ length: 2 ** l.inputs.length }, (_, i) => Object.fromEntries(l.inputs.map((k, j) => [k, (i >> (l.inputs.length - 1 - j)) & 1])));
+    const beep = (f = 520) => {
+      if (!soundOn) return;
+      try {
+        audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+        audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.04, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 0.16);
+      } catch (_) {}
+    };
+    const save = () => {
+      drafts[level] = { nodes, edges, inputs, serial };
+      try { localStorage.setItem(KEY, JSON.stringify({ completed, drafts, level })); } catch (_) {}
+    };
+    const snapshot = () => {
+      history.push(JSON.stringify({ nodes, edges, inputs, serial }));
+      if (history.length > 60) history.shift();
+    };
+    const clearResults = () => {
+      passed = 0; checkedVerdict = null;
+      for (const r of lf('results').rows) { r.className = ''; r.lastElementChild.textContent = '—'; }
+    };
+    const changed = () => { clearResults(); render(); save(); beep(); };
+    const validDraft = d => {
+      if (!d || !Array.isArray(d.nodes) || !Array.isArray(d.edges) || !d.inputs) return false;
+      const ids = new Set();
+      for (const n of d.nodes) {
+        if (typeof n.id !== 'string' || ids.has(n.id) || !Number.isFinite(n.x) || !Number.isFinite(n.y) || !['SOURCE', 'SINK', ...Object.keys(TYPES)].includes(n.type)) return false;
+        ids.add(n.id);
+      }
+      if (!spec().inputs.every(k => d.nodes.some(n => n.id === k && n.type === 'SOURCE') && [0, 1].includes(d.inputs[k])) || !d.nodes.some(n => n.id === 'Y' && n.type === 'SINK')) return false;
+      for (const type of Object.keys(TYPES)) {
+        if (d.nodes.filter(n => n.type === type).length > spec().gates.filter(t => t === type).length) return false;
+      }
+      return d.edges.every(e => ids.has(e.from) && ids.has(e.to) && Number.isInteger(e.port) && e.port >= 0 && e.port < (d.nodes.find(n => n.id === e.to).type === 'SINK' ? 1 : TYPES[d.nodes.find(n => n.id === e.to).type]?.n) && !wouldCycle(d.edges.filter(x => x !== e), e.from, e.to));
+    };
+
+    const portY = (n, p) => (n.type === 'SINK' ? 54 : TYPES[n.type]?.n === 1 ? 45 : p === 0 ? 25 : 65);
+    const point = ref => { const n = nodes.find(x => x.id === ref.id); return { x: n.x + (ref.kind === 'out' ? 108 : 0), y: n.y + (ref.kind === 'out' ? 45 : portY(n, ref.port)) }; };
+    const curve = (a, b) => { const dx = Math.max(45, Math.abs(b.x - a.x) * 0.48); return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`; };
+    const svgEl = (tag, attrs) => { const node = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v); return node; };
+    const refFrom = target => { const b = target?.closest?.('.lf-port'); return b && el.contains(b) ? { id: b.dataset.node, kind: b.dataset.kind, port: Number(b.dataset.port) } : null; };
+    const same = (a, b) => a && b && a.id === b.id && a.kind === b.kind && a.port === b.port;
+
+    const decoratePending = () => { el.querySelectorAll('.lf-port').forEach(b => b.classList.toggle('chosen', !!same(pending, refFrom(b)))); hud(); };
+    const cancelConnection = () => { pending = null; gesture = null; lf('preview').innerHTML = ''; el.querySelectorAll('.lf-port').forEach(b => b.classList.remove('chosen', 'target')); };
+
+    const join = (a, b) => {
+      if (busy) return false;
+      if (a.kind === b.kind) { say('Соединяй выход справа со входом слева.'); return false; }
+      const out = a.kind === 'out' ? a : b, inp = a.kind === 'in' ? a : b;
+      if (wouldCycle(edges, out.id, inp.id)) { say('Так получится цикл. Сигнал должен двигаться к ядру.'); return false; }
+      if (edges.some(e => e.from === out.id && e.to === inp.id && e.port === inp.port)) { say('Эти контакты уже соединены.'); return true; }
+      snapshot();
+      edges = edges.filter(e => !(e.to === inp.id && e.port === inp.port));
+      edges.push({ from: out.id, to: inp.id, port: inp.port });
+      cancelConnection(); changed();
+      say('Токопровод готов. Добавь остальные соединения.');
+      return true;
+    };
+    const tapPort = ref => {
+      if (busy) return;
+      if (same(pending, ref)) { cancelConnection(); decoratePending(); return; }
+      if (pending) { const first = pending; if (join(first, ref)) { cancelConnection(); decoratePending(); } }
+      else { pending = ref; decoratePending(); say('Теперь нажми другой контакт или нажми Esc для отмены.'); }
+    };
+    const startWire = (ev, ref) => { if (busy || ev.button !== 0) return; ev.stopPropagation(); gesture = { ref, startX: ev.clientX, startY: ev.clientY, moved: false, pointerId: ev.pointerId }; };
+    const moveWire = ev => {
+      if (!gesture || gesture.pointerId !== ev.pointerId) return;
+      const g = gesture;
+      if (!g.moved && Math.hypot(ev.clientX - g.startX, ev.clientY - g.startY) < 5) return;
+      ev.preventDefault(); g.moved = true; pending = g.ref;
+      const r = lf('board').getBoundingClientRect(), at = { x: ev.clientX - r.left, y: ev.clientY - r.top }, start = point(g.ref);
+      lf('preview').innerHTML = '';
+      lf('preview').append(svgEl('path', { d: g.ref.kind === 'out' ? curve(start, at) : curve(at, start), class: 'lf-preview' }));
+      const target = refFrom(document.elementFromPoint(ev.clientX, ev.clientY));
+      el.querySelectorAll('.lf-port').forEach(b => {
+        const ref = refFrom(b);
+        b.classList.toggle('target', !!target && same(target, ref) && target.kind !== g.ref.kind);
+        b.classList.toggle('chosen', !!same(g.ref, ref));
+      });
+    };
+    const endWire = ev => {
+      if (!gesture || gesture.pointerId !== ev.pointerId) return;
+      const g = gesture; gesture = null;
+      if (g.moved) {
+        suppressClick = true; setTimeout(() => { suppressClick = false; }, 0);
+        const target = refFrom(document.elementFromPoint(ev.clientX, ev.clientY));
+        cancelConnection();
+        if (target) join(g.ref, target);
+        else say('Соединение отменено: отпусти провод на круглом контакте.');
+        decoratePending();
+      }
+    };
+    window.addEventListener('pointermove', moveWire, { passive: false });
+    window.addEventListener('pointerup', endWire);
+    window.addEventListener('pointercancel', () => { if (gesture) { cancelConnection(); hud(); } });
+    window.addEventListener('blur', () => { if (gesture) cancelConnection(); });
+
+    const drawWires = () => {
+      flowTracks = [];
+      const svg = lf('wires'); svg.innerHTML = '';
+      for (const e of edges) {
+        const a = point({ id: e.from, kind: 'out' }), b = point({ id: e.to, kind: 'in', port: e.port });
+        const path = curve(a, b), v = evaluate(nodes, edges, e.from, inputs);
+        svg.append(svgEl('path', { d: path, class: 'lf-cable' }), svgEl('path', { d: path, class: 'lf-channel ' + (v === 1 ? 'live' : v === null ? 'unknown' : '') }));
+        if (v === 1) {
+          const trail = svgEl('path', { d: path, class: 'lf-current' }); svg.append(trail);
+          const length = trail.getTotalLength(), count = Math.max(2, Math.ceil(length / 65)), dots = [];
+          for (let k = 0; k < count; k++) { const dot = svgEl('circle', { r: 4.2, class: 'lf-electron' }); svg.append(dot); dots.push(dot); }
+          flowTracks.push({ path: trail, length, dots });
+        }
+        const hit = svgEl('path', { d: path, class: 'lf-hit', 'aria-label': 'Удалить провод ' + e.from + ' — ' + e.to, tabindex: 0, role: 'button' });
+        const remove = () => { if (busy) return; snapshot(); edges = edges.filter(x => x !== e); cancelConnection(); changed(); say('Провод удалён. Можно отменить.'); };
+        hit.onclick = remove;
+        hit.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === 'Delete') { ev.preventDefault(); remove(); } };
+        svg.append(hit);
+      }
+    };
+
+    const levelNav = () => {
+      const wrap = lf('levels'); wrap.innerHTML = '';
+      LEVELS.forEach((l, i) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.className = 'lf-btn lf-level ' + (i === level ? 'active ' : '') + (completed.includes(i) ? 'done' : '');
+        b.textContent = (i > unlockedLevel(completed) ? '🔒 ' : completed.includes(i) ? '✓ ' : '') + String(i + 1).padStart(2, '0');
+        b.title = i > unlockedLevel(completed) ? 'Сначала пройди уровень ' + i : (l.title + ' · ' + l.topic);
+        b.setAttribute('aria-label', 'Уровень ' + (i + 1) + ': ' + l.title);
+        b.setAttribute('aria-current', i === level ? 'step' : 'false');
+        b.disabled = busy || i > unlockedLevel(completed);
+        b.onclick = () => loadLevel(i);
+        wrap.append(b);
+      });
+    };
+
+    const hud = () => {
+      const count = nodes.filter(n => TYPES[n.type]).length, total = cases().length;
+      lf('guide').hidden = count > 0 || edges.length > 0;
+      lf('counter').textContent = `${count} / ${spec().gates.length} модулей`;
+      lf('score').textContent = `${passed} / ${total}`;
+      lf('progress').style.width = (passed / total * 100) + '%';
+      lf('step').textContent = busy ? 'Проверяем все режимы' : passed === total ? '✓ Все испытания пройдены' : count < spec().gates.length ? '01 · Установи модули' : '02 · Соедини и запусти';
+      lf('stepHint').textContent = pending ? 'Выбери контакт противоположного типа. Esc — отмена.' : busy ? 'Наблюдай поток тока и выход ядра.' : 'Проверка учитывает все выданные модули и все комбинации входов.';
+      lf('undo').disabled = busy || !history.length;
+      lf('remove').disabled = busy || !nodes.some(n => n.id === selected && TYPES[n.type]);
+      lf('reset').disabled = busy;
+      lf('check').disabled = busy;
+      lf('hintButton').disabled = busy;
+    };
+
+    const startDrag = (ev, n, d) => {
+      if (busy || ev.target.closest('button') || ev.button !== 0) return;
+      cancelConnection(); selected = n.id;
+      el.querySelectorAll('.lf-node.selected').forEach(x => x.classList.remove('selected'));
+      d.classList.add('selected');
+      lf('selection').textContent = TYPES[n.type].name + ': ' + TYPES[n.type].desc;
+      hud();
+      const x = ev.clientX, y = ev.clientY, ox = n.x, oy = n.y;
+      let moved = false;
+      d.setPointerCapture(ev.pointerId);
+      d.onpointermove = e => {
+        if (!moved && Math.hypot(e.clientX - x, e.clientY - y) < 4) return;
+        if (!moved) { snapshot(); moved = true; }
+        n.x = Math.max(20, Math.min(boardW() - 130, ox + e.clientX - x));
+        n.y = Math.max(35, Math.min(340, oy + e.clientY - y));
+        d.style.left = n.x + 'px'; d.style.top = n.y + 'px';
+        drawWires();
+      };
+      const end = () => { d.onpointermove = null; d.onpointerup = null; d.onpointercancel = null; if (moved) { save(); hud(); } };
+      d.onpointerup = end; d.onpointercancel = end;
+    };
+
+    const renderPalette = () => {
+      const pal = lf('palette'); pal.innerHTML = '';
+      for (const [key, t] of Object.entries(TYPES)) {
+        const available = spec().gates.filter(x => x === key).length - nodes.filter(n => n.type === key).length;
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'lf-btn';
+        b.dataset.type = key; b.disabled = busy || available <= 0;
+        b.title = t.name + ': ' + t.desc; b.setAttribute('aria-label', 'Добавить ' + t.name);
+        b.innerHTML = `<strong>${t.symbol}</strong><small>${t.name === 'Исключающее ИЛИ' ? 'XOR' : t.name}</small><span class="lf-stock">${spec().gates.includes(key) ? 'Осталось: ' + available : 'Не нужен здесь'}</span>`;
+        b.onclick = () => {
+          if (busy || available <= 0) return;
+          snapshot();
+          const count = nodes.filter(n => TYPES[n.type]).length;
+          const positions = [[210, 80], [410, 225], [210, 255], [410, 60], [560, 95], [560, 275]];
+          const pos = positions[count % positions.length];
+          nodes.push({ id: 'G' + (++serial), type: key, x: pos[0], y: pos[1] });
+          selected = 'G' + serial; cancelConnection(); changed();
+          lf('selection').textContent = t.name + ': ' + t.desc;
+          say('Модуль добавлен. Соедини его контакты.');
+        };
+        pal.append(b);
+      }
+    };
+
+    const render = () => {
+      levelNav();
+      const box = lf('nodes'); box.innerHTML = '';
+      for (const n of nodes) {
+        const v = evaluate(nodes, edges, n.id, inputs), d = document.createElement('div');
+        d.className = 'lf-node ' + (TYPES[n.type] ? 'gate ' : '') + (selected === n.id ? 'selected' : '');
+        d.dataset.type = n.type; d.dataset.id = n.id; d.dataset.live = v;
+        d.style.left = n.x + 'px'; d.style.top = n.y + 'px';
+        if (n.type === 'SOURCE') {
+          d.innerHTML = `<small>ИСТОЧНИК ${n.id}</small><button type="button" class="lf-toggle" aria-label="Переключить ${n.id}" ${busy ? 'disabled' : ''}>${inputs[n.id]}</button>`;
+          d.querySelector('button').onclick = () => { if (busy) return; snapshot(); inputs[n.id] ^= 1; changed(); };
+        } else if (n.type === 'SINK') {
+          d.dataset.verdict = coreVerdict(v, spec().target(inputs), checkedVerdict);
+          d.innerHTML = `<small>ЯДРО · ${v ?? '?'}</small><div class="lf-sun" aria-hidden="true"></div><small class="lf-verdict-label">${d.dataset.verdict === 'good' ? 'Верно' : d.dataset.verdict === 'bad' ? 'Ошибка' : 'Нет сигнала'}</small>`;
+        } else {
+          const t = TYPES[n.type];
+          d.innerHTML = `<span class="lf-symbol">${t.symbol}</span><small>${t.name === 'Эквивалентность' ? 'ЭКВ.' : t.label} · ${v ?? '?'}</small>`;
+          d.tabIndex = 0; d.setAttribute('aria-label', t.name + ', блок ' + n.id);
+          d.onfocus = () => { selected = n.id; hud(); };
+          d.onpointerdown = e => startDrag(e, n, d);
+        }
+        const addPort = (kind, p) => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = 'lf-port ' + (kind === 'out' ? 'out' : 'input');
+          b.dataset.node = n.id; b.dataset.kind = kind; b.dataset.port = p;
+          const ref = { id: n.id, kind, port: p };
+          if (kind === 'in') b.style.top = (portY(n, p) - 14) + 'px';
+          const e = edges.find(x => x.to === n.id && x.port === p);
+          const value = kind === 'out' ? v : e ? evaluate(nodes, edges, e.from, inputs) : null;
+          b.textContent = value ?? '?'; b.dataset.value = value;
+          b.setAttribute('aria-label', n.id + ': ' + (kind === 'out' ? 'выход' : 'вход ' + (p + 1)));
+          b.disabled = busy;
+          b.onpointerdown = ev => startWire(ev, ref);
+          b.onclick = ev => { ev.stopPropagation(); if (!suppressClick) tapPort(ref); };
+          if (same(pending, ref)) b.classList.add('chosen');
+          d.append(b);
+        };
+        if (n.type !== 'SOURCE') {
+          for (let p = 0; p < (n.type === 'SINK' ? 1 : TYPES[n.type].n); p++) {
+            addPort('in', p);
+            if (n.type === 'IMP') {
+              const label = document.createElement('span'); label.className = 'lf-pin-label';
+              label.style.top = (portY(n, p) - 8) + 'px'; label.textContent = p === 0 ? 'P' : 'Q';
+              d.append(label);
+            }
+          }
+        }
+        if (n.type !== 'SINK') addPort('out', 0);
+        box.append(d);
+      }
+      drawWires(); hud(); renderPalette();
+    };
+
+    const loadLevel = i => {
+      if (busy || !Number.isInteger(i) || i < 0 || i >= 10 || i > unlockedLevel(completed)) return;
+      if (nodes.length) save();
+      cancelConnection(); level = i; run++; selected = null; history = []; passed = 0; checkedVerdict = null;
+      lf('solutionHint').hidden = true; lf('hintButton').textContent = 'Показать подсказку'; lf('hintButton').setAttribute('aria-expanded', 'false');
+      const l = spec(), d = drafts[i], bw = boardW();
+      if (validDraft(d)) {
+        ({ nodes, edges, inputs, serial } = JSON.parse(JSON.stringify(d)));
+        serial = Number.isInteger(serial) ? serial : 100;
+      } else {
+        nodes = l.inputs.map((id, j) => ({ id, type: 'SOURCE', x: 35, y: 65 + j * (l.inputs.length === 3 ? 125 : 220) }));
+        nodes.push({ id: 'Y', type: 'SINK', x: Math.max(610, bw - 145), y: 185 });
+        edges = []; inputs = Object.fromEntries(l.inputs.map(k => [k, 0])); serial = 0;
+      }
+      for (const n of nodes) { n.x = Math.max(20, Math.min(bw - 130, n.x)); n.y = Math.max(35, Math.min(340, n.y)); }
+      lf('badge').textContent = `УРОВЕНЬ ${String(i + 1).padStart(2, '0')} / 10 · ${l.topic}`;
+      lf('title').textContent = l.title; lf('description').textContent = l.text;
+      lf('formula').textContent = l.formula; lf('solutionText').textContent = l.hint; lf('concept').textContent = l.concept;
+      lf('selection').textContent = nodes.some(n => TYPES[n.type]) ? 'Твоя схема восстановлена. Продолжай сборку или запусти испытания.' : 'Нажми модуль, чтобы добавить его на плату.';
+      lf('tableHead').innerHTML = '<tr>' + [...l.inputs, 'Нужно', 'Выход'].map(x => '<th>' + x + '</th>').join('') + '</tr>';
+      lf('results').innerHTML = cases().map(v => '<tr>' + l.inputs.map(k => '<td>' + v[k] + '</td>').join('') + '<td>' + l.target(v) + '</td><td>—</td></tr>').join('');
+      render(); save();
+      say('Собери схему. Доступные модули подсвечены внизу.');
+    };
+
+    const allUsed = () => {
+      const seen = new Set();
+      const visit = id => { if (seen.has(id)) return; seen.add(id); edges.filter(e => e.to === id).forEach(e => visit(e.from)); };
+      visit('Y');
+      return nodes.filter(n => TYPES[n.type]).length === spec().gates.length && nodes.filter(n => TYPES[n.type]).every(n => seen.has(n.id));
+    };
+
+    const win = () => {
+      lf('winTitle').textContent = completed.length === 10 ? 'Кампания пройдена!' : 'Уровень ' + (level + 1) + ' пройден!';
+      lf('winText').textContent = level === 9 ? 'Ты собрал контроллер из всех шести элементов. Теперь можно вернуться к любому уровню.' : spec().concept;
+      lf('next').textContent = level === 9 ? 'К первому уровню' : 'Следующий уровень';
+      lf('winDialog').showModal(); beep(880);
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (let i = 0; i < 32; i++) {
+          const c = document.createElement('i'); c.className = 'lf-confetti';
+          c.style.left = Math.random() * 100 + 'vw';
+          c.style.background = ['#36ba9b', '#aa8ccc', '#efb656'][i % 3];
+          c.style.animationDelay = Math.random() * 0.4 + 's';
+          lf('winDialog').append(c);
+          setTimeout(() => c.remove(), 3100);
+        }
+      }
+    };
+
+    lf('undo').onclick = () => { if (busy || !history.length) return; ({ nodes, edges, inputs, serial } = JSON.parse(history.pop())); selected = null; cancelConnection(); changed(); say('Действие отменено.'); };
+    lf('remove').onclick = () => { if (busy || !nodes.some(n => n.id === selected && TYPES[n.type])) return; snapshot(); nodes = nodes.filter(n => n.id !== selected); edges = edges.filter(e => e.to !== selected && e.from !== selected); selected = null; cancelConnection(); changed(); say('Модуль удалён и снова доступен внизу.'); };
+    lf('reset').onclick = () => { if (busy) return; snapshot(); nodes = nodes.filter(n => !TYPES[n.type]); edges = []; for (const k of spec().inputs) inputs[k] = 0; selected = null; cancelConnection(); changed(); say('Плата очищена. Сброс можно отменить.'); };
+    lf('hintButton').onclick = () => { const open = lf('solutionHint').hidden; lf('solutionHint').hidden = !open; lf('hintButton').textContent = open ? 'Скрыть подсказку' : 'Показать подсказку'; lf('hintButton').setAttribute('aria-expanded', String(open)); };
+    lf('check').onclick = async () => {
+      if (busy) return;
+      if (!allUsed()) { checkedVerdict = 'bad'; render(); say('Добавь все выданные модули и включи каждый в цепочку к ядру.'); return; }
+      busy = true; cancelConnection(); clearResults(); el.classList.add('testing');
+      const token = ++run, original = { ...inputs }, variants = cases();
+      try {
+        for (let i = 0; i < variants.length; i++) {
+          if (token !== run) return;
+          inputs = variants[i]; render();
+          const row = lf('results').rows[i]; row.className = 'current';
+          lf('step').textContent = `Испытание ${i + 1} из ${variants.length}`;
+          say(Object.entries(inputs).map(([k, v]) => k + ' = ' + v).join(' · '));
+          beep(400 + i * 60);
+          await new Promise(r => setTimeout(r, 750));
+          if (token !== run) return;
+          const value = evaluate(nodes, edges, 'Y', inputs), ok = value === spec().target(inputs);
+          row.className = ok ? 'pass' : 'fail'; row.lastElementChild.textContent = value ?? '?';
+          if (ok) passed++;
+          hud();
+        }
+      } finally {
+        inputs = original; busy = false; checkedVerdict = passed === variants.length ? 'good' : 'bad';
+        el.classList.remove('testing'); render(); save();
+      }
+      if (passed === variants.length) {
+        if (!completed.includes(level)) completed.push(level);
+        save(); levelNav(); say('Все режимы верны. Уровень пройден!'); win();
+      } else {
+        say(`Верно ${passed} из ${variants.length}. ${evaluate(nodes, edges, 'Y', inputs) === null ? 'Есть неподключённые входы.' : 'Сравни красные строки с условием. Для импликации проверь порядок P и Q.'}`);
+      }
+    };
+    lf('next').onclick = () => { lf('winDialog').close(); loadLevel((level + 1) % 10); };
+    lf('inspect').onclick = () => lf('winDialog').close();
+    lf('help').onclick = () => lf('helpDialog').showModal();
+    lf('closeHelp').onclick = () => lf('helpDialog').close();
+    lf('sound').onclick = () => { soundOn = !soundOn; lf('sound').textContent = soundOn ? 'Звук: вкл.' : 'Звук: выкл.'; lf('sound').setAttribute('aria-pressed', String(soundOn)); beep(); };
+    lf('flowToggle').onclick = () => { flowMoving = !flowMoving; lf('flowToggle').textContent = flowMoving ? 'Ток: движение' : 'Ток: пауза'; lf('flowToggle').setAttribute('aria-pressed', String(flowMoving)); };
+
+    document.addEventListener('keydown', e => {
+      if (!el.closest('.slide')?.classList.contains('active')) return;
+      if (e.key === 'Escape') { cancelConnection(); hud(); return; }
+      if (busy || lf('helpDialog').open || lf('winDialog').open) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); lf('undo').click(); }
+      if (e.key === 'Delete' && !e.target.closest('button')) lf('remove').click();
+    });
+    window.addEventListener('resize', () => {
+      if (busy || !lf('board').clientWidth) return;
+      const bw = boardW();
+      for (const n of nodes) n.x = Math.max(20, Math.min(bw - 130, n.x));
+      render(); save();
+    });
+
+    const animateCurrent = time => {
+      if (flowMoving && !document.hidden && el.isConnected) {
+        const distance = time * 0.12;
+        for (const track of flowTracks) {
+          track.path.style.strokeDashoffset = String(-distance % 44);
+          track.dots.forEach((dot, i) => {
+            const pt = track.path.getPointAtLength((distance + i * track.length / track.dots.length) % track.length);
+            dot.setAttribute('cx', pt.x.toFixed(1)); dot.setAttribute('cy', pt.y.toFixed(1));
+          });
+        }
+      }
+      if (el.isConnected) requestAnimationFrame(animateCurrent);
+    };
+
+    loadLevel(level);
+    requestAnimationFrame(animateCurrent);
+  };
+
   WIDGETS.circuitDemo = function (el, cfg) {
     if (cfg && cfg.mode === 'threeVarSingle') {
       let a = 1, b = 0, c = 0;

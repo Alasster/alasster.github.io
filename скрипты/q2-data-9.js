@@ -1300,16 +1300,14 @@
         ]
       },
       {
-        k: 'concept',
+        k: 'lab',
         eyebrow: '03 · ЛАБОРАТОРИЯ LOGIC FLOW',
         title: 'Симулятор логических схем',
         lead: 'Пройдите 10 уровней: собирайте схемы из 6 логических элементов, подключайте провода к ядру и проверяйте работу на всех комбинациях входов.',
-        blocks: [
-          {
-            t: 'html',
-            html: '<div class="q2-logic-flow-wrap"><iframe class="q2-logic-flow-frame" src="./logic-flow.html?embedded=1" title="Logic Flow · 10 шагов к логике" allow="fullscreen" allowfullscreen></iframe></div>'
-          }
-        ]
+        widget: {
+          kind: 'logicFlow',
+          config: {}
+        }
       },
       {
         k: 'summary',
