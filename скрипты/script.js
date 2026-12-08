@@ -266,13 +266,18 @@ const LESSONS_DATABASE = {
 
 function updateLessonCatalog(cat) {
   if (!cat || typeof cat !== 'object') return;
+  const keepItem = item => item && !/logic-flow\.html$/i.test(String(item.file || item.path || ''));
   Object.keys(cat).forEach(k => {
+    const cleanQuarters = cat[k].quarters
+      ? Object.fromEntries(Object.entries(cat[k].quarters).map(([q, list]) => [q, Array.isArray(list) ? list.filter(keepItem) : list]))
+      : null;
+    const cleanLessons = Array.isArray(cat[k].lessons) ? cat[k].lessons.filter(keepItem) : null;
     if (LESSONS_DATABASE[k]) {
       if (cat[k].title) LESSONS_DATABASE[k].title = cat[k].title;
-      if (cat[k].quarters) LESSONS_DATABASE[k].quarters = cat[k].quarters;
-      if (cat[k].lessons) LESSONS_DATABASE[k].lessons = cat[k].lessons;
+      if (cleanQuarters) LESSONS_DATABASE[k].quarters = cleanQuarters;
+      if (cleanLessons) LESSONS_DATABASE[k].lessons = cleanLessons;
     } else {
-      LESSONS_DATABASE[k] = cat[k];
+      LESSONS_DATABASE[k] = { ...cat[k], ...(cleanQuarters ? { quarters: cleanQuarters } : {}), ...(cleanLessons ? { lessons: cleanLessons } : {}) };
     }
   });
 }

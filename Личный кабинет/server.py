@@ -805,6 +805,8 @@ def sync_public_lesson_catalog() -> None:
                 ]
             )
             for f in html_files:
+                if f.name.lower() == "logic-flow.html":
+                    continue
                 rel = f.relative_to(BASE_DIR.parent).as_posix()
                 try:
                     c = f.read_text(encoding="utf-8", errors="replace")
