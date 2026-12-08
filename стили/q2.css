@@ -7084,14 +7084,13 @@ html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf:hover,
 .q2-lf .lf-table tr.current { outline: 2px solid #9583cb; }
 .q2-lf .lf-legend { font-size: 12px; color: #61738b; margin-top: 12px; line-height: 1.45; }
 .q2-lf .lf-flow-demo { display: inline-block; width: 24px; height: 6px; background: repeating-linear-gradient(90deg, #148974 0 9px, #c5ffed 9px 14px); background-size: 28px 6px; animation: lfDemo 0.6s linear infinite; border-radius: 4px; margin-right: 6px; }
-.q2-lf .lf-dialog { position: fixed; inset: 0; margin: auto; border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 24px; padding: 26px; background: var(--lf-bg); color: #35435c; box-shadow: var(--lf-up); max-width: 500px; width: calc(100% - 32px); }
-.q2-lf .lf-help-title { margin: 6px 0 16px; font-size: 22px; font-weight: 800; color: #263248; }
-.q2-lf .lf-help-list { display: grid; gap: 10px; }
-.q2-lf .lf-help-item { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 15px; background: var(--lf-surface); border: 1px solid rgba(255, 255, 255, 0.88); box-shadow: 3px 3px 8px rgba(163, 174, 195, 0.22), -3px -3px 8px rgba(255, 255, 255, 0.85); font-size: 13.5px; line-height: 1.45; color: #475569; }
-.q2-lf .lf-help-item strong { color: #263248; }
-.q2-lf .lf-help-item code { font-family: var(--font-mono, monospace); font-size: 12.5px; font-weight: 700; color: #11846e; background: rgba(17, 132, 110, 0.1); padding: 1px 5px; border-radius: 6px; }
-.q2-lf .lf-help-num { width: 26px; height: 26px; border-radius: 9px; background: rgba(17, 132, 110, 0.12); color: #11846e; font-size: 13px; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
-.q2-lf .lf-help-footer { display: flex; justify-content: flex-end; margin-top: 18px; }
+.q2-lf .lf-dialog { position: fixed; inset: 0; margin: auto; border: 1px solid rgba(255, 255, 255, 0.9); border-radius: 24px; padding: 26px 28px; background: var(--lf-bg); color: #35435c; box-shadow: var(--lf-up); max-width: 460px; width: calc(100% - 32px); }
+.q2-lf .lf-help-title { margin: 0 0 14px; font-size: 21px; font-weight: 800; color: #263248; }
+.q2-lf .lf-help-body { display: grid; gap: 11px; font-size: 14.5px; line-height: 1.55; color: #475569; }
+.q2-lf .lf-help-body p { margin: 0; }
+.q2-lf .lf-help-body strong { color: #1e293b; }
+.q2-lf .lf-help-body code { font-family: var(--font-mono, monospace); font-size: 13px; font-weight: 700; color: #11846e; background: rgba(17, 132, 110, 0.1); padding: 1px 6px; border-radius: 6px; }
+.q2-lf .lf-help-footer { display: flex; justify-content: flex-end; margin-top: 20px; }
 .q2-lf .lf-dialog::backdrop { background: #24374b70; backdrop-filter: blur(5px); }
 .q2-lf .lf-victory { text-align: center; }
 .q2-lf .lf-medal { font-size: 52px; color: #20a38b; }

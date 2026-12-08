@@ -3875,25 +3875,11 @@
         </div>
       </section>
       <dialog class="lf-dialog lf-help" data-lf="helpDialog">
-        <div class="lf-eyebrow">ИНСТРУКЦИЯ</div>
         <h3 class="lf-help-title">Как играть</h3>
-        <div class="lf-help-list">
-          <div class="lf-help-item">
-            <span class="lf-help-num">1</span>
-            <div><strong>Добавь модули</strong> — выбери доступные блоки снизу и расставь их на плате. Нужны все выданные модули.</div>
-          </div>
-          <div class="lf-help-item">
-            <span class="lf-help-num">2</span>
-            <div><strong>Соедини контакты</strong> — кликни по выходу справа и входу слева (или протяни провод). Клик по проводу удаляет его.</div>
-          </div>
-          <div class="lf-help-item">
-            <span class="lf-help-num">3</span>
-            <div><strong>Проверь сигналы</strong> — нажимай <code>0 / 1</code> на источниках: поток тока — <code>1</code>, без тока — <code>0</code>. У <code>→</code> верхний вход <code>P</code>, нижний <code>Q</code>.</div>
-          </div>
-          <div class="lf-help-item">
-            <span class="lf-help-num">4</span>
-            <div><strong>Запусти проверку</strong> — нажми <strong>⚡ Запустить</strong>, чтобы проверить все наборы и открыть следующий уровень.</div>
-          </div>
+        <div class="lf-help-body">
+          <p><strong>Сборка:</strong> добавь все доступные модули снизу и соедини выходы справа со входами слева. Клик по проводу удаляет его.</p>
+          <p><strong>Сигналы:</strong> нажимай <code>0 / 1</code> на входах — ток идёт при <code>1</code>. У <code>→</code> верхний вход <code>P</code>, нижний <code>Q</code>.</p>
+          <p><strong>Проверка:</strong> нажми <strong>⚡ Запустить</strong>, чтобы проверить все комбинации и открыть следующий уровень.</p>
         </div>
         <div class="lf-help-footer">
           <button type="button" class="lf-btn lf-primary" data-lf="closeHelp">Понятно</button>
