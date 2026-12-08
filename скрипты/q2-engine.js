@@ -3866,7 +3866,6 @@
         </div>
         <div class="lf-palette" data-lf="palette"></div>
         <div class="lf-status" data-lf="status" role="status" aria-live="polite"></div>
-        <p class="lf-hint">Соедини точки двумя кликами или протяни провод между ними. Можно начать с любого конца. Выход справа, входы слева. Провод удаляется кликом; блок — кнопкой или Delete. Esc — отмена.</p>
       </section>
       <section class="lf-panel lf-legend-bar">
         <p data-lf="selection" class="lf-desc" style="margin:0;"></p>
@@ -3877,7 +3876,8 @@
       <dialog class="lf-dialog lf-help" data-lf="helpDialog">
         <h3 class="lf-help-title">Как играть</h3>
         <div class="lf-help-body">
-          <p><strong>Сборка:</strong> добавь все доступные модули снизу и соедини выходы справа со входами слева. Клик по проводу удаляет его.</p>
+          <p><strong>Сборка:</strong> добавь все доступные модули снизу. Соедини точки двумя кликами или протяни провод между ними — можно начать с любого конца. Выход справа, входы слева.</p>
+          <p><strong>Управление:</strong> провод удаляется кликом; блок — кнопкой или <code>Delete</code>. <code>Esc</code> — отмена.</p>
           <p><strong>Сигналы:</strong> нажимай <code>0 / 1</code> на входах — ток идёт при <code>1</code>. У <code>→</code> верхний вход <code>P</code>, нижний <code>Q</code>.</p>
           <p><strong>Проверка:</strong> нажми <strong>⚡ Запустить</strong>, чтобы проверить все комбинации и открыть следующий уровень.</p>
         </div>
