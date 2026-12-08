@@ -1,5 +1,6 @@
 import json
 from logic_materials import score_logic
+from graph_materials import score_matrix
 import math
 from typing import Tuple, Any, Optional, List, Dict
 
@@ -34,7 +35,6 @@ def evaluate_answer(
         return 0.0, True
 
     if task_type == 'adjacency_matrix':
-        from graph_materials import score_matrix
         return score_matrix(student_answer, answer_key, max_score), True
 
     if task_type in ("truth_table", "logic_circuit"):

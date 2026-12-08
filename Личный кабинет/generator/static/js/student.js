@@ -510,17 +510,21 @@ async function checkExistingAttempt() {
     return;
   }
 
+  let responseReceived = false;
   try {
     const res = await fetch("/api/student/attempt", {
       headers: { "X-Attempt-Token": token }
     });
+    responseReceived = true;
     if (!res.ok) {
       if (res.status === 401 || res.status === 404) {
         clearStudentToken();
         showScreen("screen-join");
         return;
       }
-      restoreFromOfflineDraft();
+      let detail = '';
+      try { detail = (await res.json()).detail || ''; } catch (_) {}
+      showStudentStatus("Ошибка загрузки работы", `Сервер вернул HTTP ${res.status}.${typeof detail === 'string' && detail ? ' ' + detail : ''} Сохранённые ответы не удалены.`);
       return;
     }
     currentAttempt = await res.json();
@@ -555,7 +559,12 @@ async function checkExistingAttempt() {
 
     handleAttemptState();
   } catch (err) {
-    restoreFromOfflineDraft();
+    if (!responseReceived) {
+      restoreFromOfflineDraft();
+    } else {
+      console.error('Student attempt loading failed', err);
+      showStudentStatus("Ошибка открытия работы", `Сервер ответил, но не удалось открыть работу: ${err.message || 'неизвестная ошибка'}. Сохранённые ответы не удалены.`);
+    }
   }
 }
 

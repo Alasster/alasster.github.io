@@ -21,6 +21,7 @@ class StudentRecoveryTests(unittest.TestCase):
             }''')
             page.evaluate('checkExistingAttempt()')
             self.assertEqual(page.evaluate('messages.length'), 1)
+            self.assertIn('HTTP 503', page.evaluate('messages[0].message'))
             self.assertTrue(page.evaluate('Boolean(getStudentToken())'))
             page.evaluate("() => {window.fetch=async()=>{throw new Error('network down')}}")
             page.evaluate('checkExistingAttempt()')

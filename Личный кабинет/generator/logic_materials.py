@@ -3,6 +3,7 @@ import secrets
 import copy
 import json
 import re
+from graph_materials import personalize_graphs
 
 
 def apply_gate(op, x, y=0):
@@ -162,7 +163,6 @@ def score_logic(kind, answer, key, max_score):
 async def tasks_for_attempt(db, attempt_id, tasks, create=False):
     """Persist the student's own expression; overlay it for every grading/review path."""
     tasks = json.loads(tasks) if isinstance(tasks, str) else copy.deepcopy(tasks)
-    from graph_materials import personalize_graphs
     tasks = personalize_graphs(attempt_id, tasks)
     pair = [t for t in tasks if t.get('question_type') in ('truth_table', 'logic_circuit')]
     if not pair:
