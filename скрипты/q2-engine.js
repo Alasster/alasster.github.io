@@ -3793,65 +3793,70 @@
         </div>
       </div>
       <div class="lf-levels" data-lf="levels" aria-label="Уровни"></div>
-      <div class="lf-main">
-        <aside class="lf-panel lf-sidebar">
-          <section>
-            <div data-lf="badge" class="lf-eyebrow"></div>
-            <h3 data-lf="title" class="lf-title"></h3>
-            <p data-lf="description" class="lf-desc"></p>
-            <p data-lf="concept" class="lf-note"></p>
-            <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
-            <div class="lf-solution-hint" data-lf="solutionHint" hidden>
-              <div data-lf="formula" class="lf-formula"></div>
-              <p data-lf="solutionText" class="lf-hint"></p>
-            </div>
-            <p data-lf="selection" class="lf-hint"></p>
-          </section>
-          <section>
-            <h4 class="lf-h4">Испытания схемы</h4>
-            <div class="lf-table-wrap">
-              <table class="lf-table"><thead data-lf="tableHead"></thead><tbody data-lf="results"></tbody></table>
-            </div>
-            <div class="lf-legend">
-              <span class="lf-flow-demo"></span>1 — ток идёт<br>
-              0 — тока нет · ? — нет соединения<br>
-              Свечение ядра: зелёное — верно, красное — ошибка для текущих входов. После проверки — итог всей схемы.
-            </div>
-          </section>
-        </aside>
+      <div class="lf-mission lf-panel">
+        <div class="lf-mission-main">
+          <div data-lf="badge" class="lf-eyebrow"></div>
+          <h3 data-lf="title" class="lf-title"></h3>
+          <p data-lf="description" class="lf-desc"></p>
+          <p data-lf="concept" class="lf-note"></p>
+        </div>
+        <div class="lf-mission-side">
+          <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
+          <div class="lf-solution-hint" data-lf="solutionHint" hidden>
+            <div data-lf="formula" class="lf-formula"></div>
+            <p data-lf="solutionText" class="lf-hint"></p>
+          </div>
+        </div>
+      </div>
+      <section class="lf-panel lf-editor-panel">
+        <div class="lf-toolbar">
+          <div>
+            <h4 class="lf-h4" style="margin:0;">Энергоплата</h4>
+            <span data-lf="counter" class="lf-sub"></span>
+          </div>
+          <div class="lf-tools">
+            <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
+            <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
+            <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
+            <button type="button" class="lf-btn lf-primary" data-lf="check">⚡ Запустить</button>
+          </div>
+        </div>
+        <div class="lf-hud">
+          <div>
+            <b data-lf="step"></b><br>
+            <span data-lf="stepHint"></span>
+            <div class="lf-meter"><i data-lf="progress"></i></div>
+          </div>
+          <strong data-lf="score" class="lf-score"></strong>
+        </div>
+        <div class="lf-board-scroll">
+          <div class="lf-board" data-lf="board">
+            <div class="lf-guide" data-lf="guide">Добавь модули снизу.<br>Затем проведи ток к ядру.</div>
+            <svg class="lf-svg" data-lf="wires" aria-label="Провода"></svg>
+            <svg class="lf-svg" data-lf="preview" aria-hidden="true"></svg>
+            <div data-lf="nodes"></div>
+            <div class="lf-tag">LOGIC FLOW / ЛАБОРАТОРИЯ СИГНАЛОВ</div>
+          </div>
+        </div>
+        <div class="lf-palette" data-lf="palette"></div>
+        <div class="lf-status" data-lf="status" role="status" aria-live="polite"></div>
+        <p class="lf-hint">Соедини точки двумя кликами или протяни провод между ними. Можно начать с любого конца. Выход справа, входы слева. Провод удаляется кликом; блок — кнопкой или Delete. Esc — отмена.</p>
+      </section>
+      <div class="lf-bottom-grid">
         <section class="lf-panel">
-          <div class="lf-toolbar">
-            <div>
-              <h4 class="lf-h4" style="margin:0;">Энергоплата</h4>
-              <span data-lf="counter" class="lf-sub"></span>
-            </div>
-            <div class="lf-tools">
-              <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
-              <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
-              <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
-              <button type="button" class="lf-btn lf-primary" data-lf="check">⚡ Запустить</button>
-            </div>
+          <h4 class="lf-h4" style="margin-top:0;">Испытания схемы</h4>
+          <div class="lf-table-wrap">
+            <table class="lf-table"><thead data-lf="tableHead"></thead><tbody data-lf="results"></tbody></table>
           </div>
-          <div class="lf-hud">
-            <div>
-              <b data-lf="step"></b><br>
-              <span data-lf="stepHint"></span>
-              <div class="lf-meter"><i data-lf="progress"></i></div>
-            </div>
-            <strong data-lf="score" class="lf-score"></strong>
+        </section>
+        <section class="lf-panel">
+          <h4 class="lf-h4" style="margin-top:0;">Подсказка и легенда</h4>
+          <p data-lf="selection" class="lf-desc" style="margin-top:0;"></p>
+          <div class="lf-legend">
+            <span class="lf-flow-demo"></span>1 — ток идёт<br>
+            0 — тока нет · ? — нет соединения<br>
+            Свечение ядра: зелёное — верно, красное — ошибка для текущих входов. После проверки — итог всей схемы.
           </div>
-          <div class="lf-board-scroll">
-            <div class="lf-board" data-lf="board">
-              <div class="lf-guide" data-lf="guide">Добавь модули снизу.<br>Затем проведи ток к ядру.</div>
-              <svg class="lf-svg" data-lf="wires" aria-label="Провода"></svg>
-              <svg class="lf-svg" data-lf="preview" aria-hidden="true"></svg>
-              <div data-lf="nodes"></div>
-              <div class="lf-tag">LOGIC FLOW / ЛАБОРАТОРИЯ СИГНАЛОВ</div>
-            </div>
-          </div>
-          <div class="lf-palette" data-lf="palette"></div>
-          <div class="lf-status" data-lf="status" role="status" aria-live="polite"></div>
-          <p class="lf-hint">Соедини точки двумя кликами или протяни провод между ними. Можно начать с любого конца. Выход справа, входы слева. Провод удаляется кликом; блок — кнопкой или Delete. Esc — отмена.</p>
         </section>
       </div>
       <dialog class="lf-dialog lf-help" data-lf="helpDialog">
@@ -4294,6 +4299,21 @@
       }
       if (el.isConnected) requestAnimationFrame(animateCurrent);
     };
+
+    if (typeof ResizeObserver !== 'undefined') {
+      let lastW = 0;
+      const ro = new ResizeObserver(() => {
+        const w = lf('board').clientWidth;
+        if (!w || w === lastW || busy) return;
+        lastW = w;
+        const sink = nodes.find(n => n.id === 'Y');
+        if (sink && !edges.length && !nodes.some(n => TYPES[n.type])) {
+          sink.x = Math.max(610, w - 165);
+          render();
+        }
+      });
+      ro.observe(lf('board'));
+    }
 
     loadLevel(level);
     requestAnimationFrame(animateCurrent);
