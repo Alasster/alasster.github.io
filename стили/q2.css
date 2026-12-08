@@ -7016,14 +7016,15 @@ html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf:hover,
 .q2-lf .lf-note { font-size: 13.5px; color: #50617a; margin: 8px 0 12px; line-height: 1.45; }
 .q2-lf .lf-solution-hint { margin-top: 12px; }
 .q2-lf .lf-formula { padding: 12px; border-radius: 13px; box-shadow: var(--lf-in); font-size: 16px; font-weight: 700; color: #6d54a0; text-align: center; overflow-wrap: anywhere; }
-.q2-lf .lf-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.q2-lf .lf-hud { padding: 11px 14px; border-radius: 14px; box-shadow: var(--lf-in); display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
-.q2-lf .lf-hud > div { flex: 1; }
-.q2-lf .lf-hud b { font-size: 14px; }
-.q2-lf .lf-hud span { font-size: 12.5px; color: #62728a; }
-.q2-lf .lf-meter { height: 6px; background: #d4dfe7; border-radius: 8px; margin-top: 6px; overflow: hidden; }
+.q2-lf .lf-topbar { padding: 12px 16px; border-radius: 16px; background: var(--lf-bg); box-shadow: var(--lf-in); margin-bottom: 14px; }
+.q2-lf .lf-topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.q2-lf .lf-topbar-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.q2-lf .lf-topbar-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.q2-lf .lf-pill { font-size: 12px; font-weight: 700; color: #50617a; background: rgba(255, 255, 255, 0.78); padding: 2px 9px; border-radius: 999px; }
+.q2-lf .lf-step-label { font-size: 13.5px; color: #263248; }
+.q2-lf .lf-meter { height: 5px; background: #d4dfe7; border-radius: 8px; margin-top: 10px; overflow: hidden; }
 .q2-lf .lf-meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7e85d7, #30bfaa); transition: width 0.35s; }
-.q2-lf .lf-score { color: var(--lf-mint); white-space: nowrap; font-size: 15px; }
+.q2-lf .lf-score { color: var(--lf-mint); white-space: nowrap; font-size: 14px; font-weight: 800; }
 .q2-lf .lf-board-scroll { overflow: auto; box-shadow: var(--lf-in); border-radius: 20px; }
 .q2-lf.testing .lf-board-scroll { outline: 2px solid #a59bc8; }
 .q2-lf .lf-board { position: relative; width: 100%; min-width: 760px; height: 430px; background: radial-gradient(#b9c9d8 1px, transparent 1px); background-size: 24px 24px; touch-action: none; overflow: hidden; }

@@ -3834,26 +3834,26 @@
         </div>
       </div>
       <section class="lf-panel lf-editor-panel">
-        <div class="lf-toolbar">
-          <div>
-            <h4 class="lf-h4" style="margin:0;">Энергоплата</h4>
-            <span data-lf="counter" class="lf-sub"></span>
+        <div class="lf-topbar">
+          <div class="lf-topbar-row">
+            <div class="lf-topbar-info">
+              <div class="lf-topbar-head">
+                <h4 class="lf-h4" style="margin:0;">Энергоплата</h4>
+                <span data-lf="counter" class="lf-pill"></span>
+                <b data-lf="step" class="lf-step-label"></b>
+                <strong data-lf="score" class="lf-score"></strong>
+              </div>
+              <span data-lf="stepHint" class="lf-sub"></span>
+            </div>
+            <div class="lf-tools">
+              <button type="button" class="lf-btn" data-lf="help">Как играть</button>
+              <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
+              <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
+              <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
+              <button type="button" class="lf-btn lf-primary" data-lf="check">⚡ Запустить</button>
+            </div>
           </div>
-          <div class="lf-tools">
-            <button type="button" class="lf-btn" data-lf="help">Как играть</button>
-            <button type="button" class="lf-btn" data-lf="undo">Отменить</button>
-            <button type="button" class="lf-btn" data-lf="remove" aria-label="Удалить выделенный блок">Удалить блок</button>
-            <button type="button" class="lf-btn" data-lf="reset">Сбросить</button>
-            <button type="button" class="lf-btn lf-primary" data-lf="check">⚡ Запустить</button>
-          </div>
-        </div>
-        <div class="lf-hud">
-          <div>
-            <b data-lf="step"></b><br>
-            <span data-lf="stepHint"></span>
-            <div class="lf-meter"><i data-lf="progress"></i></div>
-          </div>
-          <strong data-lf="score" class="lf-score"></strong>
+          <div class="lf-meter"><i data-lf="progress"></i></div>
         </div>
         <div class="lf-board-scroll">
           <div class="lf-board" data-lf="board">
