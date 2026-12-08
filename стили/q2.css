@@ -7061,7 +7061,10 @@ html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf:hover,
 .q2-lf .lf-verdict-label { font-size: 10px !important; color: #40576b !important; }
 .q2-lf .lf-node[data-verdict=neutral]:before, .q2-lf .lf-node[data-verdict=neutral]:after { opacity: 0.2; animation: none; }
 .q2-lf .lf-node[data-verdict=neutral] .lf-sun { box-shadow: var(--lf-in); animation: none; }
-.q2-lf .lf-toggle { background: transparent !important; border: 0; box-shadow: none; font-size: 28px; padding: 0; width: 65px; color: #397ba4; font-weight: 800; cursor: pointer; }
+.q2-lf .lf-toggle,
+.q2-lf .lf-toggle:hover,
+.q2-lf .lf-toggle:active,
+.q2-lf .lf-toggle:focus { background: transparent !important; border: 0 !important; box-shadow: none !important; transform: none !important; font-size: 28px; padding: 0; width: 65px; color: #397ba4 !important; font-weight: 800; cursor: pointer; }
 .q2-lf .lf-port { position: absolute; width: 29px; height: 29px; border-radius: 50%; padding: 0; background: #e5edf4; box-shadow: 2px 2px 5px #b6c5d4, -2px -2px 5px #ffffff; border: 2px solid #a6b7c8; z-index: 3; font-size: 12px; font-weight: 700; color: #35435c; touch-action: none; cursor: crosshair; }
 .q2-lf .lf-port.out { right: -14px; top: 30px; }
 .q2-lf .lf-port.input { left: -14px; }
