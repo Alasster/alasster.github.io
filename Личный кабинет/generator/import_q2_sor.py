@@ -17,6 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
+IMPORT_NAME = 'sor-q2-2026-v2'
 
 
 def load_banks():
@@ -24,15 +25,30 @@ def load_banks():
     for slug in SLUGS:
         bank = json.loads((BASE / 'materials' / f'sor_{slug}_q2.json').read_text(encoding='utf-8'))
         tasks = bank['tasks']
-        assert len(tasks) == 20 and bank['duration_minutes'] == 20
-        assert len({t['question_type'] for t in tasks}) >= 8
+        v1 = [t for t in tasks if str(t.get('variant', '1')) == '1']
+        v2 = [t for t in tasks if str(t.get('variant', '1')) == '2']
+        assert len(v1) == 20 and len(v2) == 20 and bank['duration_minutes'] == 20, (slug, len(v1), len(v2))
+        assert len({t['question_type'] for t in v1}) >= 8
+        assert len({t['question_type'] for t in v2}) >= 8
         selected = bank['recommended_task_numbers']
         assert len(selected) == len(set(selected))
-        assert sum(tasks[i - 1]['max_score'] for i in selected) == bank['target_score'] == 10
+        assert sum(v1[i - 1]['max_score'] for i in selected) == bank['target_score'] == 10
+        assert sum(v2[i - 1]['max_score'] for i in selected) == bank['target_score'] == 10
         for source in bank['source_files']:
             assert (BASE.parent.parent / source).is_file(), source
         banks.append((slug, bank))
     return banks
+
+
+def _insert_task(db, test_id, task, now):
+    record = {k: task[k] for k in ('order_index', 'question_text', 'question_type',
+              'max_score', 'descriptor', 'check_method', 'tolerance',
+              'comment_explanation', 'variant')}
+    for field in ('options', 'categories', 'answer_key'):
+        record[field + '_json'] = json.dumps(task[field], ensure_ascii=False)
+    record.update(id=str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
+                  test_id=test_id, created_at=now)
+    insert(db, 'tasks', record)
 
 
 def import_banks(db, teacher_id=None, *, once=False):
@@ -49,36 +65,56 @@ def import_banks(db, teacher_id=None, *, once=False):
         db.execute('BEGIN IMMEDIATE')
         if once:
             db.execute('CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))')
-            if db.execute('SELECT name FROM authored_material_imports WHERE name = ? AND teacher_id = ?', ('sor-q2-2026', teacher_id)).fetchone():
+            if db.execute('SELECT name FROM authored_material_imports WHERE name = ? AND teacher_id = ?', (IMPORT_NAME, teacher_id)).fetchone():
                 db.commit()
                 return []
         for slug, bank in banks:
             test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:{slug}'))
-            if db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone():
-                results.append((test_id, 'already exists'))
+            exists = db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone()
+            if exists:
+                db.execute(
+                    'UPDATE tests SET title = ?, variant = ?, has_variants = ?, class_letters_json = ?, instructions = ?, updated_at = ? WHERE id = ?',
+                    (
+                        bank['title'],
+                        bank['variant'],
+                        int(bool(bank['has_variants'])),
+                        json.dumps(bank['class_letters'], ensure_ascii=False),
+                        bank['instructions'],
+                        now,
+                        test_id,
+                    ),
+                )
+                v2_count = db.execute("SELECT COUNT(*) FROM tasks WHERE test_id = ? AND variant = '2'", (test_id,)).fetchone()[0]
+                if v2_count == 0:
+                    added = 0
+                    for task in bank['tasks']:
+                        if str(task.get('variant', '1')) != '2':
+                            continue
+                        task_id = str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index'])))
+                        if db.execute('SELECT id FROM tasks WHERE id = ?', (task_id,)).fetchone():
+                            continue
+                        _insert_task(db, test_id, task, now)
+                        added += 1
+                    results.append((test_id, f'updated title + added {added} v2 tasks'))
+                else:
+                    results.append((test_id, f'updated metadata (v2 already has {v2_count} tasks)'))
                 continue
             fields = ['title', 'exam_type', 'subject', 'grade_level', 'quarter', 'variant',
                       'has_variants', 'duration_minutes', 'section', 'instructions',
                       'learning_objectives', 'assessment_criteria']
             record = {k: bank[k] for k in fields}
+            record['has_variants'] = int(bool(record['has_variants']))
             record.update(id=test_id, teacher_id=teacher_id,
                           class_letters_json=json.dumps(bank['class_letters'], ensure_ascii=False),
                           created_at=now, updated_at=now, is_archived=0)
             insert(db, 'tests', record)
             for task in bank['tasks']:
-                record = {k: task[k] for k in ('order_index', 'question_text', 'question_type',
-                          'max_score', 'descriptor', 'check_method', 'tolerance',
-                          'comment_explanation', 'variant')}
-                for field in ('options', 'categories', 'answer_key'):
-                    record[field + '_json'] = json.dumps(task[field], ensure_ascii=False)
-                record.update(id=str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
-                              test_id=test_id, created_at=now)
-                insert(db, 'tasks', record)
+                _insert_task(db, test_id, task, now)
             count = db.execute('SELECT COUNT(*) FROM tasks WHERE test_id = ?', (test_id,)).fetchone()[0]
-            assert count == 20
-            results.append((test_id, 'created: 20 tasks'))
+            assert count == 40
+            results.append((test_id, 'created: 40 tasks (20 v1 + 20 v2)'))
         if once:
-            db.execute('INSERT INTO authored_material_imports (name, teacher_id, created_at) VALUES (?, ?, ?)', ('sor-q2-2026', teacher_id, now))
+            db.execute('INSERT INTO authored_material_imports (name, teacher_id, created_at) VALUES (?, ?, ?)', (IMPORT_NAME, teacher_id, now))
         db.commit()
     except Exception:
         db.rollback()
