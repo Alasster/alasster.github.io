@@ -6912,9 +6912,12 @@ body.lesson-page[data-lesson-id="9-q2-6"] .q2-card p svg line {
 .lesson-9-q2-7 .q2-slide-lab .container {
   max-width: 1400px;
 }
+html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf,
+html body.lesson-page.lesson-9-q2-7 .q2-slide .q2-widget.q2-lf:hover,
 .q2-widget.q2-lf,
 .q2-slide .q2-widget.q2-lf {
   background: transparent !important;
+  background-image: none !important;
   box-shadow: none !important;
   border: none !important;
   padding: 0 !important;
