@@ -1737,6 +1737,16 @@ async def startup() -> None:
 
     await generator_server.init_db()
 
+    # Authored Q2 banks are persisted as editable cards once, for the existing owner.
+    # Keep teacher edits/deletions intact on subsequent deployments.
+    app.state.q2_sor_ready = False
+    try:
+        imported = await asyncio.to_thread(generator_server.import_owner_banks, SUPERADMIN_EMAIL)
+        app.state.q2_sor_ready = imported is not None
+        LOGGER.info("Q2 SOR material migration: %s", imported)
+    except Exception:
+        LOGGER.exception("Q2 SOR material migration failed; existing cabinet data is unchanged")
+
     app.dependency_overrides[generator_server.get_current_teacher] = get_generator_teacher
 
     for route in generator_server.app.routes:
@@ -4553,7 +4563,7 @@ def health():
 
 def generator_compatible_health():
 
-    return {"ok": True}
+    return {"ok": True, "q2_sor_ready": getattr(app.state, "q2_sor_ready", False)}
 
 
 

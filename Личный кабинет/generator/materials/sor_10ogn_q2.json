@@ -1,0 +1,410 @@
+{
+  "title": "СОР · 2 четверть · 10 ОГН · банк 20 заданий",
+  "exam_type": "СОР",
+  "subject": "Информатика",
+  "grade_level": "10 ОГН",
+  "class_letters": [
+    "А",
+    "Б",
+    "В",
+    "Ж"
+  ],
+  "quarter": 2,
+  "variant": "1",
+  "has_variants": false,
+  "duration_minutes": 20,
+  "section": "Алгоритмы сортировки",
+  "learning_objectives": "Урок 1. 10.2.2.1: 10.2.2.1 объяснять назначение сортировки и упорядочивать списки чисел в Python с помощью встроенных команд sort() и sorted().\nУрок 2. 10.2.2.1: Объяснять принцип пузырьковой сортировки и выполнять её по шагам.\nУрок 3. 10.2.2.1: Объяснять принцип сортировки выбором и выполнять её по шагам.\nУрок 4. 10.2.2.1: Объяснять принцип сортировки вставками и применять её к небольшим спискам.",
+  "assessment_criteria": "Проверяемые действия и баллы указаны в дескрипторах карточек.",
+  "instructions": "20 минут. Итоговая работа — 10 баллов. Банк из 20 заданий по 1 баллу для отбора учителем: перед запуском оставьте задания на сумму 10 баллов. Рекомендуемый набор: 1, 3, 5, 6, 7, 9, 11, 15, 16, 20.",
+  "target_score": 10,
+  "recommended_task_numbers": [
+    1,
+    3,
+    5,
+    6,
+    7,
+    9,
+    11,
+    15,
+    16,
+    20
+  ],
+  "source_files": [
+    "10 ОГН/2 четверть/1 урок.html",
+    "10 ОГН/2 четверть/2 урок.html",
+    "10 ОГН/2 четверть/3 урок.html",
+    "10 ОГН/2 четверть/4 урок.html",
+    "скрипты/q2-data-10ogn.js"
+  ],
+  "tasks": [
+    {
+      "question_type": "single_choice",
+      "question_text": "Какова цель сортировки списка чисел?",
+      "answer_key": "Расположить элементы в заданном порядке",
+      "options": [
+        "Удалить повторяющиеся числа",
+        "Расположить элементы в заданном порядке",
+        "Найти только сумму",
+        "Заменить числа строками"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Объясняет назначение сортировки — 1 балл.",
+      "comment_explanation": "Ответ: \"Расположить элементы в заданном порядке\"",
+      "order_index": 1
+    },
+    {
+      "question_type": "multi_choice",
+      "question_text": "Выберите две команды, которые изменят сам список a, расположив его элементы по возрастанию.",
+      "answer_key": [
+        "a.sort()",
+        "a.sort(reverse=False)"
+      ],
+      "options": [
+        "sorted(a)",
+        "a.sort()",
+        "a.reverse()",
+        "a.sort(reverse=False)"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Различает изменение списка и получение копии — 1 балл.",
+      "comment_explanation": "Ответ: [\"a.sort()\", \"a.sort(reverse=False)\"]",
+      "order_index": 2
+    },
+    {
+      "question_type": "number",
+      "question_text": "Что выведет код?\na = [8, 2, 5]\na.sort()\nprint(a[0])",
+      "answer_key": 2,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Определяет первый элемент отсортированного списка — 1 балл.",
+      "comment_explanation": "Ответ: 2",
+      "order_index": 3
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "После b = sorted(a) исходный список a обязательно становится отсортированным.",
+      "answer_key": "Неверно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Различает sort и sorted — 1 балл.",
+      "comment_explanation": "Ответ: \"Неверно\"",
+      "order_index": 4
+    },
+    {
+      "question_type": "short_text",
+      "question_text": "Допишите имя параметра: sorted(a, _____=True) сортирует числа по убыванию.",
+      "answer_key": [
+        "reverse"
+      ],
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 1. Указывает параметр убывания — 1 балл.",
+      "comment_explanation": "Ответ: [\"reverse\"]",
+      "order_index": 5
+    },
+    {
+      "question_type": "matching",
+      "question_text": "Сопоставьте алгоритм и основной приём.",
+      "answer_key": {
+        "Пузырёк": "Сравнивает и меняет соседние элементы",
+        "Выбор": "Находит минимум неотсортированной части",
+        "Вставки": "Вставляет очередной элемент в отсортированную часть"
+      },
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 2–4. Распознаёт принципы сортировок. Балл = число верных элементов / 3 (максимум 1).",
+      "comment_explanation": "Ответ: {\"Пузырёк\": \"Сравнивает и меняет соседние элементы\", \"Выбор\": \"Находит минимум неотсортированной части\", \"Вставки\": \"Вставляет очередной элемент в отсортированную часть\"}",
+      "order_index": 6
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Один проход пузырька слева направо по [5, 1, 4, 2]: сравниваем каждую соседнюю пару, меняем при левом > правого. Каков результат?",
+      "answer_key": "[1, 4, 2, 5]",
+      "options": [
+        "[1, 2, 4, 5]",
+        "[1, 4, 2, 5]",
+        "[5, 4, 2, 1]",
+        "[1, 5, 4, 2]"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Выполняет проход пузырька — 1 балл.",
+      "comment_explanation": "Ответ: \"[1, 4, 2, 5]\"",
+      "order_index": 7
+    },
+    {
+      "question_type": "number",
+      "question_text": "Сколько обменов выполнится за один проход пузырька слева направо по [4, 3, 2, 1] при сортировке по возрастанию?",
+      "answer_key": 3,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Считает обмены — 1 балл.",
+      "comment_explanation": "Ответ: 3",
+      "order_index": 8
+    },
+    {
+      "question_type": "dropdown",
+      "question_text": "Для пузырьковой сортировки по возрастанию обмен нужен при условии _____.",
+      "answer_key": "a[j] > a[j + 1]",
+      "options": [
+        "a[j] < a[j + 1]",
+        "a[j] == a[j + 1]",
+        "a[j] > a[j + 1]",
+        "j == 0"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Выбирает условие обмена — 1 балл.",
+      "comment_explanation": "Ответ: \"a[j] > a[j + 1]\"",
+      "order_index": 9
+    },
+    {
+      "question_type": "ordering",
+      "question_text": "Расположите действия сравнения одной пары в пузырьковой сортировке.",
+      "answer_key": [
+        "Взять соседние элементы a[j] и a[j + 1]",
+        "Проверить, больше ли левый элемент правого",
+        "Если условие истинно, поменять элементы местами",
+        "Перейти к следующей соседней паре"
+      ],
+      "options": [
+        "Проверить, больше ли левый элемент правого",
+        "Если условие истинно, поменять элементы местами",
+        "Перейти к следующей соседней паре",
+        "Взять соседние элементы a[j] и a[j + 1]"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 2. Восстанавливает порядок действий — 1 балл.",
+      "comment_explanation": "Ответ: [\"Взять соседние элементы a[j] и a[j + 1]\", \"Проверить, больше ли левый элемент правого\", \"Если условие истинно, поменять элементы местами\", \"Перейти к следующей соседней паре\"]",
+      "order_index": 10
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Сортировка выбором: найдите минимум [7, 4, 6, 2] и обменяйте с первым элементом. Что получится?",
+      "answer_key": "[2, 4, 6, 7]",
+      "options": [
+        "[4, 6, 2, 7]",
+        "[2, 4, 6, 7]",
+        "[2, 7, 4, 6]",
+        "[2, 4, 7, 6]"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Выполняет первый шаг выбора — 1 балл.",
+      "comment_explanation": "Ответ: \"[2, 4, 6, 7]\"",
+      "order_index": 11
+    },
+    {
+      "question_type": "number",
+      "question_text": "В алгоритме выбора i = 1, a = [1, 7, 3, 5]. Какой индекс min_idx будет найден в части a[1:]? Индексация с нуля.",
+      "answer_key": 2,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Находит индекс минимума — 1 балл.",
+      "comment_explanation": "Ответ: 2",
+      "order_index": 12
+    },
+    {
+      "question_type": "true_false",
+      "question_text": "Сортировка выбором обязана обменивать элементы сразу после каждого обнаружения нового меньшего значения при поиске минимума.",
+      "answer_key": "Неверно",
+      "options": [
+        "Верно",
+        "Неверно"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Различает поиск и обмен — 1 балл.",
+      "comment_explanation": "Ответ: \"Неверно\"",
+      "order_index": 13
+    },
+    {
+      "question_type": "short_text",
+      "question_text": "Вставьте знак сравнения для поиска минимума: if a[j] _____ a[min_idx]: min_idx = j",
+      "answer_key": [
+        "<"
+      ],
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 3. Записывает условие поиска — 1 балл.",
+      "comment_explanation": "Ответ: [\"<\"]",
+      "order_index": 14
+    },
+    {
+      "question_type": "single_choice",
+      "question_text": "Во вставках уже упорядочена часть [2, 6, 8]. Вставляем следующий элемент 5. Как выглядит обработанная часть?",
+      "answer_key": "[2, 5, 6, 8]",
+      "options": [
+        "[5, 2, 6, 8]",
+        "[2, 6, 5, 8]",
+        "[2, 5, 6, 8]",
+        "[2, 6, 8, 5]"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Вставляет элемент — 1 балл.",
+      "comment_explanation": "Ответ: \"[2, 5, 6, 8]\"",
+      "order_index": 15
+    },
+    {
+      "question_type": "number",
+      "question_text": "Во вставках в упорядоченную часть [2, 6, 8] вставляется 5. Сколько существующих элементов нужно сдвинуть вправо?",
+      "answer_key": 2,
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Считает сдвиги — 1 балл.",
+      "comment_explanation": "Ответ: 2",
+      "order_index": 16
+    },
+    {
+      "question_type": "ordering",
+      "question_text": "Восстановите этапы шага сортировки вставками.",
+      "answer_key": [
+        "Сохранить очередной элемент в key",
+        "Сдвинуть вправо элементы слева, которые больше key",
+        "Записать key в освободившуюся позицию",
+        "Перейти к следующему элементу исходного списка"
+      ],
+      "options": [
+        "Сдвинуть вправо элементы слева, которые больше key",
+        "Записать key в освободившуюся позицию",
+        "Перейти к следующему элементу исходного списка",
+        "Сохранить очередной элемент в key"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Восстанавливает шаг вставки — 1 балл.",
+      "comment_explanation": "Ответ: [\"Сохранить очередной элемент в key\", \"Сдвинуть вправо элементы слева, которые больше key\", \"Записать key в освободившуюся позицию\", \"Перейти к следующему элементу исходного списка\"]",
+      "order_index": 17
+    },
+    {
+      "question_type": "group_classification",
+      "question_text": "К какому алгоритму относятся действия?",
+      "answer_key": {
+        "Сравнить a[j] и a[j + 1]": "Пузырёк",
+        "После прохода максимум оказался справа": "Пузырёк",
+        "Запомнить min_idx": "Выбор",
+        "Обменять первый элемент остатка с найденным минимумом": "Выбор"
+      },
+      "options": [
+        "Сравнить a[j] и a[j + 1]",
+        "После прохода максимум оказался справа",
+        "Запомнить min_idx",
+        "Обменять первый элемент остатка с найденным минимумом"
+      ],
+      "categories": [
+        "Пузырёк",
+        "Выбор"
+      ],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "partial",
+      "tolerance": 0,
+      "descriptor": "Урок 2–3. Классифицирует действия. Балл = число верных элементов / 4 (максимум 1).",
+      "comment_explanation": "Ответ: {\"Сравнить a[j] и a[j + 1]\": \"Пузырёк\", \"После прохода максимум оказался справа\": \"Пузырёк\", \"Запомнить min_idx\": \"Выбор\", \"Обменять первый элемент остатка с найденным минимумом\": \"Выбор\"}",
+      "order_index": 18
+    },
+    {
+      "question_type": "multi_choice",
+      "question_text": "Во вставках key = 4, упорядоченная часть равна [1, 3, 6, 9]. Какие элементы будут сдвинуты вправо?",
+      "answer_key": [
+        "6",
+        "9"
+      ],
+      "options": [
+        "1",
+        "3",
+        "6",
+        "9"
+      ],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Определяет сдвигаемые элементы — 1 балл.",
+      "comment_explanation": "Ответ: [\"6\", \"9\"]",
+      "order_index": 19
+    },
+    {
+      "question_type": "text_manual",
+      "question_text": "Для сортировки вставками по возрастанию исправьте условие и объясните исправление:\nwhile j >= 0 and a[j] < key:\n    a[j + 1] = a[j]\n    j -= 1\na[j + 1] = key",
+      "answer_key": "while j >= 0 and a[j] > key: — вправо сдвигаются элементы, которые больше key.",
+      "options": [],
+      "categories": [],
+      "max_score": 1,
+      "variant": "1",
+      "check_method": "all_or_nothing",
+      "tolerance": 0,
+      "descriptor": "Урок 4. Исправляет сравнение и объясняет сдвиг. 0,5 балла за верное исправление; 0,5 за объяснение.",
+      "comment_explanation": "Ответ: \"while j >= 0 and a[j] > key: — вправо сдвигаются элементы, которые больше key.\"",
+      "order_index": 20
+    }
+  ]
+}

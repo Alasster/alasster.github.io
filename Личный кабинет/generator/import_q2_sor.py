@@ -1,0 +1,141 @@
+"""Save the three authored banks as ordinary editable test/task records.
+
+Run in the generator's configured server environment:
+    python import_q2_sor.py --teacher-id <existing teacher id>
+An omitted teacher id is accepted only when exactly one teacher exists.
+Existing imports (including teacher edits) are never overwritten.
+No launches are created. The teacher selects 10 points before launching.
+"""
+import argparse
+import json
+import os
+import sqlite3
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+BASE = Path(__file__).resolve().parent
+SLUGS = ('10ogn', '10emn', '11')
+
+
+def load_banks():
+    banks = []
+    for slug in SLUGS:
+        bank = json.loads((BASE / 'materials' / f'sor_{slug}_q2.json').read_text(encoding='utf-8'))
+        tasks = bank['tasks']
+        assert len(tasks) == 20 and bank['duration_minutes'] == 20
+        assert len({t['question_type'] for t in tasks}) >= 8
+        selected = bank['recommended_task_numbers']
+        assert len(selected) == len(set(selected))
+        assert sum(tasks[i - 1]['max_score'] for i in selected) == bank['target_score'] == 10
+        for source in bank['source_files']:
+            assert (BASE.parent.parent / source).is_file(), source
+        banks.append((slug, bank))
+    return banks
+
+
+def import_banks(db, teacher_id=None, *, once=False):
+    banks = load_banks()
+    teachers = db.execute('SELECT id FROM teachers').fetchall()
+    ids = [r[0] for r in teachers]
+    if teacher_id is None and len(ids) == 1:
+        teacher_id = ids[0]
+    if teacher_id not in ids:
+        raise ValueError('Укажите существующего учителя через --teacher-id; пустая база не подходит.')
+    now = datetime.now(timezone.utc).isoformat()
+    results = []
+    try:
+        db.execute('BEGIN IMMEDIATE')
+        if once:
+            db.execute('CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))')
+            if db.execute('SELECT name FROM authored_material_imports WHERE name = ? AND teacher_id = ?', ('sor-q2-2026', teacher_id)).fetchone():
+                db.commit()
+                return []
+        for slug, bank in banks:
+            test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:{slug}'))
+            if db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone():
+                results.append((test_id, 'already exists'))
+                continue
+            fields = ['title', 'exam_type', 'subject', 'grade_level', 'quarter', 'variant',
+                      'has_variants', 'duration_minutes', 'section', 'instructions',
+                      'learning_objectives', 'assessment_criteria']
+            record = {k: bank[k] for k in fields}
+            record.update(id=test_id, teacher_id=teacher_id,
+                          class_letters_json=json.dumps(bank['class_letters'], ensure_ascii=False),
+                          created_at=now, updated_at=now, is_archived=0)
+            insert(db, 'tests', record)
+            for task in bank['tasks']:
+                record = {k: task[k] for k in ('order_index', 'question_text', 'question_type',
+                          'max_score', 'descriptor', 'check_method', 'tolerance',
+                          'comment_explanation', 'variant')}
+                for field in ('options', 'categories', 'answer_key'):
+                    record[field + '_json'] = json.dumps(task[field], ensure_ascii=False)
+                record.update(id=str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
+                              test_id=test_id, created_at=now)
+                insert(db, 'tasks', record)
+            count = db.execute('SELECT COUNT(*) FROM tasks WHERE test_id = ?', (test_id,)).fetchone()[0]
+            assert count == 20
+            results.append((test_id, 'created: 20 tasks'))
+        if once:
+            db.execute('INSERT INTO authored_material_imports (name, teacher_id, created_at) VALUES (?, ?, ?)', ('sor-q2-2026', teacher_id, now))
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return results
+
+
+def insert(db, table, record):
+    db.execute(f'INSERT INTO {table} ({", ".join(record)}) VALUES ({", ".join("?" for _ in record)})', tuple(record.values()))
+
+
+def import_owner_banks(owner_username):
+    """One-time server migration using the cabinet's existing legacy-owner mapping."""
+    sys.path.insert(0, str(BASE.parent))
+    if os.environ.get('TURSO_GENERATOR_URL'):
+        from cloud_db import Connection
+        db = Connection('GENERATOR')
+    else:
+        path = Path(os.environ.get('BAGALAU_DB_DIR', str(BASE / 'data'))) / 'bagalau.sqlite3'
+        db = sqlite3.connect(path.resolve().as_uri() + '?mode=rw', uri=True)
+        db.execute('PRAGMA foreign_keys=ON')
+    try:
+        owner = db.execute('SELECT id FROM teachers WHERE lower(username) = lower(?)', (owner_username,)).fetchone()
+        if owner is None:
+            # Same legacy teacher assignment as server.get_generator_teacher.
+            owner = db.execute("SELECT id FROM teachers WHERE id NOT LIKE 'cabinet_%' ORDER BY created_at, id LIMIT 1").fetchone()
+        if owner is None:
+            return None  # Never create an account or assign materials to another user.
+        return import_banks(db, owner[0], once=True)
+    finally:
+        db.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--teacher-id')
+    parser.add_argument('--db', type=Path, help='Explicit existing SQLite database (otherwise server configuration)')
+    parser.add_argument('--check', action='store_true', help='Validate authored files without accessing a database')
+    args = parser.parse_args()
+    if args.check:
+        for slug, bank in load_banks():
+            print(slug, len(bank['tasks']), 'tasks; 20 minutes; recommended selection: 10 points')
+        return
+    sys.path.insert(0, str(BASE.parent))
+    if args.db is None and os.environ.get('TURSO_GENERATOR_URL'):
+        from cloud_db import Connection
+        db = Connection('GENERATOR')
+    else:
+        path = args.db or Path(os.environ.get('BAGALAU_DB_DIR', str(BASE / 'data'))) / 'bagalau.sqlite3'
+        db = sqlite3.connect(path.resolve().as_uri() + '?mode=rw', uri=True)
+        db.execute('PRAGMA foreign_keys=ON')
+    try:
+        for item in import_banks(db, args.teacher_id):
+            print(*item)
+    finally:
+        db.close()
+
+
+if __name__ == '__main__':
+    main()

@@ -2,6 +2,7 @@ import os
 import sys
 import json
 from logic_materials import build_logic_assessment, tasks_for_attempt
+from import_q2_sor import import_owner_banks
 
 if sys.platform == "win32":
     try:
