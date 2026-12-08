@@ -1,18 +1,18 @@
 /* Lesson 11-q2-7: draw a generated graph; write Python independently. */
 (() => {
   'use strict';
-  const Q2=window.Q2, key='alasster-11-q2-7-graph-drawing-v1';
+  const Q2=window.Q2, key='alasster-11-q2-7-graph-drawing-v2';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const pair=(a,b)=>[a,b].sort().join('-');
   function makeTask(seed){
     let value=Number(seed)>>>0;
     const random=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
-    const count=4+Math.floor(random()*3),labels=Array.from({length:count},(_,i)=>String.fromCharCode(65+i));
+    const count=6+Math.floor(random()*3),labels=Array.from({length:count},(_,i)=>String.fromCharCode(65+i));
     const shuffle=list=>{for(let i=list.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}return list;};
     const order=shuffle([...labels]),edges=[];
     for(let i=1;i<order.length;i++)edges.push(pair(order[i],order[Math.floor(random()*i)]));
     const possible=labels.flatMap((a,i)=>labels.slice(i+1).map(b=>pair(a,b))).filter(e=>!edges.includes(e));
-    edges.push(...shuffle(possible).slice(0,Math.floor(random()*3)));
+    edges.push(...shuffle(possible).slice(0,3+Math.floor(random()*3)));
     return {seed:String(seed),labels,edges:edges.sort()};
   }
   function blank(task){return {task,nodes:[],edges:[],checked:false};}
@@ -26,7 +26,7 @@
     const nodes=saved.nodes.filter(n=>task.labels.includes(n.id)&&Number.isFinite(n.x)&&Number.isFinite(n.y)).map(n=>({id:n.id,x:Math.max(28,Math.min(772,n.x)),y:Math.max(28,Math.min(412,n.y))}));
     if(new Set(nodes.map(n=>n.id)).size!==nodes.length)throw Error('duplicate');
     const ids=new Set(nodes.map(n=>n.id));
-    state={task,nodes,edges:[...new Set(saved.edges.filter(e=>typeof e==='string'&&/^[A-F]-[A-F]$/.test(e)&&e[0]!==e[2]&&ids.has(e[0])&&ids.has(e[2])).map(e=>pair(e[0],e[2])))],checked:saved.checked===true};
+    state={task,nodes,edges:[...new Set(saved.edges.filter(e=>typeof e==='string'&&/^[A-H]-[A-H]$/.test(e)&&e[0]!==e[2]&&ids.has(e[0])&&ids.has(e[2])).map(e=>pair(e[0],e[2])))],checked:saved.checked===true};
   }catch(_){state=fresh();}
   function evaluate(s=state){
     const expected=s.task.edges,ids=s.nodes.map(n=>n.id);

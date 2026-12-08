@@ -50,9 +50,9 @@ class GraphDrawingTests(unittest.TestCase):
         counts=set()
         for case in cases:
             labels=case['labels'];counts.add(len(labels))
-            self.assertIn(len(labels),(4,5,6))
-            self.assertGreaterEqual(len(case['edges']),len(labels)-1)
-            self.assertLessEqual(len(case['edges']),len(labels)+1)
+            self.assertIn(len(labels),(6,7,8))
+            self.assertGreaterEqual(len(case['edges']),len(labels)+2)
+            self.assertLessEqual(len(case['edges']),len(labels)+4)
             self.assertEqual(len(set(case['edges'])),len(case['edges']))
             graph={n:[] for n in labels}
             for edge in case['edges']:
@@ -65,7 +65,7 @@ class GraphDrawingTests(unittest.TestCase):
                 reached=expanded
             self.assertEqual(reached,set(labels))
             self.assertEqual(sum(map(len,graph.values())),2*len(case['edges']))
-        self.assertEqual(counts,{4,5,6})
+        self.assertEqual(counts,{6,7,8})
         code=page.evaluate('Q2.graphDrawing.snippet()')
         self.assertEqual(len(code.splitlines()),5)
         self.assertNotIn('print(',code)
@@ -86,7 +86,7 @@ class GraphDrawingTests(unittest.TestCase):
             page.locator('[data-action="check"]').click()
             self.assertEqual(page.evaluate('Q2.graphDrawing.evaluate().score'),0)
             # Actual pointer creation on the blank SVG canvas, including touch taps.
-            for x,y in [(150,90),(400,90),(650,90),(150,330),(400,330),(650,330)][:len(task['labels'])]:
+            for x,y in [(110,100),(300,100),(490,100),(680,100),(110,330),(300,330),(490,330),(680,330)][:len(task['labels'])]:
                 point=page.locator('[data-canvas]').evaluate('(svg,xy)=>{const p=svg.createSVGPoint();p.x=xy[0];p.y=xy[1];const v=p.matrixTransform(svg.getScreenCTM());return {x:v.x,y:v.y}}',[x,y])
                 if width<700:page.touchscreen.tap(point['x'],point['y'])
                 else:page.mouse.click(point['x'],point['y'])

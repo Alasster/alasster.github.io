@@ -13,7 +13,7 @@
   "task_ids": ["draw-graph", "dictionary-vertices", "all-neighbors", "print-neighbors", "print-degrees"],
   "scoring": "feedback_only",
   "scope": "Teacher-requested individual classwork. Drawing self-check covers two units; teacher checks the Python file/output for the other eight. Total ten for the lesson, separate from SOR. This is foundational graph representation practice, not a claim that BFS/DFS efficiency analysis has been assessed.",
-  "model": "Generated simple connected undirected graph with 4-6 labelled vertices and n-1 to n+1 edges. Seed persists per browser. Canvas starts empty. No loops or duplicate edges. The Python hint creates a dictionary, initializes two vertices and adds only the first assigned edge in both directions; no full solution or output loops are shown.",
+  "model": "Generated simple connected undirected graph with 6-8 labelled vertices and n+2 to n+4 edges (8-12 edges overall). Seed persists per browser. Canvas starts empty. No loops or duplicate edges. The Python hint creates a dictionary, initializes two vertices and adds only the first assigned edge in both directions; no full solution or output loops are shown.",
   "browser_checks": {
     "status": "checked",
     "environment": "Headless Chrome on Windows, viewports 1440x1100 and 390x1100; local page and assets; touch taps for blank-canvas placement on the narrow viewport.",
