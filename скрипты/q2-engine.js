@@ -3788,12 +3788,18 @@
           <h3 data-lf="title" class="lf-title"></h3>
           <p data-lf="description" class="lf-desc"></p>
           <p data-lf="concept" class="lf-note"></p>
-        </div>
-        <div class="lf-mission-side">
-          <div data-lf="formula" class="lf-formula"></div>
-          <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
+          <div class="lf-formula-row">
+            <div data-lf="formula" class="lf-formula"></div>
+            <button type="button" class="lf-btn" data-lf="hintButton" aria-expanded="false">Показать подсказку</button>
+          </div>
           <div class="lf-solution-hint" data-lf="solutionHint" hidden>
             <p data-lf="solutionText" class="lf-hint"></p>
+          </div>
+        </div>
+        <div class="lf-mission-table">
+          <div class="lf-table-title">Испытания схемы</div>
+          <div class="lf-table-wrap">
+            <table class="lf-table"><thead data-lf="tableHead"></thead><tbody data-lf="results"></tbody></table>
           </div>
         </div>
       </div>
@@ -3832,23 +3838,12 @@
         <div class="lf-status" data-lf="status" role="status" aria-live="polite"></div>
         <p class="lf-hint">Соедини точки двумя кликами или протяни провод между ними. Можно начать с любого конца. Выход справа, входы слева. Провод удаляется кликом; блок — кнопкой или Delete. Esc — отмена.</p>
       </section>
-      <div class="lf-bottom-grid">
-        <section class="lf-panel">
-          <h4 class="lf-h4" style="margin-top:0;">Испытания схемы</h4>
-          <div class="lf-table-wrap">
-            <table class="lf-table"><thead data-lf="tableHead"></thead><tbody data-lf="results"></tbody></table>
-          </div>
-        </section>
-        <section class="lf-panel">
-          <h4 class="lf-h4" style="margin-top:0;">Подсказка и легенда</h4>
-          <p data-lf="selection" class="lf-desc" style="margin-top:0;"></p>
-          <div class="lf-legend">
-            <span class="lf-flow-demo"></span>1 — ток идёт<br>
-            0 — тока нет · ? — нет соединения<br>
-            Свечение ядра: зелёное — верно, красное — ошибка для текущих входов. После проверки — итог всей схемы.
-          </div>
-        </section>
-      </div>
+      <section class="lf-panel lf-legend-bar">
+        <p data-lf="selection" class="lf-desc" style="margin:0;"></p>
+        <div class="lf-legend" style="margin:0;">
+          <span class="lf-flow-demo"></span>1 — ток идёт · 0 — тока нет · ? — нет соединения · Свечение ядра: зелёное — верно, красное — ошибка.
+        </div>
+      </section>
       <dialog class="lf-dialog lf-help" data-lf="helpDialog">
         <h3>Управляй потоком</h3>
         <p>Добавь доступные модули. Все выданные модули должны участвовать в цепочке к ядру. Перемещай их за корпус.</p>
@@ -4182,9 +4177,11 @@
         serial = Number.isInteger(serial) ? serial : 100;
       } else {
         nodes = l.inputs.map((id, j) => ({ id, type: 'SOURCE', x: 35, y: 65 + j * (l.inputs.length === 3 ? 125 : 220) }));
-        nodes.push({ id: 'Y', type: 'SINK', x: Math.max(610, bw - 145), y: 185 });
+        nodes.push({ id: 'Y', type: 'SINK', x: Math.max(690, bw - 145), y: 185 });
         edges = []; inputs = Object.fromEntries(l.inputs.map(k => [k, 0])); serial = 0;
       }
+      const sinkNode = nodes.find(n => n.id === 'Y');
+      if (sinkNode && bw > 760) sinkNode.x = Math.max(690, bw - 145);
       for (const n of nodes) { n.x = Math.max(20, Math.min(bw - 130, n.x)); n.y = Math.max(35, Math.min(340, n.y)); }
       lf('badge').textContent = `УРОВЕНЬ ${String(i + 1).padStart(2, '0')} / 10 · ${l.topic}`;
       lf('title').textContent = l.title; lf('description').textContent = l.text;
@@ -4295,8 +4292,8 @@
         if (!w || w === lastW || busy) return;
         lastW = w;
         const sink = nodes.find(n => n.id === 'Y');
-        if (sink && !edges.length && !nodes.some(n => TYPES[n.type])) {
-          sink.x = Math.max(610, w - 165);
+        if (sink) {
+          sink.x = Math.max(690, w - 145);
           render();
         }
       });
