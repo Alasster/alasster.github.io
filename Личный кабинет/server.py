@@ -1747,7 +1747,15 @@ async def startup() -> None:
 
     generator_server, generator_student_gateway_class = load_generator_server()
 
-    await generator_server.init_db()
+    for attempt in range(4):
+        try:
+            await generator_server.init_db()
+            break
+        except Exception:
+            if attempt == 3:
+                raise
+            LOGGER.warning("generator_server.init_db() failed on attempt %d/4, retrying...", attempt + 1)
+            await asyncio.sleep(1.5 * (attempt + 1))
 
     # Authored Q2 banks are persisted as editable cards once, for the existing owner.
     # Keep teacher edits/deletions intact on subsequent deployments.
@@ -1773,7 +1781,7 @@ async def startup() -> None:
 
     app.mount("/generator", generator_server.app, name="test_generator")
 
-    generator_timer_task = asyncio.create_task(generator_server.background_timer_and_heartbeat_checker())
+    generator_timer_task = None
 
     try:
 

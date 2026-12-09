@@ -13,6 +13,8 @@ if sys.platform == "win32":
 import uuid
 import secrets
 import hashlib
+import sqlite3
+import time
 import asyncio
 import logging
 import shutil
@@ -188,8 +190,13 @@ async def on_startup():
             await db.commit()
             logger.info("Default teacher account created: login 'teacher', password 'bagalau2026'")
             
-    asyncio.create_task(background_timer_and_heartbeat_checker())
+    # Background 15s timer checker disabled to avoid periodic Turso polling load
     asyncio.create_task(auto_enable_internet_access())
+
+_LAUNCH_CHECK_CACHE: dict[str, tuple[float, dict]] = {}
+_LAUNCH_HASH_CACHE: dict[str, tuple[float, dict]] = {}
+_CACHE_TTL_SECONDS = 5.0
+_CACHE_MAX_ENTRIES = 200
 
 # Helper: автоматическая проверка объективных заданий
 async def auto_grade_attempt(db, attempt_id: str, snapshot_tasks_json: str):
@@ -1666,6 +1673,11 @@ async def trigger_restore(backup_name: str = Query(...), teacher: dict = Depends
 @app.get("/api/student/check/{launch_id}")
 async def student_check_launch(launch_id: str):
     """Публичная информация о работе для страницы ожидания / входа (БЕЗ ЗАДАНИЙ!)"""
+    now_ts = time.monotonic()
+    cached = _LAUNCH_CHECK_CACHE.get(launch_id)
+    if cached and (now_ts - cached[0]) < _CACHE_TTL_SECONDS:
+        return dict(cached[1])
+
     async with get_db() as db:
         cursor = await db.execute("""
             SELECT l.id, l.title, l.status, l.allowed_classes_json, l.duration_minutes,
@@ -1710,6 +1722,9 @@ async def student_check_launch(launch_id: str):
         ld["has_v2"] = len(v2_tasks) > 0
         ld["has_distinct_variants"] = bool(len(v1_tasks) > 0 and len(v2_tasks) > 0)
 
+        if len(_LAUNCH_CHECK_CACHE) >= _CACHE_MAX_ENTRIES:
+            _LAUNCH_CHECK_CACHE.clear()
+        _LAUNCH_CHECK_CACHE[launch_id] = (time.monotonic(), dict(ld))
         return ld
 
 
@@ -1809,9 +1824,7 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
     identity = (normalize_student_identity(student_name), normalize_student_identity(student_class))
 
     async with get_db() as db:
-        # Serialize the check and insertion so simultaneous joins cannot bypass it.
-        # No network operations or schema changes occur inside this transaction.
-        await db.execute("BEGIN IMMEDIATE")
+        # Read-only validation before acquiring write lock so 30+ concurrent joins don't stall on BEGIN IMMEDIATE
         cursor = await db.execute("SELECT * FROM launches WHERE id = ?", (launch_id,))
         launch = await cursor.fetchone()
         if not launch:
@@ -1844,6 +1857,16 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
             raise HTTPException(status_code=403, detail="Вход на работу уже закрыт учителем")
         if launch_status == "finished":
             raise HTTPException(status_code=403, detail="Проведение работы уже завершено")
+
+        # Serialize attempt check and insertion with short retry on transient lock contention
+        for lock_try in range(3):
+            try:
+                await db.execute("BEGIN IMMEDIATE")
+                break
+            except sqlite3.OperationalError:
+                if lock_try == 2:
+                    raise
+                await asyncio.sleep(0.15 * (lock_try + 1))
 
         cursor = await db.execute("""
             SELECT * FROM student_attempts WHERE launch_id = ?
@@ -2339,8 +2362,28 @@ async def student_batch_save(req: BatchSaveAnswersRequest, attempt: dict = Depen
 @app.post("/api/student/heartbeat")
 async def student_heartbeat(attempt: dict = Depends(get_current_student_attempt)):
     now = datetime.now(timezone.utc).isoformat()
+    launch_id = attempt["launch_id"]
+    now_ts = time.monotonic()
+    cached_hash = _LAUNCH_HASH_CACHE.get(launch_id)
+
     async with get_db() as db:
         await db.execute("UPDATE student_attempts SET last_heartbeat = ? WHERE id = ?", (now, attempt["id"]))
+        if not cached_hash or (now_ts - cached_hash[0]) >= _CACHE_TTL_SECONDS:
+            l_cur = await db.execute(
+                "SELECT snapshot_tasks_json, duration_minutes, bg_color_v1, bg_color_v2 FROM launches WHERE id = ?",
+                (launch_id,)
+            )
+            l_row = await l_cur.fetchone()
+            if l_row:
+                raw_snap = l_row["snapshot_tasks_json"] or ""
+                dur = l_row["duration_minutes"]
+                bg1 = l_row["bg_color_v1"] or "#fce8e6"
+                bg2 = l_row["bg_color_v2"] or "#e6f4ea"
+                hash_src = f"{raw_snap}:{dur}:{bg1}:{bg2}"
+                c_hash = hashlib.md5(hash_src.encode("utf-8", errors="ignore")).hexdigest()[:12]
+                if len(_LAUNCH_HASH_CACHE) >= _CACHE_MAX_ENTRIES:
+                    _LAUNCH_HASH_CACHE.clear()
+                _LAUNCH_HASH_CACHE[launch_id] = (now_ts, {"hash": c_hash, "bg1": bg1, "bg2": bg2, "dur": dur})
         await db.commit()
 
     remaining_seconds = None
@@ -2354,21 +2397,24 @@ async def student_heartbeat(attempt: dict = Depends(get_current_student_attempt)
         except Exception:
             pass
 
-    raw_snap = attempt.get("snapshot_tasks_json") or ""
     var_str = str(attempt.get("variant") or "1")
-    hash_src = f"{raw_snap}:{attempt.get('duration_minutes')}:{attempt.get('bg_color_v1')}:{attempt.get('bg_color_v2')}"
-    content_hash = hashlib.md5(hash_src.encode("utf-8", errors="ignore")).hexdigest()[:12]
-    chosen_bg = (attempt.get("bg_color_v2") or "#e6f4ea") if var_str == "2" else (attempt.get("bg_color_v1") or "#fce8e6")
+    h_info = _LAUNCH_HASH_CACHE.get(launch_id, (0.0, {}))[1]
+    bg1 = h_info.get("bg1") or attempt.get("bg_color_v1") or "#fce8e6"
+    bg2 = h_info.get("bg2") or attempt.get("bg_color_v2") or "#e6f4ea"
+    chosen_bg = bg2 if var_str == "2" else bg1
+    content_hash = h_info.get("hash") or hashlib.md5(
+        f"{attempt.get('duration_minutes')}:{bg1}:{bg2}".encode("utf-8", errors="ignore")
+    ).hexdigest()[:12]
 
     return {
         "status": attempt["status"],
         "launch_status": attempt["launch_status"],
         "remaining_seconds": remaining_seconds,
         "server_deadline": attempt.get("server_deadline"),
-        "duration_minutes": attempt.get("duration_minutes"),
+        "duration_minutes": h_info.get("dur") if h_info else attempt.get("duration_minutes"),
         "bg_color": chosen_bg,
-        "bg_color_v1": attempt.get("bg_color_v1") or "#fce8e6",
-        "bg_color_v2": attempt.get("bg_color_v2") or "#e6f4ea",
+        "bg_color_v1": bg1,
+        "bg_color_v2": bg2,
         "content_hash": content_hash,
     }
 
