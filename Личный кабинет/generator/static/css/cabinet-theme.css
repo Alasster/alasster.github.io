@@ -589,7 +589,8 @@ select.inline-select {
   gap: 6px !important;
   flex-wrap: nowrap !important;
   justify-content: flex-end !important;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .save-indicator {
@@ -602,6 +603,7 @@ select.inline-select {
   box-shadow: 3px 3px 7px rgba(163, 174, 195, 0.35), -3px -3px 7px rgba(255, 255, 255, 0.85) !important;
   color: var(--muted);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 .save-indicator.saving { color: var(--amber) !important; }
 .save-indicator.saved { color: #10b981 !important; }
@@ -617,6 +619,7 @@ select.inline-select {
   box-shadow: 0 3px 8px rgba(239, 68, 68, 0.35) !important;
   border: 0 !important;
   white-space: nowrap;
+  flex-shrink: 0;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -631,7 +634,9 @@ select.inline-select {
   padding: 5px 12px !important;
   border-radius: 10px !important;
   white-space: nowrap;
-  max-width: 180px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -693,11 +698,14 @@ select.inline-select {
     flex-wrap: wrap !important;
     gap: 8px !important;
   }
+  .exam-header-meta-col {
+    flex-wrap: wrap !important;
+  }
   .progress-track-neu {
     width: 50px;
   }
   #student-info-badge {
-    max-width: 115px;
+    max-width: 100%;
   }
 }
 
