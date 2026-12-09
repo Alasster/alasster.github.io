@@ -1320,7 +1320,9 @@ def ga4_summary() -> dict:
 _TEACHER_CACHE: dict[str, tuple[float, dict]] = {}
 
 async def get_generator_teacher(request: Request) -> dict:
-    user = get_user_from_request(request)
+    # Cloud session checks use synchronous HTTP, including last_seen writes.
+    # Keep them off the event loop shared with student saves and heartbeats.
+    user = await asyncio.to_thread(get_user_from_request, request)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Требуется авторизация")
     if user["role"] not in {"teacher", "admin", "superadmin"}:
@@ -1733,7 +1735,15 @@ async def startup() -> None:
 
     global generator_server, generator_timer_task, generator_student_gateway_class
 
-    init_db()
+    for attempt in range(3):
+        try:
+            init_db()
+            break
+        except Exception:
+            if attempt == 2:
+                raise
+            LOGGER.warning("init_db() failed on attempt %d/3, retrying...", attempt + 1)
+            await asyncio.sleep(1.5 * (attempt + 1))
 
     generator_server, generator_student_gateway_class = load_generator_server()
 

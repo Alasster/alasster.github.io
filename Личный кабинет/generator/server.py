@@ -95,14 +95,13 @@ async def background_timer_and_heartbeat_checker():
     """Фоновый серверный механизм: автозавершение попыток при истечении серверного времени"""
     while True:
         try:
-            await asyncio.sleep(5)
+            await asyncio.sleep(15)
             now_iso = datetime.now(timezone.utc).isoformat()
             async with get_db() as db:
                 # Находим попытки, у которых server_deadline просрочен, а статус все еще in_progress
                 cursor = await db.execute("""
-                    SELECT sa.id, sa.launch_id, sa.server_deadline, sa.extra_time_minutes, l.snapshot_tasks_json
+                    SELECT sa.id, sa.launch_id, sa.server_deadline, sa.extra_time_minutes
                     FROM student_attempts sa
-                    JOIN launches l ON sa.launch_id = l.id
                     WHERE sa.status = 'in_progress' AND sa.server_deadline IS NOT NULL
                 """)
                 attempts = await cursor.fetchall()
