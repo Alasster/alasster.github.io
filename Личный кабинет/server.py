@@ -1320,9 +1320,7 @@ def ga4_summary() -> dict:
 _TEACHER_CACHE: dict[str, tuple[float, dict]] = {}
 
 async def get_generator_teacher(request: Request) -> dict:
-    # Cloud session checks use synchronous HTTP, including last_seen writes.
-    # Keep them off the event loop shared with student saves and heartbeats.
-    user = await asyncio.to_thread(get_user_from_request, request)
+    user = get_user_from_request(request)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Требуется авторизация")
     if user["role"] not in {"teacher", "admin", "superadmin"}:
@@ -1735,27 +1733,11 @@ async def startup() -> None:
 
     global generator_server, generator_timer_task, generator_student_gateway_class
 
-    for attempt in range(3):
-        try:
-            init_db()
-            break
-        except Exception:
-            if attempt == 2:
-                raise
-            LOGGER.warning("init_db() failed on attempt %d/3, retrying...", attempt + 1)
-            await asyncio.sleep(1.5 * (attempt + 1))
+    init_db()
 
     generator_server, generator_student_gateway_class = load_generator_server()
 
-    for attempt in range(4):
-        try:
-            await generator_server.init_db()
-            break
-        except Exception:
-            if attempt == 3:
-                raise
-            LOGGER.warning("generator_server.init_db() failed on attempt %d/4, retrying...", attempt + 1)
-            await asyncio.sleep(1.5 * (attempt + 1))
+    await generator_server.init_db()
 
     # Authored Q2 banks are persisted as editable cards once, for the existing owner.
     # Keep teacher edits/deletions intact on subsequent deployments.
@@ -1781,7 +1763,7 @@ async def startup() -> None:
 
     app.mount("/generator", generator_server.app, name="test_generator")
 
-    generator_timer_task = None
+    generator_timer_task = asyncio.create_task(generator_server.background_timer_and_heartbeat_checker())
 
     try:
 

@@ -9,7 +9,7 @@ import secrets
 import os
 from typing import Optional
 from fastapi import Request, HTTPException, status, Depends
-from database import get_db, cloud_configured
+from database import get_db
 
 SECRET_KEY = os.environ.get("BAGALAU_SECRET_KEY", secrets.token_hex(32))
 
@@ -79,7 +79,7 @@ async def get_current_student_attempt(request: Request) -> dict:
         )
 
     db_path = STUDENT_TOKEN_DB_MAP.get(token)
-    if not db_path and not cloud_configured("GENERATOR"):
+    if not db_path:
         try:
             from database import DB_PATH
             async with get_db(DB_PATH) as central_db:
@@ -105,7 +105,7 @@ async def get_current_student_attempt(request: Request) -> dict:
                    CASE WHEN sa.publish_results_override IS NULL THEN l.publish_answers ELSE sa.publish_results_override END AS publish_answers,
                    CASE WHEN sa.publish_results_override IS NULL THEN l.publish_comments ELSE sa.publish_results_override END AS publish_comments,
                    l.timezone,
-                   l.bg_color, l.bg_color_v1, l.bg_color_v2
+                   l.bg_color, l.bg_color_v1, l.bg_color_v2, l.snapshot_tasks_json
             FROM student_attempts sa
             JOIN launches l ON sa.launch_id = l.id
             WHERE sa.attempt_token = ? AND sa.status != 'removed'

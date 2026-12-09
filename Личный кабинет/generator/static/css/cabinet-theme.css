@@ -589,12 +589,6 @@ select.inline-select {
   gap: 6px !important;
   flex-wrap: nowrap !important;
   justify-content: flex-end !important;
-  min-width: 0;
-  max-width: 100%;
-  flex: 0 1 auto;
-}
-
-.exam-header-meta-col > :not(#student-info-badge) {
   flex-shrink: 0;
 }
 
@@ -636,12 +630,10 @@ select.inline-select {
   font-weight: 700 !important;
   padding: 5px 12px !important;
   border-radius: 10px !important;
-  white-space: normal;
-  max-width: none;
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .calc-btn-header {
@@ -704,13 +696,8 @@ select.inline-select {
   .progress-track-neu {
     width: 50px;
   }
-  .exam-header-meta-col {
-    width: 100%;
-    flex-wrap: wrap !important;
-  }
   #student-info-badge {
-    flex: 1 1 100%;
-    order: -1;
+    max-width: 115px;
   }
 }
 
