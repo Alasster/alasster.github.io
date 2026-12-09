@@ -128,7 +128,10 @@ async def background_timer_and_heartbeat_checker():
                         """, (datetime.now(timezone.utc).isoformat(), conf_code, att_id))
                         
                         # Проводим объективную автопроверку сохраненных ответов
-                        await auto_grade_attempt(db, att_id, row["snapshot_tasks_json"])
+                        l_cur = await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id = ?", (launch_id,))
+                        l_row = await l_cur.fetchone()
+                        snap_json = l_row["snapshot_tasks_json"] if l_row else "[]"
+                        await auto_grade_attempt(db, att_id, snap_json)
                         await db.commit()
                         
                         broadcast_live_event(launch_id, "student_time_expired", {"attempt_id": att_id, "status": "time_expired"})
