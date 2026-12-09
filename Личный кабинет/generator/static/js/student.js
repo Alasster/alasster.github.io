@@ -1838,7 +1838,7 @@ function updateProgressIndicator() {
 }
 
 // Серверный таймер
-function startTimer(serverDeadlineIso, startedAtIso) {
+function startTimer(serverDeadlineIso, startedAtIso, remainingSeconds = null) {
   if (timerInterval) clearInterval(timerInterval);
   const box = document.getElementById("timer-box");
   const text = document.getElementById("timer-text");
@@ -1855,7 +1855,10 @@ function startTimer(serverDeadlineIso, startedAtIso) {
   }
 
   if (deadline !== null) {
-    const deadline = new Date(serverDeadlineIso).getTime();
+    // Heartbeat provides server-relative time, independent of the device clock.
+    if (Number.isFinite(remainingSeconds)) {
+      deadline = Date.now() + Math.max(0, remainingSeconds) * 1000;
+    }
     const update = () => {
       const now = Date.now();
       const diffSec = Math.floor((deadline - now) / 1000);
@@ -1878,8 +1881,8 @@ function startTimer(serverDeadlineIso, startedAtIso) {
         else pill.classList.remove("danger");
       }
     };
-    update();
     timerInterval = setInterval(update, 1000);
+    update();
   } else {
     // Секундомер потраченного времени (если дедлайн не задан)
     const startMs = startedAtIso ? new Date(startedAtIso).getTime() : Date.now();
@@ -1898,6 +1901,19 @@ function startTimer(serverDeadlineIso, startedAtIso) {
 }
 
 let lastContentHash = null;
+
+function syncStudentTimer(data) {
+  if (!isExamActive || !currentAttempt || data.server_deadline === undefined) return;
+  const nextDeadline = data.server_deadline || null;
+  const changed = nextDeadline !== (currentAttempt.server_deadline || null);
+  const remaining = Number.isFinite(data.remaining_seconds) ? data.remaining_seconds : null;
+  const drifted = nextDeadline && remaining !== null &&
+    (currentRemainingSeconds === null || Math.abs(remaining - currentRemainingSeconds) > 5);
+  currentAttempt.server_deadline = nextDeadline;
+  if (changed || drifted) {
+    startTimer(nextDeadline, currentAttempt.started_at, remaining);
+  }
+}
 
 function showLiveUpdateToast(msg) {
   let toast = document.getElementById("student-live-update-toast");
@@ -1949,10 +1965,7 @@ async function handleLiveTeacherUpdates(data) {
       introDur.textContent = data.duration_minutes ? `${data.duration_minutes} мин` : "Без ограничения";
     }
   }
-  if (data.server_deadline && isExamActive) {
-    if (currentAttempt) currentAttempt.server_deadline = data.server_deadline;
-    startTimer(data.server_deadline, currentAttempt?.started_at);
-  }
+  syncStudentTimer(data);
 
   // 3. Обновление заданий без потери введенных ответов
   const token = getStudentToken();
@@ -2021,6 +2034,9 @@ function startHeartbeatAndPoll() {
         return;
       }
 
+      // Individual extra time does not change content_hash. Always sync it.
+      syncStudentTimer(data);
+
       // Проверяем, изменил ли учитель задания, цвет или время
       if (data.content_hash) {
         if (lastContentHash !== null && data.content_hash !== lastContentHash) {
@@ -2031,12 +2047,6 @@ function startHeartbeatAndPoll() {
         }
       }
 
-      if (data.remaining_seconds !== null && currentRemainingSeconds !== null) {
-        const drift = Math.abs(data.remaining_seconds - currentRemainingSeconds);
-        if (drift > 5) {
-          currentRemainingSeconds = data.remaining_seconds;
-        }
-      }
     } catch (e) {}
   }, 5000);
 }
