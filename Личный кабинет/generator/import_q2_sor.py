@@ -18,6 +18,7 @@ from pathlib import Path
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
 IMPORT_NAME = 'sor-q2-2026-v4-graph-add'
+REVISION_NAME = 'sor-q2-2026-v5-grade11-options-and-paths'
 
 
 def load_banks():
@@ -65,6 +66,10 @@ def import_banks(db, teacher_id=None, *, once=False):
         db.execute('BEGIN IMMEDIATE')
         if once:
             db.execute('CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))')
+            if not db.execute('SELECT name FROM authored_material_imports WHERE name = ? AND teacher_id = ?', (REVISION_NAME, teacher_id)).fetchone():
+                test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:11'))
+                _upgrade_requested_tasks(db, test_id, dict(banks)['11'])
+                db.execute('INSERT INTO authored_material_imports (name, teacher_id, created_at) VALUES (?, ?, ?)', (REVISION_NAME, teacher_id, now))
             if db.execute('SELECT name FROM authored_material_imports WHERE name = ? AND teacher_id = ?', (IMPORT_NAME, teacher_id)).fetchone():
                 db.commit()
                 return []
@@ -72,6 +77,8 @@ def import_banks(db, teacher_id=None, *, once=False):
             test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:{slug}'))
             exists = db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone()
             if exists:
+                if slug == '11':
+                    _upgrade_requested_tasks(db, test_id, bank)
                 if once:
                     if slug == '11':
                         _upgrade_graph_tasks(db, test_id, bank, now)
@@ -130,6 +137,31 @@ def import_banks(db, teacher_id=None, *, once=False):
 
 def insert(db, table, record):
     db.execute(f'INSERT INTO {table} ({", ".join(record)}) VALUES ({", ".join("?" for _ in record)})', tuple(record.values()))
+
+
+def _upgrade_requested_tasks(db, test_id, bank):
+    """Update only unchanged authored cards, preserving selection, order and edits."""
+    previous = json.loads((BASE / 'materials' / 'sor_11_q2_previous_tasks.json').read_text(encoding='utf-8'))
+    current = {task['order_index']: task for task in bank['tasks']}
+    fields = ('question_type', 'question_text', 'max_score', 'descriptor',
+              'check_method', 'tolerance', 'comment_explanation', 'variant',
+              'options', 'categories', 'answer_key')
+    columns = [field + '_json' if field in ('options', 'categories', 'answer_key') else field for field in fields]
+    for old in previous:
+        rows = db.execute(f'SELECT id, {", ".join(columns)} FROM tasks WHERE test_id=? AND variant=? AND question_text=?',
+                          (test_id, old['variant'], old['question_text'])).fetchall()
+        for row in rows:
+            values = [json.loads(value) if column.endswith('_json') else value
+                      for column, value in zip(columns, row[1:])]
+            if values != [old[field] for field in fields]:
+                continue
+            new = current[old['order_index']]
+            changed = [field for field in fields if old[field] != new[field]]
+            update_columns = [field + '_json' if field in ('options', 'categories', 'answer_key') else field for field in changed]
+            update_values = [json.dumps(new[field], ensure_ascii=False) if column.endswith('_json') else new[field]
+                             for field, column in zip(changed, update_columns)]
+            db.execute(f'UPDATE tasks SET {", ".join(column + "=?" for column in update_columns)} WHERE id=?',
+                       (*update_values, row[0]))
 
 
 def _upgrade_graph_tasks(db, test_id, bank, now):
