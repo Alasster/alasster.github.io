@@ -193,20 +193,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadLaunchPublicInfo();
   await checkExistingAttempt();
   initDraggableCalculator();
-
-  // Фоновое обновление публичных данных на экране входа (цвета, время, классы)
-  setInterval(async () => {
-    const joinScreen = document.getElementById("screen-join");
-    if (joinScreen && joinScreen.style.display !== "none" && !getStudentToken()) {
-      try {
-        const res = await fetch(`/api/student/check/${launchId}`);
-        if (res.ok) {
-          launchInfo = await res.json();
-          populateLaunchInfoOnScreens();
-        }
-      } catch (e) {}
-    }
-  }, 5000);
 });
 
 // Загрузка открытых метаданных проведения
@@ -617,6 +603,7 @@ function handleAttemptState() {
   if (status === "removed") {
     if (timerInterval) clearInterval(timerInterval);
     if (heartbeatInterval) clearInterval(heartbeatInterval);
+    if (studentEventSource) { studentEventSource.close(); studentEventSource = null; }
     if (publishedResultsInterval) clearInterval(publishedResultsInterval);
     showStudentStatus("Работа закрыта", "Эта попытка удалена из проведения учителем. Можно войти заново.");
     clearStudentToken();
@@ -2001,44 +1988,55 @@ async function handleLiveTeacherUpdates(data) {
   }
 }
 
-// Фоновый Heartbeat с поддержкой обновления на лету
+// Канал мгновенных команд учителя через SSE (0 фоновых запросов к БД в простое)
+let studentEventSource = null;
+let studentEventSourceToken = null;
+
 function startHeartbeatAndPoll() {
-  if (heartbeatInterval) clearInterval(heartbeatInterval);
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
   const token = getStudentToken();
   if (!token) return;
+  if (studentEventSource && studentEventSourceToken === token && studentEventSource.readyState !== 2) {
+    return;
+  }
+  if (studentEventSource) {
+    studentEventSource.close();
+    studentEventSource = null;
+  }
+  studentEventSourceToken = token;
+  const streamUrl = `/api/student/stream?token=${encodeURIComponent(token)}`;
+  studentEventSource = new EventSource(streamUrl);
 
-  heartbeatInterval = setInterval(async () => {
+  studentEventSource.onmessage = async (ev) => {
+    if (!ev || !ev.data) return;
     try {
-      const res = await fetch("/api/student/heartbeat", {
-        method: "POST",
-        headers: { "X-Attempt-Token": token }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
+      const msg = JSON.parse(ev.data);
+      const evt = msg.event;
+      const payload = msg.data || {};
 
-      if (data.status !== currentAttempt?.status || data.launch_status !== currentAttempt?.launch_status) {
-        await checkExistingAttempt();
+      if (evt === "student_results_visibility_changed") {
+        await loadStudentResults();
         return;
       }
 
-      // Проверяем, изменил ли учитель задания, цвет или время
-      if (data.content_hash) {
-        if (lastContentHash !== null && data.content_hash !== lastContentHash) {
-          lastContentHash = data.content_hash;
+      if ((evt === "launch_settings_updated" || (evt === "student_action_applied" && payload.action === "add_time")) && isExamActive) {
+        const res = await fetch("/api/student/heartbeat", {
+          method: "POST",
+          headers: { "X-Attempt-Token": token }
+        });
+        if (res.ok) {
+          const data = await res.json();
           await handleLiveTeacherUpdates(data);
-        } else if (lastContentHash === null) {
-          lastContentHash = data.content_hash;
         }
+        return;
       }
 
-      if (data.remaining_seconds !== null && currentRemainingSeconds !== null) {
-        const drift = Math.abs(data.remaining_seconds - currentRemainingSeconds);
-        if (drift > 5) {
-          currentRemainingSeconds = data.remaining_seconds;
-        }
-      }
+      await checkExistingAttempt();
     } catch (e) {}
-  }, 5000);
+  };
 }
 
 // =========================================================================
@@ -2403,9 +2401,7 @@ function showSubmissionSuccessScreen(data = null) {
   document.getElementById("res-score-badge").textContent = `${totalScore} из ${maxScore} (${pct}%)`;
 
   loadStudentResults();
-  if (!publishedResultsInterval) {
-    publishedResultsInterval = setInterval(loadStudentResults, 5000);
-  }
+  startHeartbeatAndPoll();
 }
 
 async function loadStudentResults() {

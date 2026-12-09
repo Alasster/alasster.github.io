@@ -15,13 +15,24 @@ from urllib.parse import urlparse
 import httpx
 
 _SHARED_CLIENTS: dict[str, httpx.Client] = {}
+_SHARED_ASYNC_CLIENTS: dict[tuple[str, int], httpx.AsyncClient] = {}
 
 def _get_shared_client(kind: str) -> httpx.Client:
     client = _SHARED_CLIENTS.get(kind)
     if client is None or client.is_closed:
         limits = httpx.Limits(max_keepalive_connections=20, max_connections=50, keepalive_expiry=60.0)
-        client = httpx.Client(timeout=30.0, limits=limits)
+        client = httpx.Client(timeout=12.0, limits=limits)
         _SHARED_CLIENTS[kind] = client
+    return client
+
+def _get_shared_async_client(kind: str) -> httpx.AsyncClient:
+    loop_id = id(asyncio.get_running_loop())
+    key = (kind, loop_id)
+    client = _SHARED_ASYNC_CLIENTS.get(key)
+    if client is None or client.is_closed:
+        limits = httpx.Limits(max_keepalive_connections=20, max_connections=50, keepalive_expiry=60.0)
+        client = httpx.AsyncClient(timeout=12.0, limits=limits)
+        _SHARED_ASYNC_CLIENTS[key] = client
     return client
 
 
@@ -229,21 +240,107 @@ class AsyncCursor:
 
 
 class AsyncConnection:
-    def __init__(self, kind):
-        self._connection = Connection(kind)
+    row_factory = None
+
+    def __init__(self, kind: str, *, client=None):
+        if not configured(kind):
+            raise RuntimeError(f"Turso {kind} is not configured")
+        url = os.environ[f"TURSO_{kind}_URL"].strip()
+        host = urlparse(url).hostname or ""
+        if not host.endswith(".turso.io") or urlparse(url).scheme not in {"https", "libsql", "turso"}:
+            raise ValueError("Expected a secure Turso database URL")
+        self._origin = f"https://{host}"
+        self._endpoint = self._origin + "/v2/pipeline"
+        self._is_shared_client = client is None
+        self._client = client or _get_shared_async_client(kind)
+        self._token = os.environ[f"TURSO_{kind}_TOKEN"]
+        self._baton = None
+        self._transaction = False
+        self._closed = False
+
+    async def _request(self, requests):
+        payload = {"requests": requests}
+        if self._baton:
+            payload["baton"] = self._baton
+        try:
+            response = await self._client.post(
+                self._endpoint,
+                json=payload,
+                headers={"Authorization": f"Bearer {self._token}"},
+            )
+            response.raise_for_status()
+            body = response.json()
+        except (httpx.HTTPError, ValueError):
+            raise sqlite3.OperationalError("Cloud database request failed; no automatic write retry") from None
+        self._baton = body.get("baton")
+        base_url = body.get("base_url")
+        if base_url:
+            parsed = urlparse(base_url)
+            if parsed.scheme != "https" or not (parsed.hostname or "").endswith(".turso.io"):
+                raise sqlite3.OperationalError("Invalid cloud database redirect")
+            self._endpoint = base_url.rstrip("/") + "/v2/pipeline"
+        results = []
+        for item in body.get("results", []):
+            if item.get("type") == "error":
+                code = item.get("error", {}).get("code", "DATABASE_ERROR")
+                error = sqlite3.IntegrityError if "CONSTRAINT" in code else sqlite3.OperationalError
+                raise error(f"Cloud database statement failed ({code})")
+            results.append(item.get("response", {}).get("result", {}))
+        return results
+
+    async def _execute(self, sql, args=()):
+        result = await self._request([{"type": "execute", "stmt": {"sql": sql, "args": [_encode(v) for v in args]}}])
+        return AsyncCursor(Cursor(result[0]))
 
     async def execute(self, sql, args=()):
-        return AsyncCursor(await asyncio.to_thread(self._connection.execute, sql, args))
+        if self._closed:
+            raise sqlite3.ProgrammingError("Connection is closed")
+        operation = sql.lstrip().split(None, 1)[0].upper() if sql.strip() else ""
+        if operation == "PRAGMA" and any(p in sql.lower() for p in ("journal_mode", "busy_timeout", "synchronous")):
+            return AsyncCursor(Cursor({}))
+        if operation in {"INSERT", "UPDATE", "DELETE", "REPLACE"} and not self._transaction:
+            await self._execute("BEGIN IMMEDIATE")
+            self._transaction = True
+        cursor = await self._execute(sql, args)
+        if operation == "BEGIN":
+            self._transaction = True
+        elif operation in {"COMMIT", "ROLLBACK", "END"}:
+            self._transaction = False
+        return cursor
 
     async def executemany(self, sql, rows):
-        cursor = await asyncio.to_thread(self._connection.executemany, sql, rows)
-        return AsyncCursor(cursor) if cursor else None
+        rows = list(rows)
+        if not rows:
+            return AsyncCursor(Cursor({}))
+        if not self._transaction:
+            await self._execute("BEGIN IMMEDIATE")
+            self._transaction = True
+        total = 0
+        for start in range(0, len(rows), 50):
+            results = await self._request([
+                {"type": "execute", "stmt": {"sql": sql, "args": [_encode(v) for v in args]}}
+                for args in rows[start:start + 50]
+            ])
+            total += sum(r.get("affected_row_count", 0) for r in results)
+        return AsyncCursor(Cursor({"affected_row_count": total}))
 
     async def commit(self):
-        await asyncio.to_thread(self._connection.commit)
+        if self._transaction:
+            await self._execute("COMMIT")
+            self._transaction = False
 
     async def rollback(self):
-        await asyncio.to_thread(self._connection.rollback)
+        if self._transaction:
+            await self._execute("ROLLBACK")
+            self._transaction = False
 
     async def close(self):
-        await asyncio.to_thread(self._connection.close)
+        if self._closed:
+            return
+        try:
+            if self._baton:
+                await self._request([{"type": "close"}])
+        finally:
+            if not self._is_shared_client:
+                await self._client.aclose()
+            self._closed = True
