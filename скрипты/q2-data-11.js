@@ -1781,7 +1781,7 @@ Q2.add('11-q2-3', {
                 t: 'code',
                 title: 'routes.py · основа прошлого урока',
                 copyable: true,
-                code: 'from collections import deque  # очередь для BFS\n\n# ЗДЕСЬ наберите функцию BFS с 6-го слайда:\n# от def bfs(graph, start): до return dist, parent.\n# Строки graph = {...} и print(bfs(...)) НЕ переносите.\n\nvertices = input("Вершины через пробел: ").split()\ngraph = {}  # вершина → список соседей\nfor vertex in vertices:\n    graph[vertex] = []\n\nm = int(input("Число рёбер: "))\nfor i in range(m):\n    u, v = input("Две вершины ребра: ").split()\n    graph[u].append(v)  # связь u → v\n    graph[v].append(u)  # обратная связь v → u\n\nprint("Связи графа:")\nfor vertex in graph:\n    print(vertex, ":", *graph[vertex])\n\nstart = input("Стартовая вершина: ")\nfinish = input("Конечная вершина: ")\ndist, parent = bfs(graph, start)\n\n# Ниже наберите вывод пути из подсказки.'
+                code: 'from collections import deque  # очередь для BFS\n\n# ЗДЕСЬ наберите функцию BFS с 6-го слайда:\n# от def bfs(graph, start): до return dist, parent.\n# Строки graph = {...} и print(bfs(...)) НЕ переносите.\n\nvertices = input("Вершины через пробел: ").split()\ngraph = {}  # вершина → список соседей\nfor vertex in vertices:\n    graph[vertex] = []\n\nm = int(input("Число рёбер: "))\nfor i in range(m):\n    u, v = input("Две вершины ребра: ").split()\n    graph[u].append(v)  # связь u → v\n    graph[v].append(u)  # обратная связь v → u\n\nprint("Связи графа:")\nfor vertex in graph:\n    print(vertex, ":", *graph[vertex])\n\n# start = input("Стартовая вершина: ")\n# finish = input("Конечная вершина: ")\n# dist, parent = bfs(graph, start)\n# Перед запуском задания 2 наберите функцию BFS и уберите # в начале трёх строк выше.\n\n# Ниже наберите вывод пути из подсказки.'
               },
               {
                 t: 'code',
@@ -1795,7 +1795,7 @@ Q2.add('11-q2-3', {
                 t: 'steps',
                 items: [
                   { badge: '1', title: 'Введите граф · 2 балла', text: 'Скопируйте основу в routes.py. Запустите по F5 и вручную введите вершины и рёбра точно как в карточке «Данные для ввода». Проверьте: у A соседи B и C, у E — B, C и F.' },
-                  { badge: '2', title: 'Наберите BFS · 6 баллов', text: 'По образцу вкладки BFS на 6-м слайде вручную наберите функцию на отмеченном месте: от <code>def bfs(graph, start):</code> до <code>return dist, parent</code>. Сохраните отступы. Импорт deque уже есть. Ниже вывода связей добавьте <code>dist, parent = bfs(graph, "A")</code>. Словарь parent запоминает, из какой вершины мы пришли в каждую новую: по нему восстановим маршрут.' },
+                  { badge: '2', title: 'Наберите BFS · 6 баллов', text: 'По образцу вкладки BFS на 6-м слайде вручную наберите функцию на отмеченном месте: от <code>def bfs(graph, start):</code> до <code>return dist, parent</code>. Сохраните отступы. Импорт deque уже есть. Перед запуском уберите <code>#</code> в начале трёх строк ниже вывода связей: ввод start, ввод finish и вызов bfs. Для проверки введите старт A и финиш F. Словарь parent запоминает, из какой вершины мы пришли в каждую новую: по нему восстановим маршрут.' },
                   { badge: '3', title: 'Выведите кратчайший маршрут · 2 балла', text: 'После вызова BFS наберите код из подсказки ниже: соберите путь от F назад к A через parent, разверните его и выведите. Для данных слева ожидается <b>A → B → E → F</b>, число переходов — <b>3</b>.' }
                 ]
               },
