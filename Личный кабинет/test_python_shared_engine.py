@@ -90,6 +90,23 @@ class SharedPythonEngineTests(unittest.TestCase):
 
 
 class StudioAssetAccessTests(unittest.TestCase):
+    def test_production_csp_is_a_valid_http_header(self):
+        import ast
+        from types import SimpleNamespace
+        import h11
+        tree = ast.parse((GEN.parent/'server.py').read_text(encoding='utf-8'))
+        middleware = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'security_headers')
+        assignment = next(n for n in middleware.body if isinstance(n, ast.Assign) and any(
+            isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant) and t.slice.value == 'Content-Security-Policy'
+            for t in n.targets))
+        extension = next(n for n in middleware.body if isinstance(n, ast.If) and '/site/playground/python/assessment-frame.html' in ast.unparse(n.test))
+        response = SimpleNamespace(headers={})
+        ns = dict(response=response, request=SimpleNamespace(url=SimpleNamespace(path='/site/playground/python/assessment-frame.html')))
+        exec(compile(ast.Module(body=[assignment, extension], type_ignores=[]), 'headers', 'exec'), ns)
+        value = response.headers['Content-Security-Policy']
+        self.assertIn('worker-src blob:', value)
+        h11.Response(status_code=200, headers=[(b'Content-Security-Policy', value.encode('ascii'))])
+
     def test_student_gateway_exposes_only_execution_assets(self):
         sys.path.insert(0, str(GEN))
         try:

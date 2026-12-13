@@ -409,7 +409,7 @@ async def security_headers(request: Request, call_next):
     )
 
     if request.url.path == '/site/playground/python/assessment-frame.html':
-        response.headers['Content-Security-Policy'] += "worker-src blob:; "
+        response.headers['Content-Security-Policy'] += " worker-src blob:;"
 
     return response
 
