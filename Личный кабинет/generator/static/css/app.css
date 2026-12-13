@@ -613,27 +613,128 @@ textarea.form-control {
 .question-code-number { color: #a34b16; }
 .question-code-comment { color: #637389; font-style: italic; }
 
-.exam-python-source {
-  display: block;
+.exam-py-editor-shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-height: 290px;
+  max-height: 540px;
+  border-radius: 18px;
+  background: #edf1f8;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 5px 5px 12px rgba(163, 174, 195, 0.45), inset -5px -5px 12px rgba(255, 255, 255, 0.88);
+  overflow: hidden;
+  transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.exam-py-editor-shell:focus-within {
+  border-color: rgba(83, 109, 254, 0.55);
+  box-shadow: inset 5px 5px 12px rgba(163, 174, 195, 0.42), inset -5px -5px 12px rgba(255, 255, 255, 0.88), 0 0 0 3px rgba(83, 109, 254, 0.16);
+}
+.exam-py-gutter {
+  padding: 14px 10px 14px 12px;
+  min-width: 48px;
+  background: rgba(215, 223, 237, 0.45);
+  border-right: 1px solid rgba(163, 174, 195, 0.28);
+  color: #7d8aa3;
+  font: 500 20px/1.55 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  text-align: right;
+  user-select: none;
+  overflow: hidden;
+}
+.exam-py-gutter-line {
+  height: 31px;
+  line-height: 31px;
+  padding-right: 2px;
+  border-radius: 6px;
+}
+.exam-py-gutter-line.is-error {
+  background: rgba(239, 68, 68, 0.18);
+  color: #dc2626;
+  font-weight: 800;
+}
+.exam-py-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 290px;
+  overflow: hidden;
+}
+.exam-py-highlight,
+.exam-py-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  font: 500 20px/31px 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  tab-size: 4;
+  white-space: pre;
+  word-wrap: normal;
+  overflow: auto;
   box-sizing: border-box;
+  letter-spacing: 0;
+}
+.exam-py-highlight {
+  pointer-events: none;
+  color: #24324a;
+  z-index: 1;
+}
+.exam-py-input {
   width: 100%;
-  min-height: 240px;
-  padding: 1rem;
+  height: 100%;
+  color: transparent;
+  caret-color: #24324a;
+  resize: none;
+  outline: none;
+  z-index: 2;
+  -webkit-text-fill-color: transparent;
+}
+.exam-py-input::selection {
+  background: rgba(83, 109, 254, 0.24);
+}
+.exam-py-highlight .tk-kw { color: #7c3aed; font-weight: 700; }
+.exam-py-highlight .tk-bi { color: #2563eb; font-weight: 600; }
+.exam-py-highlight .tk-str { color: #059669; }
+.exam-py-highlight .tk-num { color: #d97706; }
+.exam-py-highlight .tk-cm { color: #64748b; font-style: italic; }
+
+.exam-python-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: .8rem 0; }
+.exam-python-actions span { color: var(--muted); font-size: .8rem; }
+.exam-python-output {
+  padding: .9rem 1rem;
+  min-height: 3.4rem;
   border: 1px solid #dce3ee;
   border-radius: 14px;
   background: #f8faff;
   color: #263449;
-  box-shadow: var(--shadow-in);
-  font: 15px/1.6 Consolas, 'Courier New', monospace;
-  tab-size: 4;
-  resize: vertical;
-  white-space: pre;
-  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 16px/1.6 'JetBrains Mono', Consolas, monospace;
 }
-.exam-python-source:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
-.exam-python-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: .8rem 0; }
-.exam-python-actions span { color: var(--muted); font-size: .8rem; }
-.exam-python-output { padding: .9rem; min-height: 3rem; border: 1px solid #dce3ee; border-radius: 12px; background: #f8faff; color: #263449; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 Consolas, monospace; }
+.exam-python-output.is-error {
+  border-color: rgba(220, 38, 38, 0.35);
+  color: #b91c1c;
+  background: #fff7f7;
+}
+.exam-python-output.is-waiting {
+  border-color: rgba(83, 109, 254, 0.55);
+  box-shadow: 0 0 0 3px rgba(83, 109, 254, 0.12);
+  cursor: text;
+}
+.exam-py-live-input {
+  display: inline-block;
+  min-width: 140px;
+  width: 220px;
+  max-width: 100%;
+  padding: 2px 8px;
+  margin-left: 2px;
+  border: none;
+  border-bottom: 2px solid #536dfe;
+  border-radius: 6px 6px 0 0;
+  background: rgba(83, 109, 254, 0.08);
+  color: #1e293b;
+  font: inherit;
+  outline: none;
+}
 
 .task-condition {
   font-size: 1.05rem;

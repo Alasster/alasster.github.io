@@ -809,16 +809,22 @@ function renderTasks() {
     // 1. Один выбор
     if (t.question_type === "python_code") {
       const source = typeof saved === 'string' ? saved : (t.options?.[0] || '');
-      inputHtml = `<div class="exam-python" data-python-task="${escapeHtml(t.id)}">
-        <label for="python-source-${escapeHtml(t.id)}" class="form-label">Ваш код Python</label>
-        <textarea id="python-source-${escapeHtml(t.id)}" class="exam-python-source" rows="12" maxlength="12000" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" oninput="saveAnswer('${t.id}',this.value)" onkeydown="handlePythonTab(event)">${escapeHtml(source)}</textarea>
-        <details style="margin-top:.7rem"><summary>Ввод для input()</summary><textarea id="python-stdin-${escapeHtml(t.id)}" class="form-control" rows="3" aria-label="Ввод программы" placeholder="Каждый ответ — с новой строки" oninput="savePythonStdin('${t.id}',this.value)">${escapeHtml(loadPythonStdin(t.id))}</textarea></details>
+      const tid = escapeHtml(t.id);
+      inputHtml = `<div class="exam-python" data-python-task="${tid}">
+        <label for="python-source-${tid}" class="form-label">Ваш код Python</label>
+        <div class="exam-py-editor-shell" id="python-shell-${tid}">
+          <div class="exam-py-gutter" id="python-gutter-${tid}" aria-hidden="true"></div>
+          <div class="exam-py-stage">
+            <pre class="exam-py-highlight" id="python-highlight-${tid}" aria-hidden="true"></pre>
+            <textarea id="python-source-${tid}" class="exam-py-input" rows="10" maxlength="12000" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" oninput="handleExamPythonInput('${t.id}', this)" onkeydown="handlePythonTab(event, '${t.id}')" onscroll="syncExamPythonScroll('${t.id}')">${escapeHtml(source)}</textarea>
+          </div>
+        </div>
         <div class="exam-python-actions">
-          <button type="button" class="btn btn-primary btn-sm" id="python-run-${escapeHtml(t.id)}" onclick="runExamPython('${t.id}')">▶ Запустить</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="python-stop-${escapeHtml(t.id)}" onclick="stopExamPython('${t.id}')" disabled>Остановить</button>
+          <button type="button" class="btn btn-primary btn-sm" id="python-run-${tid}" onclick="runExamPython('${t.id}')">▶ Запустить</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="python-stop-${tid}" onclick="stopExamPython('${t.id}')" disabled>Остановить</button>
           <span>Автопроверка — при сдаче работы</span>
         </div>
-        <pre id="python-output-${escapeHtml(t.id)}" class="exam-python-output" role="status" aria-live="polite">Здесь появится вывод программы.</pre>
+        <div id="python-output-${tid}" class="exam-python-output" role="status" aria-live="polite">Здесь появится вывод программы.</div>
       </div>`;
     } else if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => saveAnswer(t.id, value));
@@ -1223,65 +1229,237 @@ function renderTasks() {
   document.querySelectorAll("img").forEach(img => {
     if (!img.complete) img.addEventListener("load", initMatchingLines, { once: true });
   });
+  initExamPythonEditors();
 }
 
 // Обработчики изменений ответов
-const examPythonRuns = new Map();
+function _pyRunsMap() { return window._examPythonRuns || (window._examPythonRuns = new Map()); }
+function _pyErrLinesMap() { return window._examPythonErrorLines || (window._examPythonErrorLines = new Map()); }
 
-function loadPythonStdin(taskId) {
-  try { return localStorage.getItem(`bagalau_stdin_${currentAttempt?.attempt_id || launchId}_${taskId}`) || ''; }
-  catch (_) { return ''; }
+function syncExamPythonScroll(taskId) {
+  const editor = document.getElementById(`python-source-${taskId}`);
+  const highlight = document.getElementById(`python-highlight-${taskId}`);
+  const gutter = document.getElementById(`python-gutter-${taskId}`);
+  if (!editor) return;
+  if (highlight) {
+    highlight.scrollTop = editor.scrollTop;
+    highlight.scrollLeft = editor.scrollLeft;
+  }
+  if (gutter) {
+    gutter.scrollTop = editor.scrollTop;
+  }
 }
 
-function savePythonStdin(taskId, value) {
-  try { localStorage.setItem(`bagalau_stdin_${currentAttempt?.attempt_id || launchId}_${taskId}`, value); }
-  catch (_) {}
+function paintExamPythonEditor(taskId) {
+  const editor = document.getElementById(`python-source-${taskId}`);
+  const highlight = document.getElementById(`python-highlight-${taskId}`);
+  const gutter = document.getElementById(`python-gutter-${taskId}`);
+  if (!editor) return;
+  const code = editor.value || '';
+  if (highlight && window.AssessmentPython?.highlight) {
+    highlight.innerHTML = window.AssessmentPython.highlight(code);
+  } else if (highlight) {
+    highlight.textContent = code + '\n';
+  }
+  if (gutter) {
+    const lineCount = Math.max(1, code.split('\n').length);
+    const errLine = _pyErrLinesMap().get(taskId) || null;
+    let html = '';
+    for (let i = 1; i <= lineCount; i++) {
+      html += `<div class="exam-py-gutter-line${errLine === i ? ' is-error' : ''}">${i}</div>`;
+    }
+    gutter.innerHTML = html;
+  }
+  syncExamPythonScroll(taskId);
 }
 
-function handlePythonTab(event) {
-  if (event.key !== 'Tab' || event.shiftKey) return;
-  event.preventDefault();
-  const input = event.target;
-  input.setRangeText('    ', input.selectionStart, input.selectionEnd, 'end');
-  input.dispatchEvent(new Event('input', {bubbles: true}));
+function initExamPythonEditors() {
+  const nodes = document.querySelectorAll('[data-python-task]');
+  if (!nodes.length) return;
+  // Silently pre-warm Pyodide in background while student works on early tasks
+  window.AssessmentPython?.preload?.();
+  nodes.forEach(node => {
+    const taskId = node.dataset.pythonTask;
+    if (taskId) paintExamPythonEditor(taskId);
+  });
+  // Refresh highlighting with Playground core.js once loaded
+  window.AssessmentPython?.loadCore?.().then(() => {
+    nodes.forEach(node => {
+      const taskId = node.dataset.pythonTask;
+      if (taskId) paintExamPythonEditor(taskId);
+    });
+  });
+}
+
+function handleExamPythonInput(taskId, textarea) {
+  if (_pyErrLinesMap().has(taskId)) {
+    _pyErrLinesMap().delete(taskId);
+  }
+  paintExamPythonEditor(taskId);
+  saveAnswer(taskId, textarea.value);
+}
+
+function _replaceEditorRange(editor, taskId, newValue, selStart, selEnd = selStart) {
+  editor.value = newValue;
+  editor.setSelectionRange(selStart, selEnd);
+  handleExamPythonInput(taskId, editor);
+}
+
+function handlePythonTab(event, taskId) {
+  const control = event.ctrlKey || event.metaKey;
+  if (control && event.key === 'Enter') {
+    event.preventDefault();
+    if (taskId) runExamPython(taskId);
+    return;
+  }
+  if (event.isComposing) return;
+  const editor = event.target;
+  const value = editor.value;
+  const start = editor.selectionStart;
+  const end = editor.selectionEnd;
+
+  if (event.key === 'Tab') {
+    event.preventDefault();
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    if (start === end && !event.shiftKey) {
+      _replaceEditorRange(editor, taskId, value.slice(0, start) + '    ' + value.slice(end), start + 4);
+      return;
+    }
+    const lineEnd = value.indexOf('\n', end > start && value[end - 1] === '\n' ? end - 1 : end);
+    const stop = lineEnd < 0 ? value.length : lineEnd;
+    const lines = value.slice(lineStart, stop).split('\n');
+    let delta = 0, first = 0;
+    const modified = lines.map((line, i) => {
+      const remove = event.shiftKey ? (line.match(/^ {1,4}|^\t/)?.[0].length || 0) : 0;
+      const d = event.shiftKey ? -remove : 4;
+      if (i === 0) first = d;
+      delta += d;
+      return event.shiftKey ? line.slice(remove) : '    ' + line;
+    }).join('\n');
+    _replaceEditorRange(
+      editor,
+      taskId,
+      value.slice(0, lineStart) + modified + value.slice(stop),
+      Math.max(lineStart, start + first),
+      Math.max(lineStart, end + delta)
+    );
+    return;
+  }
+
+  if (event.key === 'Enter' && !control) {
+    event.preventDefault();
+    const before = value.slice(0, start);
+    const currentLine = before.slice(before.lastIndexOf('\n') + 1);
+    const baseIndent = (currentLine.match(/^\s*/) || [''])[0];
+    const extraIndent = currentLine.trimEnd().endsWith(':') ? '    ' : '';
+    const insert = '\n' + baseIndent + extraIndent;
+    _replaceEditorRange(editor, taskId, before + insert + value.slice(end), start + insert.length);
+  }
 }
 
 function stopExamPython(taskId) {
-  examPythonRuns.get(taskId)?.abort();
+  _pyRunsMap().get(taskId)?.abort();
+}
+
+function _promptInlinePythonInput(outputEl, promptText, signal) {
+  return new Promise((resolve, reject) => {
+    outputEl.classList.remove('is-error');
+    outputEl.classList.add('is-waiting');
+    outputEl.textContent = '';
+
+    const textNode = document.createTextNode(promptText || '');
+    const liveInput = document.createElement('input');
+    liveInput.type = 'text';
+    liveInput.className = 'exam-py-live-input';
+    liveInput.autocomplete = 'off';
+    liveInput.spellcheck = false;
+    liveInput.placeholder = 'Введите значение и нажмите Enter';
+
+    outputEl.appendChild(textNode);
+    outputEl.appendChild(liveInput);
+
+    const onOutputClick = () => liveInput.focus();
+    outputEl.addEventListener('click', onOutputClick);
+
+    const cleanup = () => {
+      outputEl.classList.remove('is-waiting');
+      outputEl.removeEventListener('click', onOutputClick);
+      signal?.removeEventListener('abort', onAbort);
+    };
+
+    const onAbort = () => {
+      cleanup();
+      reject(new Error('Aborted'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    liveInput.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const val = liveInput.value;
+        cleanup();
+        resolve(val);
+      }
+    });
+
+    setTimeout(() => liveInput.focus(), 0);
+  });
 }
 
 async function runExamPython(taskId) {
-  if (examPythonRuns.has(taskId)) return;
+  if (_pyRunsMap().has(taskId)) return;
   const editor = document.getElementById(`python-source-${taskId}`);
   const output = document.getElementById(`python-output-${taskId}`);
   const run = document.getElementById(`python-run-${taskId}`);
   const stop = document.getElementById(`python-stop-${taskId}`);
   if (!editor || !output || !run || !stop) return;
+
   const source = editor.value;
   saveAnswer(taskId, source);
+  _pyErrLinesMap().delete(taskId);
+  paintExamPythonEditor(taskId);
+
   const controller = new AbortController();
-  examPythonRuns.set(taskId, controller);
+  _pyRunsMap().set(taskId, controller);
   run.disabled = true;
   stop.disabled = false;
-  output.textContent = 'Выполнение…';
+  output.classList.remove('is-error', 'is-waiting');
+  output.textContent = window.AssessmentPython?.isReady?.() ? 'Выполнение…' : 'Загрузка Python…';
+
   try {
-    const response = await fetch('/api/student/python/run', {
-      method: 'POST', signal: controller.signal,
-      headers: {'Content-Type': 'application/json', 'X-Attempt-Token': getStudentToken()},
-      body: JSON.stringify({task_id: taskId, answer: source, version: 0})
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || 'Не удалось запустить программу');
-    if (controller.signal.aborted) return;
+    // Zero server requests on Run — executes locally in pre-warmed Playground Pyodide worker
     const executed = await AssessmentPython.run(source, {
-      signal: controller.signal, stdin: document.getElementById(`python-stdin-${taskId}`)?.value || '',
-      onState: text => { output.textContent = text; }, onOutput: text => { output.textContent = text; }
+      signal: controller.signal,
+      onState: text => {
+        output.classList.remove('is-error', 'is-waiting');
+        output.textContent = text;
+      },
+      onOutput: text => {
+        output.classList.remove('is-error', 'is-waiting');
+        output.textContent = text;
+      },
+      onInput: promptText => _promptInlinePythonInput(output, promptText, controller.signal)
     });
-    output.textContent = executed.error || executed.output || '';
+
+    if (executed.error) {
+      output.classList.add('is-error');
+      const prefix = executed.output ? executed.output.replace(/\n?$/, '\n') : '';
+      output.textContent = prefix + executed.error;
+      if (Number.isInteger(executed.errorLine)) {
+        _pyErrLinesMap().set(taskId, executed.errorLine);
+        paintExamPythonEditor(taskId);
+      }
+    } else {
+      output.classList.remove('is-error');
+      output.textContent = executed.output || '(Программа выполнена без вывода)';
+    }
   } catch (error) {
-    output.textContent = AssessmentPython.errorLine({message: error.name === 'AbortError' ? 'Выполнение остановлено' : error.message});
+    output.classList.add('is-error');
+    output.textContent = error.name === 'AbortError'
+      ? 'Выполнение остановлено'
+      : AssessmentPython.errorLine({ message: error.message });
   } finally {
-    examPythonRuns.delete(taskId);
+    _pyRunsMap().delete(taskId);
     run.disabled = false;
     stop.disabled = true;
   }

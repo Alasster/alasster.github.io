@@ -2,8 +2,9 @@
 // Python access to the assessment page, its cookies, drafts or teacher keys.
 'use strict';
 const studioBase = new URL('./', location.href);
-let worker, workerUrl, sourcePromise, ownerToken, runId;
-const send = data => parent.postMessage({kind: 'assessment-python', token: ownerToken, runId, ...data}, '*');
+let worker, workerUrl, sourcePromise, ownerToken, runId, booted = false;
+const send = (data, explicitRunId = runId) =>
+  parent.postMessage({kind: 'assessment-python', token: ownerToken, runId: explicitRunId, ...data}, '*');
 
 async function engineSource() {
   return sourcePromise ||= fetch(new URL('runner.js?v=20261203-fast2', studioBase), {credentials: 'omit'})
@@ -22,8 +23,32 @@ async function engineSource() {
     });
 }
 
+async function ensureWorker() {
+  if (worker) return worker;
+  const source = await engineSource();
+  if (worker) return worker;
+  workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
+  worker = new Worker(workerUrl);
+  worker.onmessage = event => {
+    const message = event.data;
+    if (message.type === 'booted') {
+      booted = true;
+      send({type: 'booted', version: message.version}, null);
+      return;
+    }
+    if (['ready', 'output', 'done', 'fatal'].includes(message.type)) send(message);
+    if (message.type === 'fatal' || (message.type === 'done' && message.reusable === false)) stop();
+  };
+  worker.onerror = event => {
+    send({type: 'fatal', message: event.message || 'Не удалось запустить Python'});
+    stop();
+  };
+  return worker;
+}
+
 function stop() {
   runId = null;
+  booted = false;
   worker?.terminate();
   worker = null;
   if (workerUrl) URL.revokeObjectURL(workerUrl);
@@ -35,25 +60,31 @@ addEventListener('message', async event => {
   const data = event.data;
   if (ownerToken && data.token !== ownerToken) return;
   ownerToken ||= data.token;
+  if (data.type === 'preload') {
+    if (booted) { send({type: 'booted'}, null); return; }
+    try {
+      const w = await ensureWorker();
+      w.postMessage({type: 'init'});
+    } catch (_) {}
+    return;
+  }
   if (data.type === 'stop') { stop(); return; }
   if (data.type !== 'run' || typeof data.code !== 'string') return;
   runId = data.runId;
   const currentId = runId;
   try {
-    if (!worker) {
-      const source = await engineSource();
-      if (currentId !== runId) return;
-      workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
-      worker = new Worker(workerUrl);
-    }
-    worker.onmessage = event => {
-      const message = event.data;
-      if (['booted', 'ready', 'output', 'done', 'fatal'].includes(message.type)) send(message);
-      if (message.type === 'fatal' || (message.type === 'done' && message.reusable === false)) stop();
-    };
-    worker.onerror = event => { send({type: 'fatal', message: event.message || 'Не удалось запустить Python'}); stop(); };
-    // The studio supports batch stdin natively. No separate Python implementation.
-    worker.postMessage({type: 'run', token: currentId, code: data.code, filename: 'main.py',
-      files: {}, stdin: String(data.stdin || ''), batchMode: true});
-  } catch (error) { send({type: 'fatal', message: error.message}); stop(); }
+    const w = await ensureWorker();
+    if (currentId !== runId) return;
+    w.postMessage({
+      type: 'run',
+      token: currentId,
+      code: data.code,
+      filename: 'main.py',
+      files: {},
+      stdin: String(data.stdin || ''),
+      batchMode: true
+    });
+  } catch (error) {
+    send({type: 'fatal', message: error.message});
+  }
 });
