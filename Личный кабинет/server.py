@@ -305,7 +305,8 @@ async def security_headers(request: Request, call_next):
         studio_asset = studio_path is not None and (
             studio_path in {"", "index.html", "editor.js", "core.js", "editor.css", "studio.css",
                             "runner.js", "runtime.py", "input-service.js", "game.html",
-                            "game-frame.js", "game-launcher.js", "game_runtime.py"}
+                            "game-frame.js", "game-launcher.js", "game_runtime.py",
+                            "assessment-frame.html", "assessment-frame.js"}
             or studio_path.startswith("vendor/")
         )
 
@@ -406,6 +407,9 @@ async def security_headers(request: Request, call_next):
         "img-src 'self' data: blob: https://* http://*;"
 
     )
+
+    if request.url.path == '/site/playground/python/assessment-frame.html':
+        response.headers['Content-Security-Policy'] += "worker-src blob:; "
 
     return response
 
@@ -4582,7 +4586,7 @@ def generator_compatible_health():
             "q2_material_import_error": getattr(app.state, "q2_material_import_error", None),
             "q2_material_import_module": getattr(app.state, "q2_material_import_module", None),
             "soch_10emn_q2": getattr(app.state, "q2_soch_status", None),
-            "materials_version": "20261213-python-sorting-v1"}
+            "materials_version": "20261213-python-fragments-v2"}
 
 
 

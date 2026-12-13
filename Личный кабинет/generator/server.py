@@ -24,7 +24,7 @@ from datetime import datetime, timezone, timedelta
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, Request, Response, HTTPException, status, Depends, Query, BackgroundTasks, UploadFile, File
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, RedirectResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -44,7 +44,7 @@ from models import (
     StudentResultsVisibilityRequest, PythonPreviewRequest
 )
 from evaluator import evaluate_answer
-from sorting_python import SortingRunner
+from public_gateway import is_studio_execution_asset
 from export import generate_excel_report, generate_csv_report
 from backup import create_backup, restore_backup, list_backups, delete_backup
 
@@ -67,6 +67,20 @@ app.add_middleware(
 )
 
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
+
+
+@app.get('/site/playground/python/{asset:path}')
+async def python_studio_asset(asset: str):
+    if not is_studio_execution_asset('/site/playground/python/' + asset):
+        raise HTTPException(status_code=404, detail='Файл не найден')
+    root = os.path.realpath(os.path.join(BASE_DIR, '..', '..', 'playground', 'python'))
+    target = os.path.realpath(os.path.join(root, asset))
+    if os.path.commonpath((root, target)) != root or not os.path.isfile(target):
+        raise HTTPException(status_code=404, detail='Файл не найден')
+    headers = {'Access-Control-Allow-Origin': '*'}
+    if asset == 'assessment-frame.html':
+        headers['Content-Security-Policy'] = "default-src 'none'; script-src 'unsafe-eval' https: http:; worker-src blob:; connect-src https: http:; frame-ancestors *;"
+    return FileResponse(target, headers=headers)
 
 # SSE event bus for teacher live updates: launch_id -> set of asyncio.Queue
 LIVE_STREAMS: Dict[str, List[asyncio.Queue]] = {}
@@ -2307,9 +2321,8 @@ async def teacher_check_python(req: PythonPreviewRequest, teacher: dict = Depend
     if req.task.question_type != 'python_code':
         raise HTTPException(status_code=400, detail='Нужен тип задания Python')
     def check():
-        report = SortingRunner().run(req.code)
         score, graded = evaluate_answer('python_code', req.code, req.task.answer_key, req.task.max_score)
-        return {**report, 'score': score, 'is_graded': graded}
+        return {'score': score, 'is_graded': graded}
     return await asyncio.to_thread(check)
 
 
@@ -2330,9 +2343,9 @@ async def student_run_python(req: SaveAnswerRequest, attempt: dict = Depends(get
                  and t.get('question_type') == 'python_code'), None)
     if task is None:
         raise HTTPException(status_code=404, detail='Задание не найдено')
-    # Preview has no hidden tests, keys or grades. Final grading reruns saved code.
-    report = await asyncio.to_thread(lambda: SortingRunner().run(req.answer))
-    return {'ok': report['error'] is None, **report}
+    # The retained authenticated endpoint authorizes this task only. Execution
+    # happens in the shared CPython browser engine, never on the cabinet server.
+    return {'ok': True, 'engine': 'python-studio'}
 
 
 @app.post("/api/student/save")
@@ -3059,10 +3072,8 @@ async def student_get_results(attempt: dict = Depends(get_current_student_attemp
             if sc is not None:
                 total_score += float(sc)
 
-        if pub_answers:
+        if pub_answers and t.get('question_type') != 'python_code':
             ak = t.get("answer_key")
-            if t.get('question_type') == 'python_code':
-                ak = t.get('descriptor') or 'Программа проверяется по алгоритму и результату на нескольких списках.'
             if isinstance(ak, str):
                 try:
                     ak = json.loads(ak)

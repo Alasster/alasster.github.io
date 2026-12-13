@@ -12,7 +12,7 @@ import uuid
 
 GEN = Path(__file__).parent / 'generator'
 sys.path.insert(0, str(GEN))
-from sorting_python import SortingRunner, grade_sorting, sorting_task
+from sorting_python import grade_sorting, sorting_task
 from evaluator import evaluate_answer
 from import_q2_soch import import_bank
 
@@ -39,64 +39,56 @@ class SortingTests(unittest.TestCase):
         task = sorting_task(variant)
         return evaluate_answer('python_code', code, task['answer_key'], 4)
 
-    def test_both_algorithms_and_renamed_variables(self):
-        for code, variant in ((BUBBLE, '1'), (SELECTION, '2')):
-            self.assertEqual(self.grade(code, variant), (4., True))
-        self.assertEqual(SortingRunner().run(BUBBLE)['output'], '[1, 2, 3, 6, 7, 9]')
-        self.assertEqual(SortingRunner().run(SELECTION)['output'], '[1, 2, 4, 5, 7, 8]')
+    def test_complete_programs_and_len_alias(self):
+        self.assertEqual(self.grade(BUBBLE, '1'), (4., True))
+        self.assertEqual(self.grade(SELECTION, '2'), (4., True))
+        code = BUBBLE.replace('for row', 'n = len(a)\nfor row', 1).replace('len(a) - 1', 'n - 1').replace('len(a) - row - 1', 'n - 1 - row')
+        self.assertEqual(self.grade(code, '1'), (4., True))
 
-    def test_while_and_temporary_exchange(self):
-        bubble = '''a = [7, 3, 9, 2, 6, 1]
-i = 0
-while i < len(a) - 1:
-    j = 0
-    while j < len(a) - i - 1:
-        if a[j] > a[j+1]:
-            temp = a[j]
-            a[j] = a[j+1]
-            a[j+1] = temp
-        j += 1
-    i += 1
-print(a)
-'''
-        self.assertEqual(self.grade(bubble, '1'), (4., True))
+    def test_independent_partial_credit_despite_other_errors(self):
+        swap = 'a[j], a[j+1] = a[j+1], a[j]'
+        self.assertEqual(self.grade(swap, '1'), (1., True))
+        self.assertEqual(self.grade('this is invalid syntax\n' + swap, '1'), (1., True))
+        self.assertEqual(self.grade('print(unknown_name)\n' + swap, '1'), (1., True))
+        self.assertEqual(self.grade(BUBBLE.replace('print(a)', ''), '1'), (4., True))
+        self.assertEqual(self.grade('print([1, 2, 3, 6, 7, 9])', '1'), (0., True))
+
+    def test_comments_and_strings_are_not_code(self):
+        swap = 'a[j], a[j+1] = a[j+1], a[j]'
+        for code in ('# ' + swap, repr(swap), '"""\n' + swap + '\n"""', 'bad syntax\n"""\n' + swap + '\n"""'):
+            with self.subTest(code=code):
+                self.assertEqual(self.grade(code, '1'), (0., True))
+
+    def test_wrong_exchange_and_renamed_temporary_exchange(self):
+        self.assertEqual(self.grade('a[j],a[j+1]=a[j],a[j+1]', '1'), (0., True))
+        self.assertEqual(self.grade('temp=b[k]\nb[k]=b[k+1]\nb[k+1]=temp', '1'), (1., True))
+        self.assertEqual(self.grade('b[k+1],b[k]=b[k],b[k+1]', '1'), (1., True))
         selection = SELECTION.replace('    a[position], a[least] = a[least], a[position]',
             '    temp = a[position]\n    a[position] = a[least]\n    a[least] = temp')
         self.assertEqual(self.grade(selection, '2'), (4., True))
 
-    def test_optimized_bubble(self):
-        code = BUBBLE.replace('    for col', '    changed = False\n    for col').replace(
-            '            a[col], a[col + 1] = a[col + 1], a[col]',
-            '            a[col], a[col + 1] = a[col + 1], a[col]\n            changed = True\n    if not changed:\n        break')
-        self.assertEqual(self.grade(code, '1'), (4., True))
+    def test_arbitrary_reusable_fragments_and_literal_points(self):
+        key = {'version':2, 'rubric':[
+            {'label':'double', 'code':'result = value * 2', 'points':1.5},
+            {'label':'print', 'code':'print(result)', 'points':.5}]}
+        self.assertEqual(evaluate_answer('python_code','answer = number * 2\nprint(answer)',key,2), (2.,True))
+        self.assertEqual(evaluate_answer('python_code','answer = number * 3',key,2), (0.,True))
+        self.assertEqual(evaluate_answer('python_code','print(answer)',key,2), (.5,True))
+        self.assertEqual(evaluate_answer('python_code','answer = number * 2\nprint(answer)',key,1), (1.,True))
+        self.assertEqual(self.grade({'score':4}, '1'), (0., True))
 
-    def test_partial_scores_and_wrong_algorithm(self):
-        self.assertEqual(self.grade(BUBBLE.replace('print(a)', ''), '1'), (3., True))
-        self.assertLess(self.grade(BUBBLE, '2')[0], 4)
-        self.assertLess(self.grade(SELECTION, '1')[0], 4)
-        self.assertEqual(self.grade('print([1, 2, 3, 6, 7, 9])', '1'), (0., True))
-        self.assertEqual(self.grade(BUBBLE.replace('len(a) - row - 1', '0'), '1'), (0., True))
-
-    def test_no_client_score_is_accepted(self):
-        self.assertEqual(self.grade({'score': 4, 'output': '[1, 2, 3, 6, 7, 9]'}, '1'), (0., True))
-        self.assertEqual(evaluate_answer('python_code', BUBBLE, sorting_task('1')['answer_key'], 8), (8., True))
-
-    def test_errors_are_bounded_and_do_not_access_host_python(self):
-        programs = ['import os', 'open("secrets")', '__import__("os")',
-                    'a = [2, 1]\na.sort()\nprint(a)', 'a = sorted([2, 1])',
-                    'print((1).__class__)', 'while True:\n    pass',
-                    'a = [1]\nprint(a[10])', 'a = [1]\nprint(1 // 0)',
-                    'print(range(100000000000))', 'a = [1]\nb = [a, a]',
-                    'a = [1]\nfor i in range(5)\n    print(i)']
+    def test_grading_never_executes_code(self):
+        key = {'version':2, 'rubric':[{'label':'loop', 'code':'while True:', 'points':1}]}
         started = time.monotonic()
-        for code in programs:
-            with self.subTest(code=code):
-                self.assertIsNotNone(SortingRunner().run(code)['error'])
-        self.assertLess(time.monotonic() - started, 2)
+        self.assertEqual(evaluate_answer('python_code','while True:\n    pass',key,1), (1.,True))
+        self.assertEqual(self.grade('import os\nopen("DO_NOT_CREATE","w")', '1'), (0.,True))
+        self.assertFalse(Path('DO_NOT_CREATE').exists())
+        self.assertLess(time.monotonic() - started, 1)
 
-    def test_supported_print_and_no_output(self):
-        self.assertEqual(self.grade(BUBBLE.replace('print(a)', 'print(*a)'), '1'), (4., True))
-        self.assertEqual(SortingRunner().run('a = [3, 2, 1]'), {'output': '', 'error': None})
+    def test_legacy_keys_and_bad_teacher_configuration(self):
+        self.assertEqual(grade_sorting(BUBBLE, {'algorithm':'bubble','initial':[3,2,1],'version':1}), (4.,True))
+        for key in ({'version':2,'rubric':[]}, {'version':2,'rubric':[{'code':'invalid ???','points':1}]}):
+            self.assertEqual(grade_sorting(BUBBLE,key), (0.,False))
 
     def test_upgrade_appends_exactly_one_task_per_variant(self):
         db = sqlite3.connect(':memory:')
@@ -149,7 +141,7 @@ class SortingRunRouteTests(unittest.IsolatedAsyncioTestCase):
         app = FastAPI()
         ns = dict(app=app, Depends=Depends, HTTPException=HTTPException, SaveAnswerRequest=SaveAnswerRequest,
                   get_current_student_attempt=current_attempt, attempt_deadline_expired=lambda a: a.get('expired', False),
-                  get_db=get_db, tasks_for_attempt=get_tasks, SortingRunner=SortingRunner, asyncio=asyncio)
+                  get_db=get_db, tasks_for_attempt=get_tasks, asyncio=asyncio)
         tree = ast.parse((GEN / 'server.py').read_text(encoding='utf-8'))
         route = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'student_run_python')
         exec(compile(ast.Module(body=[route], type_ignores=[]), 'route', 'exec'), ns)
@@ -157,7 +149,7 @@ class SortingRunRouteTests(unittest.IsolatedAsyncioTestCase):
             payload = dict(task_id='1', answer=BUBBLE, version=0)
             response = await client.post('/api/student/python/run', json=payload)
             self.assertEqual(response.status_code, 200)
-            self.assertEqual(set(response.json()), {'ok', 'output', 'error'})
+            self.assertEqual(set(response.json()), {'ok', 'engine'})
             self.assertTrue(response.json()['ok'])
             for bad_id in ('2', 'unknown'):
                 self.assertEqual((await client.post('/api/student/python/run', json={**payload, 'task_id': bad_id})).status_code, 404)

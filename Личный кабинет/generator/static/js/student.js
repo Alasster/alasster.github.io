@@ -812,6 +812,7 @@ function renderTasks() {
       inputHtml = `<div class="exam-python" data-python-task="${escapeHtml(t.id)}">
         <label for="python-source-${escapeHtml(t.id)}" class="form-label">Ваш код Python</label>
         <textarea id="python-source-${escapeHtml(t.id)}" class="exam-python-source" rows="12" maxlength="12000" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" oninput="saveAnswer('${t.id}',this.value)" onkeydown="handlePythonTab(event)">${escapeHtml(source)}</textarea>
+        <details style="margin-top:.7rem"><summary>Ввод для input()</summary><textarea id="python-stdin-${escapeHtml(t.id)}" class="form-control" rows="3" aria-label="Ввод программы" placeholder="Каждый ответ — с новой строки" oninput="savePythonStdin('${t.id}',this.value)">${escapeHtml(loadPythonStdin(t.id))}</textarea></details>
         <div class="exam-python-actions">
           <button type="button" class="btn btn-primary btn-sm" id="python-run-${escapeHtml(t.id)}" onclick="runExamPython('${t.id}')">▶ Запустить</button>
           <button type="button" class="btn btn-secondary btn-sm" id="python-stop-${escapeHtml(t.id)}" onclick="stopExamPython('${t.id}')" disabled>Остановить</button>
@@ -1227,6 +1228,16 @@ function renderTasks() {
 // Обработчики изменений ответов
 const examPythonRuns = new Map();
 
+function loadPythonStdin(taskId) {
+  try { return localStorage.getItem(`bagalau_stdin_${currentAttempt?.attempt_id || launchId}_${taskId}`) || ''; }
+  catch (_) { return ''; }
+}
+
+function savePythonStdin(taskId, value) {
+  try { localStorage.setItem(`bagalau_stdin_${currentAttempt?.attempt_id || launchId}_${taskId}`, value); }
+  catch (_) {}
+}
+
 function handlePythonTab(event) {
   if (event.key !== 'Tab' || event.shiftKey) return;
   event.preventDefault();
@@ -1250,7 +1261,6 @@ async function runExamPython(taskId) {
   saveAnswer(taskId, source);
   const controller = new AbortController();
   examPythonRuns.set(taskId, controller);
-  const timeout = setTimeout(() => controller.abort(), 15000);
   run.disabled = true;
   stop.disabled = false;
   output.textContent = 'Выполнение…';
@@ -1262,12 +1272,15 @@ async function runExamPython(taskId) {
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || 'Не удалось запустить программу');
-    output.textContent = [result.output, result.error].filter(Boolean).join('\n') || 'Программа завершена без вывода. Добавьте print(a).';
-    if (editor.value !== source) output.textContent += '\nКод изменён после запуска — запустите новую версию.';
+    if (controller.signal.aborted) return;
+    const executed = await AssessmentPython.run(source, {
+      signal: controller.signal, stdin: document.getElementById(`python-stdin-${taskId}`)?.value || '',
+      onState: text => { output.textContent = text; }, onOutput: text => { output.textContent = text; }
+    });
+    output.textContent = executed.error || executed.output || '';
   } catch (error) {
-    output.textContent = error.name === 'AbortError' ? 'Выполнение остановлено или истекло время ожидания.' : error.message;
+    output.textContent = AssessmentPython.errorLine({message: error.name === 'AbortError' ? 'Выполнение остановлено' : error.message});
   } finally {
-    clearTimeout(timeout);
     examPythonRuns.delete(taskId);
     run.disabled = false;
     stop.disabled = true;

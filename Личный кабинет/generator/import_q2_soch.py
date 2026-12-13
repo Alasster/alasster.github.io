@@ -4,13 +4,37 @@ from datetime import datetime, timezone
 
 from materials.soch_10emn_q2 import build_bank
 from sorting_python import sorting_task
+from python_fragments import rubric_config
+
+
+def upgrade_fragment_rubrics(db, test_id):
+    import json
+    updates = []
+    rows = db.execute("SELECT id,question_text,answer_key_json,descriptor,comment_explanation FROM tasks WHERE test_id=? AND question_type='python_code'", (test_id,)).fetchall()
+    old_restriction = '\nИспользуйте циклы for или while, if, индексы и обмен элементов. Пишите алгоритм прямо под списком, без функций и import. Готовые sort(), sorted() и min() запрещены.'
+    for task_id, question, raw_key, descriptor, explanation in rows:
+        key = json.loads(raw_key or '{}')
+        if not isinstance(key, dict) or key.get('version') == 2 or 'rubric' in key:
+            continue
+        revised = rubric_config(key)
+        if not revised:
+            continue
+        question = question.split('\n\nКритерии (4 балла):', 1)[0].replace(old_restriction, '')
+        if descriptor and descriptor.startswith(('Повторные проходы — 1 балл;', 'Последовательная обработка неотсортированной части — 1 балл;')):
+            descriptor = ''
+        if explanation == 'Автопроверка выполняет программу на нескольких списках и проверяет действия выбранного алгоритма.':
+            explanation = ''
+        updates.append((json.dumps(revised, ensure_ascii=False), question, descriptor, explanation, task_id, raw_key))
+    if updates:
+        db.executemany('UPDATE tasks SET answer_key_json=?,question_text=?,descriptor=?,comment_explanation=? WHERE id=? AND answer_key_json=?', updates)
+    return len(updates)
 
 
 def bank_status(db, teacher_id):
     test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:soch:q2:2026:{teacher_id}:10emn'))
-    rows = db.execute("SELECT variant,COUNT(*),SUM(max_score),SUM(CASE WHEN question_type='python_code' THEN 1 ELSE 0 END) FROM tasks WHERE test_id=? GROUP BY variant", (test_id,)).fetchall()
-    return {str(variant): dict(task_count=count, max_score=score, python_tasks=python_count)
-            for variant, count, score, python_count in rows}
+    rows = db.execute("SELECT variant,COUNT(*),SUM(max_score),SUM(CASE WHEN question_type='python_code' THEN 1 ELSE 0 END),SUM(CASE WHEN question_type='python_code' AND json_extract(answer_key_json,'$.version')=2 THEN 1 ELSE 0 END) FROM tasks WHERE test_id=? GROUP BY variant", (test_id,)).fetchall()
+    return {str(variant): dict(task_count=count, max_score=score, python_tasks=python_count, fragment_tasks=fragments)
+            for variant, count, score, python_count, fragments in rows}
 
 
 def upgrade_sorting_tasks(db, test_id, teacher_id, now):
@@ -55,6 +79,9 @@ def import_bank(db, teacher_id):
         db.execute('BEGIN IMMEDIATE')
         if db.execute('SELECT id FROM tests WHERE id=?', (test_id,)).fetchone():
             upgrades = upgrade_sorting_tasks(db, test_id, teacher_id, now)
+            converted = upgrade_fragment_rubrics(db, test_id)
+            if converted:
+                upgrades.append((test_id, f'updated {converted} private fragment rubrics'))
             db.commit()
             return upgrades  # Preserve all later teacher edits, including the title.
         if not db.execute('SELECT id FROM teachers WHERE id=?', (teacher_id,)).fetchone():

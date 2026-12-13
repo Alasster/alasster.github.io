@@ -37,7 +37,7 @@ def evaluate_answer(
 
     if task_type == 'python_code':
         score, graded = grade_sorting(student_answer, answer_key)
-        return round(score * float(max_score) / 4, 2), graded
+        return round(min(score, max(0.0, float(max_score))), 2), graded
 
     if task_type == 'adjacency_matrix':
         return score_matrix(student_answer, answer_key, max_score), True
