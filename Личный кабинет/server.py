@@ -1755,6 +1755,7 @@ async def startup() -> None:
     try:
         imported = await asyncio.to_thread(generator_server.import_owner_banks, SUPERADMIN_EMAIL)
         app.state.q2_sor_ready = imported is not None
+        app.state.q2_soch_status = getattr(generator_server.import_owner_banks, 'last_soch_status', None)
         LOGGER.info("Q2 SOR material migration: %s", imported)
     except Exception as exc:
         app.state.q2_material_import_error = type(exc).__name__
@@ -4580,7 +4581,8 @@ def generator_compatible_health():
     return {"ok": True, "q2_sor_ready": getattr(app.state, "q2_sor_ready", False),
             "q2_material_import_error": getattr(app.state, "q2_material_import_error", None),
             "q2_material_import_module": getattr(app.state, "q2_material_import_module", None),
-            "materials_version": "20261213-soch-package"}
+            "soch_10emn_q2": getattr(app.state, "q2_soch_status", None),
+            "materials_version": "20261213-python-sorting-v1"}
 
 
 

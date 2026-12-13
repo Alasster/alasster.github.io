@@ -17,7 +17,7 @@ from pathlib import Path
 
 # The cabinet removes generator/ from sys.path after loading its server.
 # Resolve this dependency during bootstrap, before that temporary path is removed.
-from import_q2_soch import import_bank as import_quarter_bank
+from import_q2_soch import import_bank as import_quarter_bank, bank_status as quarter_bank_status
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
@@ -216,7 +216,9 @@ def import_owner_banks(owner_username):
         if owner is None:
             return None  # Never create an account or assign materials to another user.
         results = import_quarter_bank(db, owner[0])
-        return results + import_banks(db, owner[0], once=True)
+        results += import_banks(db, owner[0], once=True)
+        import_owner_banks.last_soch_status = quarter_bank_status(db, owner[0])
+        return results
     finally:
         db.close()
 

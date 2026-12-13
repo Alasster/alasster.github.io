@@ -2,6 +2,7 @@ import json
 from logic_materials import score_logic
 from graph_materials import score_matrix
 import math
+from sorting_python import grade_sorting
 from typing import Tuple, Any, Optional, List, Dict
 
 def normalize_text(text: str) -> str:
@@ -33,6 +34,10 @@ def evaluate_answer(
     """
     if student_answer is None or student_answer == "":
         return 0.0, True
+
+    if task_type == 'python_code':
+        score, graded = grade_sorting(student_answer, answer_key)
+        return round(score * float(max_score) / 4, 2), graded
 
     if task_type == 'adjacency_matrix':
         return score_matrix(student_answer, answer_key, max_score), True

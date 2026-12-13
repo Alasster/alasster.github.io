@@ -794,6 +794,7 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 
 // 10 типов заданий в редакторе учителя
 const TASK_TYPES = {
+  python_code: "Python: код с запуском и автопроверкой",
   truth_table: "Таблица истинности",
   adjacency_matrix: "Матрица смежности графа",
   logic_circuit: "Построение логической схемы",
@@ -823,7 +824,9 @@ function renderTaskEditorForm() {
   let typeSpecificHtml = "";
 
   // 1 & 2. Single & Multi Choice
-  if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
+  if (t.question_type === "python_code") {
+    typeSpecificHtml = PythonTaskUI.editor(t, escapeHtml);
+  } else if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
     typeSpecificHtml = LogicTasks.keyView(t);
   } else if (t.question_type === "single_choice" || t.question_type === "multi_choice") {
     const isMulti = t.question_type === "multi_choice";
@@ -1210,7 +1213,9 @@ function changeTaskType(newType) {
   if (!activeTask) return;
   activeTask.question_type = newType;
 
-  if (newType === "truth_table" || newType === "logic_circuit" || newType === "adjacency_matrix") {
+  if (newType === "python_code") {
+    Object.assign(activeTask, PythonTaskUI.defaults(activeTask.variant));
+  } else if (newType === "truth_table" || newType === "logic_circuit" || newType === "adjacency_matrix") {
     Object.assign(activeTask, LogicTasks.defaults(newType));
   } else if (newType === "true_false") {
     activeTask.options = ["Верно", "Неверно"];
@@ -1631,20 +1636,28 @@ function setPreviewGroupClass(taskId, item, cat) {
   renderStudentPreviewContent();
 }
 
-function evaluatePreviewAnswers() {
+async function evaluatePreviewAnswers() {
   previewEvaluationResult = {};
   const tasks = (activeTest.tasks || []).filter(t => {
     const v = String(t.variant || "1");
     return v === "all" || v === "1,2" || v === previewVariant;
   });
 
+  const pythonScores = {};
+  try {
+    await Promise.all(tasks.filter(t => t.question_type === 'python_code').map(async t => {
+      pythonScores[t.id] = (await PythonTaskUI.checkPreview(t)).score;
+    }));
+  } catch (error) { alert(error.message); return; }
   tasks.forEach(t => {
     const ans = previewStudentAnswers[t.id];
     const maxSc = parseFloat(t.max_score || 1.0);
     const key = t.answer_key;
     let earned = 0.0;
 
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
+    if (t.question_type === 'python_code') {
+      earned = pythonScores[t.id] || 0;
+    } else if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       earned = LogicTasks.score(t, ans);
     } else if (t.question_type === "single_choice" || t.question_type === "dropdown") {
       if (ans && String(ans).trim() === String(key).trim()) earned = maxSc;
@@ -1783,7 +1796,9 @@ function renderStudentPreviewContent() {
     let inputHtml = "";
 
     // 1. Single Choice
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
+    if (t.question_type === 'python_code') {
+      inputHtml = PythonTaskUI.preview(t, saved, escapeHtml);
+    } else if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => { previewStudentAnswers[t.id] = value; }, "legacy-preview");
     } else if (t.question_type === "single_choice") {
       inputHtml = `<div class="options-list">`;
@@ -2542,6 +2557,9 @@ function formatDuration(startedAt, submittedAt) {
 }
 
 function formatQuestionReviewHtml(t, ans, isPrint = false) {
+  if (t.question_type === 'python_code') {
+    return `<p>${escapeHtml(t.descriptor || '')}</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#f8faff;border-radius:12px">${escapeHtml(ans?.answer_parsed || 'Нет ответа')}</pre>`;
+  }
   const qType = t.question_type;
   const studentAns = ans?.answer_parsed;
   const correctKey = t.answer_key;

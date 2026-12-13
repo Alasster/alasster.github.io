@@ -807,7 +807,19 @@ function renderTasks() {
     let inputHtml = "";
 
     // 1. Один выбор
-    if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
+    if (t.question_type === "python_code") {
+      const source = typeof saved === 'string' ? saved : (t.options?.[0] || '');
+      inputHtml = `<div class="exam-python" data-python-task="${escapeHtml(t.id)}">
+        <label for="python-source-${escapeHtml(t.id)}" class="form-label">Ваш код Python</label>
+        <textarea id="python-source-${escapeHtml(t.id)}" class="exam-python-source" rows="12" maxlength="12000" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" oninput="saveAnswer('${t.id}',this.value)" onkeydown="handlePythonTab(event)">${escapeHtml(source)}</textarea>
+        <div class="exam-python-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="python-run-${escapeHtml(t.id)}" onclick="runExamPython('${t.id}')">▶ Запустить</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="python-stop-${escapeHtml(t.id)}" onclick="stopExamPython('${t.id}')" disabled>Остановить</button>
+          <span>Автопроверка — при сдаче работы</span>
+        </div>
+        <pre id="python-output-${escapeHtml(t.id)}" class="exam-python-output" role="status" aria-live="polite">Здесь появится вывод программы.</pre>
+      </div>`;
+    } else if (t.question_type === "truth_table" || t.question_type === "logic_circuit" || t.question_type === "adjacency_matrix") {
       inputHtml = LogicTasks.render(t, saved, value => saveAnswer(t.id, value));
     } else if (t.question_type === "single_choice") {
       inputHtml = `<div class="options-list">`;
@@ -1213,6 +1225,55 @@ function renderTasks() {
 }
 
 // Обработчики изменений ответов
+const examPythonRuns = new Map();
+
+function handlePythonTab(event) {
+  if (event.key !== 'Tab' || event.shiftKey) return;
+  event.preventDefault();
+  const input = event.target;
+  input.setRangeText('    ', input.selectionStart, input.selectionEnd, 'end');
+  input.dispatchEvent(new Event('input', {bubbles: true}));
+}
+
+function stopExamPython(taskId) {
+  examPythonRuns.get(taskId)?.abort();
+}
+
+async function runExamPython(taskId) {
+  if (examPythonRuns.has(taskId)) return;
+  const editor = document.getElementById(`python-source-${taskId}`);
+  const output = document.getElementById(`python-output-${taskId}`);
+  const run = document.getElementById(`python-run-${taskId}`);
+  const stop = document.getElementById(`python-stop-${taskId}`);
+  if (!editor || !output || !run || !stop) return;
+  const source = editor.value;
+  saveAnswer(taskId, source);
+  const controller = new AbortController();
+  examPythonRuns.set(taskId, controller);
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  run.disabled = true;
+  stop.disabled = false;
+  output.textContent = 'Выполнение…';
+  try {
+    const response = await fetch('/api/student/python/run', {
+      method: 'POST', signal: controller.signal,
+      headers: {'Content-Type': 'application/json', 'X-Attempt-Token': getStudentToken()},
+      body: JSON.stringify({task_id: taskId, answer: source, version: 0})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || 'Не удалось запустить программу');
+    output.textContent = [result.output, result.error].filter(Boolean).join('\n') || 'Программа завершена без вывода. Добавьте print(a).';
+    if (editor.value !== source) output.textContent += '\nКод изменён после запуска — запустите новую версию.';
+  } catch (error) {
+    output.textContent = error.name === 'AbortError' ? 'Выполнение остановлено или истекло время ожидания.' : error.message;
+  } finally {
+    clearTimeout(timeout);
+    examPythonRuns.delete(taskId);
+    run.disabled = false;
+    stop.disabled = true;
+  }
+}
+
 function handleAnswerChange(taskId, value, type, optIdx = null) {
   if (type === "single") {
     document.querySelectorAll(`[id^="opt-label-${taskId}-"]`).forEach(l => l.classList.remove("selected"));
@@ -2486,6 +2547,9 @@ function isEmptyPublishedAnswer(val) {
 }
 
 function renderStructuredAnswerHtml(value, questionType, isCorrectKey = false, referenceCorrect = null) {
+  if (questionType === 'python_code' && typeof value === 'string' && value) {
+    return `<pre class="question-code"><code>${highlightQuestionCode(value)}</code></pre>`;
+  }
   if (isEmptyPublishedAnswer(value)) {
     return `<span class="res-empty-text">Нет ответа</span>`;
   }

@@ -3,6 +3,46 @@ import uuid
 from datetime import datetime, timezone
 
 from materials.soch_10emn_q2 import build_bank
+from sorting_python import sorting_task
+
+
+def bank_status(db, teacher_id):
+    test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:soch:q2:2026:{teacher_id}:10emn'))
+    rows = db.execute("SELECT variant,COUNT(*),SUM(max_score),SUM(CASE WHEN question_type='python_code' THEN 1 ELSE 0 END) FROM tasks WHERE test_id=? GROUP BY variant", (test_id,)).fetchall()
+    return {str(variant): dict(task_count=count, max_score=score, python_tasks=python_count)
+            for variant, count, score, python_count in rows}
+
+
+def upgrade_sorting_tasks(db, test_id, teacher_id, now):
+    """Append only to the teacher's 16-card variants; never replace their cards."""
+    from import_q2_sor import _task_record
+    marker = 'soch-q2-10emn-python-v1'
+    db.execute('CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))')
+    if db.execute('SELECT name FROM authored_material_imports WHERE name=? AND teacher_id=?', (marker, teacher_id)).fetchone():
+        return []
+    rows = db.execute('SELECT id, variant, order_index, question_type FROM tasks WHERE test_id=?', (test_id,)).fetchall()
+    records = []
+    ready = 0
+    for variant in ('1', '2'):
+        current = [r for r in rows if str(r[1]) == variant]
+        if any(r[3] == 'python_code' for r in current):
+            ready += 1
+            continue
+        if len(current) != 16:
+            continue
+        task = sorting_task(variant)
+        task['order_index'] = max(r[2] for r in current) + 1
+        task_id = str(uuid.uuid5(uuid.UUID(test_id), 'python-sorting-' + variant))
+        records.append(_task_record(test_id, task, now, task_id))
+        ready += 1
+    if records:
+        columns = list(records[0])
+        db.executemany(f'INSERT INTO tasks ({", ".join(columns)}) VALUES ({", ".join("?" for _ in columns)})',
+                       [tuple(record[c] for c in columns) for record in records])
+        db.execute('UPDATE tests SET updated_at=? WHERE id=?', (now, test_id))
+    if ready == 2:
+        db.execute('INSERT INTO authored_material_imports (name,teacher_id,created_at) VALUES (?,?,?)', (marker, teacher_id, now))
+    return [(test_id, f'added {len(records)} Python sorting tasks')] if records else []
 
 
 def import_bank(db, teacher_id):
@@ -14,8 +54,9 @@ def import_bank(db, teacher_id):
     try:
         db.execute('BEGIN IMMEDIATE')
         if db.execute('SELECT id FROM tests WHERE id=?', (test_id,)).fetchone():
+            upgrades = upgrade_sorting_tasks(db, test_id, teacher_id, now)
             db.commit()
-            return []  # Preserve all later teacher edits, including the title.
+            return upgrades  # Preserve all later teacher edits, including the title.
         if not db.execute('SELECT id FROM teachers WHERE id=?', (teacher_id,)).fetchone():
             raise ValueError('An existing teacher is required')
         fields = ('title', 'exam_type', 'subject', 'grade_level', 'quarter', 'variant',

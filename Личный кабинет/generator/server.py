@@ -41,9 +41,10 @@ from models import (
     StudentJoinRequest, StudentChangeVariantRequest, StudentTabEventRequest, SaveAnswerRequest, BatchSaveAnswersRequest, StudentSubmitRequest,
     TeacherActionStudentRequest, GradeSingleAnswerRequest, RosterImportRequest,
     StudentTaskView, CreateLessonPageRequest, DeleteLessonPageRequest, CreateBackupRequest,
-    StudentResultsVisibilityRequest
+    StudentResultsVisibilityRequest, PythonPreviewRequest
 )
 from evaluator import evaluate_answer
+from sorting_python import SortingRunner
 from export import generate_excel_report, generate_csv_report
 from backup import create_backup, restore_backup, list_backups, delete_backup
 
@@ -2301,6 +2302,39 @@ async def validate_attempt_tasks(db, attempt: dict, task_ids) -> None:
         raise HTTPException(status_code=400, detail="Задание не принадлежит варианту этой попытки")
 
 
+@app.post('/api/teacher/python/check')
+async def teacher_check_python(req: PythonPreviewRequest, teacher: dict = Depends(get_current_teacher)):
+    if req.task.question_type != 'python_code':
+        raise HTTPException(status_code=400, detail='Нужен тип задания Python')
+    def check():
+        report = SortingRunner().run(req.code)
+        score, graded = evaluate_answer('python_code', req.code, req.task.answer_key, req.task.max_score)
+        return {**report, 'score': score, 'is_graded': graded}
+    return await asyncio.to_thread(check)
+
+
+@app.post("/api/student/python/run")
+async def student_run_python(req: SaveAnswerRequest, attempt: dict = Depends(get_current_student_attempt)):
+    if attempt['status'] != 'in_progress' or attempt_deadline_expired(attempt):
+        raise HTTPException(status_code=403, detail='Запуск доступен только во время выполнения работы')
+    if not isinstance(req.answer, str) or len(req.answer) > 12000:
+        raise HTTPException(status_code=400, detail='Код должен содержать не больше 12 000 символов')
+    async with get_db() as db:
+        row = await (await db.execute('SELECT snapshot_tasks_json FROM launches WHERE id=?', (attempt['launch_id'],))).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail='Работа не найдена')
+        tasks = await tasks_for_attempt(db, attempt['id'], row['snapshot_tasks_json'])
+    variant = str(attempt.get('variant') or '1')
+    task = next((t for t in tasks if str(t['id']) == req.task_id
+                 and str(t.get('variant') or '1') in (variant, 'all', '1,2')
+                 and t.get('question_type') == 'python_code'), None)
+    if task is None:
+        raise HTTPException(status_code=404, detail='Задание не найдено')
+    # Preview has no hidden tests, keys or grades. Final grading reruns saved code.
+    report = await asyncio.to_thread(lambda: SortingRunner().run(req.answer))
+    return {'ok': report['error'] is None, **report}
+
+
 @app.post("/api/student/save")
 async def student_save_answer(req: SaveAnswerRequest, attempt: dict = Depends(get_current_student_attempt)):
     if attempt["status"] != "in_progress":
@@ -3027,6 +3061,8 @@ async def student_get_results(attempt: dict = Depends(get_current_student_attemp
 
         if pub_answers:
             ak = t.get("answer_key")
+            if t.get('question_type') == 'python_code':
+                ak = t.get('descriptor') or 'Программа проверяется по алгоритму и результату на нескольких списках.'
             if isinstance(ak, str):
                 try:
                     ak = json.loads(ak)

@@ -35,6 +35,11 @@ class TaskItem(BaseModel):
     variant: Optional[str] = "1"          # '1', '2' или 'all'
 
 # --- Student-Safe Task Model (NO KEYS, NO EXPLANATIONS) ---
+class PythonPreviewRequest(BaseModel):
+    task: TaskItem
+    code: str = Field(max_length=12000)
+
+
 class StudentTaskView(BaseModel):
     id: str
     order_index: int

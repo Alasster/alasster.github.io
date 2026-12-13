@@ -613,6 +613,28 @@ textarea.form-control {
 .question-code-number { color: #a34b16; }
 .question-code-comment { color: #637389; font-style: italic; }
 
+.exam-python-source {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 240px;
+  padding: 1rem;
+  border: 1px solid #dce3ee;
+  border-radius: 14px;
+  background: #f8faff;
+  color: #263449;
+  box-shadow: var(--shadow-in);
+  font: 15px/1.6 Consolas, 'Courier New', monospace;
+  tab-size: 4;
+  resize: vertical;
+  white-space: pre;
+  overflow: auto;
+}
+.exam-python-source:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
+.exam-python-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: .8rem 0; }
+.exam-python-actions span { color: var(--muted); font-size: .8rem; }
+.exam-python-output { padding: .9rem; min-height: 3rem; border: 1px solid #dce3ee; border-radius: 12px; background: #f8faff; color: #263449; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.6 Consolas, monospace; }
+
 .task-condition {
   font-size: 1.05rem;
   margin-bottom: 1.25rem;
