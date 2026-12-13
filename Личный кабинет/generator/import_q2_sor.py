@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
-IMPORT_NAME = 'sor-q2-2026-v4-graph-add'
+IMPORT_NAME = 'sor-q2-2026-v5-10ogn-options'
 
 
 def load_banks():
@@ -72,6 +72,8 @@ def import_banks(db, teacher_id=None, *, once=False):
             test_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'alasster:sor:q2:2026:{teacher_id}:{slug}'))
             exists = db.execute('SELECT id FROM tests WHERE id = ?', (test_id,)).fetchone()
             if exists:
+                if slug == '10ogn':
+                    _upgrade_10ogn_options(db, test_id, bank)
                 if once:
                     if slug == '11':
                         _upgrade_graph_tasks(db, test_id, bank, now)
@@ -130,6 +132,25 @@ def import_banks(db, teacher_id=None, *, once=False):
 
 def insert(db, table, record):
     db.execute(f'INSERT INTO {table} ({", ".join(record)}) VALUES ({", ".join("?" for _ in record)})', tuple(record.values()))
+
+
+def _upgrade_10ogn_options(db, test_id, bank):
+    """Append a distractor only to unchanged authored choices; preserve all keys."""
+    for task in bank['tasks']:
+        if task['question_type'] not in ('single_choice', 'multi_choice', 'dropdown'):
+            continue
+        options = task['options']
+        if len(options) != 5:
+            continue
+        rows = db.execute(
+            'SELECT id, options_json, answer_key_json FROM tasks WHERE test_id=? AND variant=? AND question_type=? AND question_text=?',
+            (test_id, task['variant'], task['question_type'], task['question_text']),
+        ).fetchall()
+        for task_id, stored_options, stored_key in rows:
+            if json.loads(stored_options) != options[:-1] or json.loads(stored_key) != task['answer_key']:
+                continue
+            db.execute('UPDATE tasks SET options_json=? WHERE id=? AND options_json=? AND answer_key_json=?',
+                       (json.dumps(options, ensure_ascii=False), task_id, stored_options, stored_key))
 
 
 def _upgrade_graph_tasks(db, test_id, bank, now):
