@@ -197,7 +197,9 @@ def import_owner_banks(owner_username):
             owner = db.execute("SELECT id FROM teachers WHERE id NOT LIKE 'cabinet_%' ORDER BY created_at, id LIMIT 1").fetchone()
         if owner is None:
             return None  # Never create an account or assign materials to another user.
-        return import_banks(db, owner[0], once=True)
+        results = import_banks(db, owner[0], once=True)
+        from import_q2_soch import import_bank
+        return results + import_bank(db, owner[0])
     finally:
         db.close()
 
