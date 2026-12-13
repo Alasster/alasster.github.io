@@ -193,6 +193,8 @@ class Matcher:
         if self.remaining < 0:
             raise ValueError('fragment comparison limit')
         if isinstance(pattern, ast.Name) and isinstance(actual, ast.Name):
+            if pattern.id == '_':
+                return True
             if pattern.id in names:
                 return names[pattern.id] == actual.id
             if actual.id in names.values():
@@ -255,8 +257,23 @@ def analyze_fragments(source, config):
         trees = program_trees(source)
         if sum(sum(1 for _ in ast.walk(t)) for t in trees) > 15000:
             return result
-        aliases = aliases_for(trees)
-        trees = [Normalize(aliases).visit(copy.deepcopy(t)) for t in trees]
+        raw_trees = trees
+        aliases = aliases_for(raw_trees)
+        normalized_trees = [Normalize(aliases).visit(copy.deepcopy(t)) for t in raw_trees]
+        trees = normalized_trees + raw_trees
+        reference = config.get('reference_code') or ''
+        reference_aliases = {}
+        result['full_match'] = False
+        if isinstance(reference, str) and reference.strip() and len(reference) <= 12000:
+            try:
+                reference_tree = ast.parse(reference)
+                reference_aliases = aliases_for([reference_tree])
+                normalized_reference = Normalize(reference_aliases).visit(copy.deepcopy(reference_tree))
+                full_matcher = Matcher()
+                result['full_match'] = any(full_matcher.same(pattern, candidate, {})
+                    for pattern in (normalized_reference, reference_tree) for candidate in trees)
+            except (SyntaxError, ValueError, RecursionError):
+                pass
         matcher = Matcher()
         score = 0.0
         for index, rule in enumerate(config['rubric']):
@@ -273,10 +290,11 @@ def analyze_fragments(source, config):
             for code in variants:
                 if not isinstance(code, str) or not code.strip() or len(code) > 8000:
                     return result
-                pattern = Normalize().visit(parse_fragment(code))
-                candidate = matcher.find(pattern, trees)
-                if candidate is not None and found is None:
-                    found = candidate
+                original_pattern = parse_fragment(code)
+                for pattern in (Normalize(reference_aliases).visit(copy.deepcopy(original_pattern)), original_pattern):
+                    candidate = matcher.find(pattern, trees)
+                    if candidate is not None and found is None:
+                        found = candidate
             matched = found is not None
             if matched:
                 score += points

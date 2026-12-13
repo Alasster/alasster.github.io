@@ -8,10 +8,11 @@ window.PythonTaskUI = {
     const rows = (review?.criteria || []).map(row => `<div style="padding:.65rem .8rem;margin-top:.5rem;border:1px solid ${row.matched ? '#86cda6' : '#edb0b0'};border-radius:10px;background:${row.matched ? '#ecfdf5' : '#fff4f4'};color:#263449">
       <div style="display:flex;justify-content:space-between;gap:.6rem"><strong>${row.matched ? '✓' : '✕'} ${escape(row.label)}</strong><strong style="white-space:nowrap">${row.awarded} / ${row.points} б.</strong></div>
       <details style="margin-top:.35rem"><summary>Правильный фрагмент</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0 0">${escape(row.code)}</pre></details></div>`).join('');
-    return `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem .6rem;background:#f8faff;border-radius:12px">${code}</pre>${rows}`;
+    const full = task.answer_key?.reference_code?.trim() && review ? `<div style="margin-bottom:.6rem;color:${review.full_match ? '#15803d' : '#667085'}">${review.full_match ? '✓ Полный код соответствует эталону' : 'Полный код отличается от эталона'}</div>` : '';
+    return `${full}<pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem .6rem;background:#f8faff;border-radius:12px">${code}</pre>${rows}`;
   },
   defaults() {
-    return {options: [''], answer_key: {version: 2, rubric: [{label: '', code: '', points: 1}]},
+    return {options: [''], answer_key: {version: 2, reference_code: '', rubric: [{label: '', code: '', points: 1}]},
       max_score: 1, check_method: 'partial', categories: []};
   },
   rules() {
@@ -24,6 +25,9 @@ window.PythonTaskUI = {
     return `<div class="form-group">
       <label class="form-label">Начальный код для ученика:</label>
       <textarea class="form-control" aria-label="Начальный код для ученика" rows="3" maxlength="12000" spellcheck="false" style="font-family:Consolas,monospace" oninput="PythonTaskUI.updateStarter(this)">${escape(task.options?.[0] || '')}</textarea>
+      <label class="form-label" style="margin-top:1rem">Полный правильный код (только для учителя):</label>
+      <textarea class="form-control" aria-label="Полный правильный код" rows="10" maxlength="12000" spellcheck="false" style="font-family:Consolas,monospace" oninput="PythonTaskUI.updateReference(this.value)">${escape(task.answer_key?.reference_code || '')}</textarea>
+      <p style="margin:.5rem 0;color:var(--muted);font-size:.83rem"><code>_a</code>, <code>_n</code>, <code>_i</code> — переменные-шаблоны: ученик может назвать их иначе. Повторяйте один шаблон для одной переменной; одиночный <code>_</code> — любое имя.</p>
       <div style="margin:1rem 0 .65rem;font-weight:700">Фрагменты для автопроверки</div>
       ${rules.map((rule, index) => `<div class="neu-well python-rubric-row" style="margin-bottom:.8rem;padding:1rem">
         <label class="form-label">За что ставятся баллы:</label>
@@ -41,6 +45,7 @@ window.PythonTaskUI = {
     </div>`;
   },
   updateStarter(input) { activeTask.options = [input.value]; scheduleAutoSaveTask(); },
+  updateReference(code) { this.rules(); activeTask.answer_key.reference_code = code; scheduleAutoSaveTask(); },
   updateRule(index, field, value) {
     this.rules()[index][field] = field === 'points' ? Math.max(.1, Math.min(100, Number(value) || 1)) : value;
     if (field === 'points') { this.syncScore(); renderTaskEditorForm(); }

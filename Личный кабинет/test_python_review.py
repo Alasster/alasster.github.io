@@ -23,6 +23,31 @@ print(a)
 
 
 class PythonReviewTests(unittest.IsolatedAsyncioTestCase):
+    def test_teacher_n_fragments_and_reference_variable_placeholders(self):
+        key = sorting_task('1')['answer_key']
+        key['rubric'][0].update(code='for i in range(n - 1):',alternatives=[])
+        key['rubric'][1].update(code='for j in range(n - 1 - i):',alternatives=[])
+        self.assertEqual(analyze_fragments(SOURCE,key)['score'],4)
+        class Templates(ast.NodeTransformer):
+            def visit_Name(self,node):
+                if node.id not in ('len','range','print'): node.id = '_' + node.id
+                return node
+        reference = ast.unparse(Templates().visit(ast.parse(SOURCE)))
+        key['reference_code'] = reference
+        for rule in key['rubric']:
+            fragment = rule['code']
+            parsed = ast.parse(fragment+'\n    pass' if fragment.endswith(':') else fragment)
+            rule['code'] = ast.unparse(Templates().visit(parsed))
+            rule['alternatives'] = []
+        renamed = SOURCE.replace('a[','items[').replace('a =','items =').replace('len(a)','len(items)').replace('print(a)','print(items)')
+        renamed = renamed.replace('n =','size =').replace('n-1','size-1').replace('for i ', 'for row ').replace('-i)', '-row)').replace('for j ', 'for col ').replace('[j', '[col')
+        review = analyze_fragments(renamed,key)
+        self.assertEqual(review['score'],4)
+        self.assertTrue(review['full_match'])
+        inline = SOURCE.replace('n = len(a)\n','').replace('n-1','len(a)-1')
+        self.assertEqual(analyze_fragments(inline,key)['score'],4)
+        self.assertEqual(analyze_fragments('print(other)',{'rubric':[{'code':'print(_)','points':1}]} )['score'],1)
+
     def test_browser_shows_matching_parts_and_expected_fragments(self):
         from playwright.sync_api import sync_playwright
         task = sorting_task('1')
