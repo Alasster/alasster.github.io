@@ -4135,6 +4135,12 @@ body.lesson-page:is([class*="lesson-11-"], [data-lesson-id^="11-"]) code:not(.q2
   .q2-ref-row { grid-template-columns: 1fr; gap: 3px; }
 }
 
+@media (max-width: 1024px) {
+  .q2-split {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
 @media (max-width: 900px) {
   .q2-hero,
   .q2-split,
@@ -4149,7 +4155,7 @@ body.lesson-page:is([class*="lesson-11-"], [data-lesson-id^="11-"]) code:not(.q2
   .q2-case-body,
   .q2-summary-grid,
   .q2-match-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) !important;
   }
   .q2-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .q2-compare { grid-template-columns: 1fr; }
