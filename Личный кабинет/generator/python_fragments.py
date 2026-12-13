@@ -92,7 +92,7 @@ def program_trees(source):
                 break
             fragment = '\n'.join(lines[start:start + size])
             try:
-                trees.append(parse_fragment(fragment))
+                trees.append(ast.increment_lineno(parse_fragment(fragment), start))
             except (SyntaxError, ValueError):
                 continue
     return trees
@@ -164,8 +164,10 @@ def swaps_from_temporaries(tree):
             if (isinstance(temp, ast.Name) and isinstance(left, ast.Subscript) and isinstance(right, ast.Subscript)
                     and isinstance(third.value, ast.Name) and third.value.id == temp.id
                     and dump(first.value) == dump(left) and dump(second.value) == dump(right)):
-                yield ast.Assign(targets=[ast.Tuple(elts=[left, right], ctx=ast.Store())],
-                                 value=ast.Tuple(elts=[copy.deepcopy(right), copy.deepcopy(left)], ctx=ast.Load()))
+                swap = ast.Assign(targets=[ast.Tuple(elts=[left, right], ctx=ast.Store())],
+                                  value=ast.Tuple(elts=[copy.deepcopy(right), copy.deepcopy(left)], ctx=ast.Load()))
+                swap._fragment_lines = [getattr(n, 'lineno', 0) for n in (first, second, third)]
+                yield ast.copy_location(swap, first)
 
 
 def reversed_swap(node):
@@ -176,8 +178,10 @@ def reversed_swap(node):
         return None
     if dump(target.elts[0]) != dump(value.elts[1]) or dump(target.elts[1]) != dump(value.elts[0]):
         return None
-    return ast.Assign(targets=[ast.Tuple(elts=list(reversed(target.elts)), ctx=ast.Store())],
+    swap = ast.Assign(targets=[ast.Tuple(elts=list(reversed(target.elts)), ctx=ast.Store())],
                       value=ast.Tuple(elts=list(reversed(value.elts)), ctx=ast.Load()))
+    swap._fragment_lines = getattr(node, '_fragment_lines', [getattr(node, 'lineno', 0)])
+    return ast.copy_location(swap, node)
 
 
 class Matcher:
@@ -217,7 +221,7 @@ class Matcher:
             return len(pattern) == len(actual) and all(self.same(p, a, names) for p, a in zip(pattern, actual))
         return pattern == actual
 
-    def contains(self, fragment, trees):
+    def find(self, fragment, trees):
         expected = fragment.body
         for tree in trees:
             if len(expected) == 1:
@@ -225,50 +229,68 @@ class Matcher:
                 candidates += [reverse for node in candidates if (reverse := reversed_swap(node)) is not None]
                 for candidate in candidates:
                     if self.same(expected[0], candidate, {}):
-                        return True
+                        return candidate
             else:
                 for body in body_lists(tree):
                     for index in range(len(body) - len(expected) + 1):
                         if self.same(expected, body[index:index + len(expected)], {}):
-                            return True
-        return False
+                            return body[index:index + len(expected)]
+        return None
+
+    def contains(self, fragment, trees):
+        return self.find(fragment, trees) is not None
 
 
-def grade_fragments(source, config):
+def analyze_fragments(source, config):
+    result = {'score': 0.0, 'is_graded': False, 'criteria': []}
     if not isinstance(source, str):
-        return 0.0, True
+        result['is_graded'] = True
+        return result
     config = rubric_config(config)
     if not config or not config.get('rubric') or len(config['rubric']) > 32:
-        return 0.0, False
+        return result
     if len(source) > 12000:
-        return 0.0, False
+        return result
     try:
         trees = program_trees(source)
         if sum(sum(1 for _ in ast.walk(t)) for t in trees) > 15000:
-            return 0.0, False
+            return result
         aliases = aliases_for(trees)
         trees = [Normalize(aliases).visit(copy.deepcopy(t)) for t in trees]
         matcher = Matcher()
         score = 0.0
-        for rule in config['rubric']:
+        for index, rule in enumerate(config['rubric']):
             points = float(rule.get('points', 0))
             if not math.isfinite(points) or not 0 < points <= 100:
-                return 0.0, False
+                return result
             alternatives = rule.get('alternatives') or []
             if not isinstance(alternatives, list):
-                return 0.0, False
+                return result
             variants = [rule.get('code', '')] + alternatives
             if len(variants) > 12:
-                return 0.0, False
-            matched = False
+                return result
+            found = None
             for code in variants:
                 if not isinstance(code, str) or not code.strip() or len(code) > 8000:
-                    return 0.0, False
+                    return result
                 pattern = Normalize().visit(parse_fragment(code))
-                if matcher.contains(pattern, trees):
-                    matched = True
+                candidate = matcher.find(pattern, trees)
+                if candidate is not None and found is None:
+                    found = candidate
+            matched = found is not None
             if matched:
                 score += points
-        return round(score, 2), True
+            nodes = found if isinstance(found, list) else ([found] if matched else [])
+            lines = sorted({line for node in nodes for line in getattr(node, '_fragment_lines', [getattr(node, 'lineno', 0)])} - {0})
+            result['criteria'].append(dict(label=rule.get('label') or f'Фрагмент {index + 1}',
+                code=rule.get('code', ''), points=points, awarded=points if matched else 0,
+                matched=matched, lines=lines))
+        result.update(score=round(score, 2), is_graded=True)
+        return result
     except (SyntaxError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
-        return 0.0, False
+        return {'score': 0.0, 'is_graded': False, 'criteria': []}
+
+
+def grade_fragments(source, config):
+    result = analyze_fragments(source, config)
+    return result['score'], result['is_graded']

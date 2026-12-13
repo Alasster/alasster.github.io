@@ -1,5 +1,15 @@
 // Private fragment/point controls shared by both teacher interfaces.
 window.PythonTaskUI = {
+  review(task, answer, escape) {
+    const source = typeof answer?.answer_parsed === 'string' ? answer.answer_parsed : '';
+    const review = answer?.python_review;
+    const correctLines = new Set((review?.criteria || []).filter(r => r.matched).flatMap(r => r.lines || []));
+    const code = source ? source.split('\n').map((line, i) => `<span style="display:block;${correctLines.has(i + 1) ? 'background:#dcfce7;border-left:3px solid #16a34a;' : 'border-left:3px solid transparent;'}padding:0 .45rem"><span style="display:inline-block;min-width:2em;color:#8994a6;user-select:none">${i + 1}</span>${escape(line) || ' '}</span>`).join('') : escape('Нет ответа');
+    const rows = (review?.criteria || []).map(row => `<div style="padding:.65rem .8rem;margin-top:.5rem;border:1px solid ${row.matched ? '#86cda6' : '#edb0b0'};border-radius:10px;background:${row.matched ? '#ecfdf5' : '#fff4f4'};color:#263449">
+      <div style="display:flex;justify-content:space-between;gap:.6rem"><strong>${row.matched ? '✓' : '✕'} ${escape(row.label)}</strong><strong style="white-space:nowrap">${row.awarded} / ${row.points} б.</strong></div>
+      <details style="margin-top:.35rem"><summary>Правильный фрагмент</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;margin:.4rem 0 0">${escape(row.code)}</pre></details></div>`).join('');
+    return `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem .6rem;background:#f8faff;border-radius:12px">${code}</pre>${rows}`;
+  },
   defaults() {
     return {options: [''], answer_key: {version: 2, rubric: [{label: '', code: '', points: 1}]},
       max_score: 1, check_method: 'partial', categories: []};

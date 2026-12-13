@@ -5931,7 +5931,7 @@ function formatDuration(startedAt, submittedAt) {
 
 function formatQuestionReviewHtml(t, ans, isPrint = false) {
   if (t.question_type === 'python_code') {
-    return `<p>${escapeHtml(t.descriptor || '')}</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;padding:1rem;background:#f8faff;border-radius:12px">${escapeHtml(ans?.answer_parsed || 'Нет ответа')}</pre>`;
+    return PythonTaskUI.review(t, ans, escapeHtml);
   }
 
   const qType = t.question_type;

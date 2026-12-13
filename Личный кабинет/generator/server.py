@@ -44,6 +44,7 @@ from models import (
     StudentResultsVisibilityRequest, PythonPreviewRequest
 )
 from evaluator import evaluate_answer
+from python_fragments import analyze_fragments
 from public_gateway import is_studio_execution_asset
 from export import generate_excel_report, generate_csv_report
 from backup import create_backup, restore_backup, list_backups, delete_backup
@@ -1526,12 +1527,33 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
                     a["answer_parsed"] = a["answer_json"]
             answers_by_attempt[att_id][a["task_id"]] = a
 
+        python_updates = []
         # Подсчитываем точный итоговый балл каждого ученика
         for att in attempts:
             att['tasks'] = await tasks_for_attempt(db, att['id'], tasks)
             stu_answers = answers_by_attempt.get(att["id"], {})
+            for task in att['tasks']:
+                if task.get('question_type') != 'python_code':
+                    continue
+                answer = stu_answers.get(task['id'])
+                if not answer:
+                    continue
+                review = analyze_fragments(answer.get('answer_parsed', ''), task.get('answer_key'))
+                answer['python_review'] = review
+                if review['is_graded']:
+                    score = round(min(review['score'], float(task.get('max_score', 4))), 2)
+                    final = answer.get('manual_score')
+                    if final is None:
+                        final = score
+                    if answer.get('auto_score') != score or answer.get('final_score') != final or not answer.get('is_graded'):
+                        python_updates.append((score, score, datetime.now().isoformat(), answer['id'], answer.get('answer_json')))
+                    answer.update(auto_score=score, final_score=final, is_graded=1)
             tot = sum(float(a.get("final_score") if a.get("final_score") is not None else 0.0) for a in stu_answers.values())
             att["total_score"] = round(tot, 1)
+
+        if python_updates:
+            await db.executemany('UPDATE student_answers SET auto_score=?,final_score=COALESCE(manual_score,?),is_graded=1,updated_at=? WHERE id=? AND answer_json=?', python_updates)
+            await db.commit()
 
         cur_launch = await db.execute("""
             SELECT l.*, t.quarter, t.subject, t.grade_level, t.exam_type
