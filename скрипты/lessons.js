@@ -603,9 +603,17 @@
     }
 
     const slideTitle = embed.title || 'Правила проведения суммативной работы';
-    const sorScale = document.body.dataset.lessonId === '11-q2-7'
-      ? ['11–12 баллов', '8–10 баллов', '5–7 баллов', '0–4 балла']
-      : ['9–10 баллов', '7–8 баллов', '4–6 баллов', '0–3 балла'];
+    const lid = document.body.dataset.lessonId || '';
+    const isSoch = lid === '10emn-q2-15'
+      || /соч|оценивание за \d четверть/i.test(slideTitle)
+      || /соч|оценивание за \d четверть/i.test(document.title || '');
+    const workLabel = isSoch ? 'СОЧ' : 'СОР';
+    const timeRule = isSoch ? '4. Регламент времени — ровно 40 минут' : '4. Регламент времени — ровно 20 минут';
+    const sorScale = isSoch
+      ? ['21–24 балла', '16–20 баллов', '10–15 баллов', '0–9 баллов']
+      : (lid === '11-q2-7'
+        ? ['11–12 баллов', '8–10 баллов', '5–7 баллов', '0–4 балла']
+        : ['9–10 баллов', '7–8 баллов', '4–6 баллов', '0–3 балла']);
     container.innerHTML = `
       <header class="sor-embed-head">
         <span class="eyebrow">02 · РЕГЛАМЕНТ И ЧЕСТНОСТЬ</span>
@@ -658,15 +666,15 @@
               <polyline points="12 6 12 12 16 14"/>
             </svg>
           </div>
-          <h3>4. Регламент времени — ровно 20 минут</h3>
+          <h3>${timeRule}</h3>
         </div>
       </div>
 
       <div class="sor-embed-panel">
         <h3>Готов приступить к выполнению заданий?</h3>
-        <p>Нажми на кнопку ниже, чтобы открыть официальную форму СОР в новой вкладке:</p>
+        <p>Нажми на кнопку ниже, чтобы открыть официальную форму ${workLabel} в новой вкладке:</p>
         <a href="${_escapeAttr(fullUrl)}" target="_blank" rel="noopener noreferrer" class="sor-embed-btn">
-          📝 Открыть задания СОР онлайн
+          📝 Открыть задания ${workLabel} онлайн
         </a>
         <div class="sor-embed-scales">
           <div class="sor-embed-scale s5">

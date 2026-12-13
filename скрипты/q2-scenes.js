@@ -1024,4 +1024,59 @@
       ${label(220, 316, 'отсортировать → найти → объяснить', 'q2-scene-caption')}
     </svg>`;
   };
+
+  S.soch = function () {
+    return `<svg viewBox="0 0 440 340" role="img" aria-label="Суммативное оценивание за 2 четверть">
+      <style>
+        @keyframes sochFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        @keyframes sochBar { 0% { width: 42px; } 55% { width: 260px; } 100% { width: 260px; } }
+        @keyframes sochRow { 0%,100% { opacity: .62; } 45%,75% { opacity: 1; } }
+        @keyframes sochBadge { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+        .soch-sheet { animation: sochFloat 4.2s ease-in-out infinite; }
+        .soch-bar-fill { animation: sochBar 3.6s ease-in-out infinite alternate; }
+        .soch-item { animation: sochRow 3.2s ease-in-out infinite; }
+        .soch-seal { transform-origin: 352px 74px; animation: sochBadge 2.8s ease-in-out infinite; }
+      </style>
+      <g class="soch-sheet">
+        <rect class="q2-scene-panel" x="50" y="38" width="320" height="248" rx="24"/>
+        <rect x="136" y="24" width="148" height="28" rx="14" fill="var(--primary, #3289ce)"/>
+        <text x="210" y="42" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="800" letter-spacing="0.08em">СОЧ · 2 ЧЕТВЕРТЬ</text>
+
+        <g class="soch-item" style="animation-delay:0s">
+          <rect x="74" y="76" width="272" height="44" rx="14" fill="var(--surface-lift, #ffffff)" stroke="rgba(50,137,206,0.22)" stroke-width="1.5"/>
+          <circle cx="100" cy="98" r="12" fill="var(--primary-light, rgba(50,137,206,0.14))"/>
+          <path d="M95 98 l3.5 3.5 l6.5 -7" fill="none" stroke="var(--primary, #3289ce)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="124" y="95" fill="var(--text, #244761)" font-size="13" font-weight="800">1. Рекурсия и стек вызовов</text>
+          <text x="124" y="110" fill="var(--muted, #607f96)" font-size="10.5" font-weight="600">база · шаг · трассировка</text>
+        </g>
+
+        <g class="soch-item" style="animation-delay:0.55s">
+          <rect x="74" y="132" width="272" height="44" rx="14" fill="var(--surface-lift, #ffffff)" stroke="rgba(50,137,206,0.22)" stroke-width="1.5"/>
+          <circle cx="100" cy="154" r="12" fill="var(--primary-light, rgba(50,137,206,0.14))"/>
+          <path d="M95 154 l3.5 3.5 l6.5 -7" fill="none" stroke="var(--primary, #3289ce)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="124" y="151" fill="var(--text, #244761)" font-size="13" font-weight="800">2. Алгоритмы сортировки</text>
+          <text x="124" y="166" fill="var(--muted, #607f96)" font-size="10.5" font-weight="600">пузырёк · выбор · вставки · quicksort</text>
+        </g>
+
+        <g class="soch-item" style="animation-delay:1.1s">
+          <rect x="74" y="188" width="272" height="44" rx="14" fill="var(--surface-lift, #ffffff)" stroke="rgba(50,137,206,0.22)" stroke-width="1.5"/>
+          <circle cx="100" cy="210" r="12" fill="var(--primary-light, rgba(50,137,206,0.14))"/>
+          <path d="M95 210 l3.5 3.5 l6.5 -7" fill="none" stroke="var(--primary, #3289ce)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <text x="124" y="207" fill="var(--text, #244761)" font-size="13" font-weight="800">3. Практика Python и сложность</text>
+          <text x="124" y="222" fill="var(--muted, #607f96)" font-size="10.5" font-weight="600">sorted() · key · lambda · O(n log n)</text>
+        </g>
+
+        <rect x="74" y="248" width="272" height="10" rx="5" fill="var(--surface-recess, #d5e6f5)"/>
+        <rect class="soch-bar-fill" x="74" y="248" width="260" height="10" rx="5" fill="var(--primary, #3289ce)"/>
+        <text x="210" y="275" text-anchor="middle" fill="var(--muted, #607f96)" font-size="11" font-weight="700">Максимум: 24 балла · 40 минут</text>
+      </g>
+
+      <g class="soch-seal">
+        <circle cx="352" cy="74" r="28" fill="var(--primary, #3289ce)"/>
+        <circle cx="352" cy="74" r="22" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.5" stroke-dasharray="3 3"/>
+        <text x="352" y="73" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="900">24</text>
+        <text x="352" y="86" text-anchor="middle" fill="rgba(255,255,255,0.9)" font-size="8.5" font-weight="700">БАЛЛА</text>
+      </g>
+    </svg>`;
+  };
 })();
