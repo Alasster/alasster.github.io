@@ -2607,12 +2607,23 @@ function clearStudentSession() {
 }
 
 function showScreen(screenId) {
+  const waitingName = document.getElementById("waiting-student-name");
+  if (waitingName) {
+    const name = screenId === "screen-waiting-room" ? String(currentAttempt?.student_name || "").trim() : "";
+    waitingName.textContent = name;
+    waitingName.style.display = name ? "block" : "none";
+  }
   document.querySelectorAll(".student-screen").forEach(s => s.style.display = "none");
   const el = document.getElementById(screenId);
   if (el) el.style.display = "block";
 }
 
 function showStudentStatus(title, message) {
+  const waitingName = document.getElementById("waiting-student-name");
+  if (waitingName) {
+    waitingName.textContent = "";
+    waitingName.style.display = "none";
+  }
   const modal = document.getElementById("student-status-modal");
   const titleEl = document.getElementById("student-status-modal-title");
   const msgEl = document.getElementById("student-status-modal-message");
