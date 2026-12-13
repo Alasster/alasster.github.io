@@ -1178,7 +1178,7 @@ function renderTasks() {
         <span class="badge" style="color: var(--muted) !important;">${t.max_score} б.</span>
       </div>
 
-      ${(t.question_type === 'word_bank_cloze' || t.question_type === 'highlight_words') ? '' : `<div class=\"task-condition\">${escapeHtml(t.question_text)}</div>`}
+      ${(t.question_type === 'word_bank_cloze' || t.question_type === 'highlight_words') ? '' : `<div class=\"task-condition\">${renderQuestionText(t.question_text)}</div>`}
       ${imageHtml}
       <div style="margin-top: 1rem;">${inputHtml}</div>
     `;
@@ -2435,7 +2435,7 @@ async function loadStudentResults() {
         const qType = t.question_type || "single_choice";
         const cleanQuestionText = qType === "word_bank_cloze"
           ? escapeHtml(t.question_text || "").replace(/\[(\d+)\]/g, '<span class="res-slot-tag">[$1]</span>')
-          : escapeHtml(t.question_text || "");
+          : renderQuestionText(t.question_text || "");
 
         const maxSc = Number(t.max_score || 0);
         const sc = t.score !== undefined && t.score !== null ? Number(t.score) : null;
@@ -2636,6 +2636,54 @@ function showStudentStatusForError(rawMessage) {
   } else {
     showStudentStatus("Не удалось продолжить", message || "Попробуйте ещё раз.");
   }
+}
+
+function highlightQuestionCode(source) {
+  const keywords = new Set('False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' '));
+  const builtins = new Set('print input len range int float str list dict set tuple sorted sum min max abs round enumerate zip open bool'.split(' '));
+  const tokens = /("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|#[^\n]*|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b)/g;
+  let html = '', end = 0;
+  for (const match of source.matchAll(tokens)) {
+    html += escapeHtml(source.slice(end, match.index));
+    const token = match[0];
+    const kind = /^['"]/.test(token) ? 'string' : token[0] === '#' ? 'comment'
+      : /^\d/.test(token) ? 'number' : keywords.has(token) ? 'keyword' : builtins.has(token) ? 'builtin' : '';
+    html += kind ? `<span class="question-code-${kind}">${escapeHtml(token)}</span>` : escapeHtml(token);
+    end = match.index + token.length;
+  }
+  return html + escapeHtml(source.slice(end));
+}
+
+function renderQuestionText(value) {
+  const text = String(value ?? '').replace(/\r\n?/g, '\n');
+  const block = code => `<pre class="question-code"><code>${highlightQuestionCode(code)}</code></pre>`;
+  if (/^[ \t]*```/m.test(text)) {
+    let html = '', end = 0;
+    const fences = /^[ \t]*```[^\n]*\n([\s\S]*?)^[ \t]*```[ \t]*$/gm;
+    for (const match of text.matchAll(fences)) {
+      html += escapeHtml(text.slice(end, match.index)) + block(match[1].replace(/\n$/, ''));
+      end = match.index + match[0].length;
+    }
+    return html + escapeHtml(text.slice(end));
+  }
+  const isCode = line => /^\s*(?:[A-Za-z_]\w*\s*(?:=(?!=)|\+=|-=|\*=|\/=)|(?:print|input|len|range)\s*\(|(?:for|while|if|elif|def|class|with|try|except|else|finally)\b.*:|(?:from\s+\w+\s+import|import\s+\w+)|(?:return|raise|pass|break|continue)\b|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\s*\()/u.test(line);
+  let html = '', code = [];
+  const flush = () => { if (code.length) { html += block(code.join('\n')); code = []; } };
+  const lines = text.split('\n');
+  lines.forEach((line, index) => {
+    const inline = line.match(/^(.*?[?:])\s+((?:[A-Za-z_]\w*\s*=(?!=)|print\s*\().*)$/u);
+    if (inline && !code.length) {
+      html += escapeHtml(inline[1]) + '\n';
+      code.push(inline[2]);
+    } else if (isCode(line) || (code.length && (/^\s+\S/.test(line) || /^\s*(?:#|$)/.test(line)))) {
+      code.push(line);
+    } else {
+      flush();
+      html += escapeHtml(line) + (index < lines.length - 1 ? '\n' : '');
+    }
+  });
+  flush();
+  return html;
 }
 
 function escapeHtml(str) {
