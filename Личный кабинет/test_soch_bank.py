@@ -3,6 +3,7 @@ import io
 from pathlib import Path
 import sqlite3
 import sys
+import subprocess
 import unittest
 
 sys.path.insert(0, str(Path(__file__).parent / 'generator'))
@@ -12,6 +13,19 @@ from materials.soch_10emn_q2 import build_bank
 
 
 class QuarterBankTests(unittest.TestCase):
+    def test_dependencies_loaded_before_bootstrap_path_is_removed(self):
+        generator = str(Path(__file__).parent / 'generator')
+        code = '''
+import sys
+sys.path.insert(0, sys.argv[1])
+import import_q2_sor
+sys.path.remove(sys.argv[1])
+assert 'import_q2_soch' in sys.modules
+assert 'materials.soch_10emn_q2' in sys.modules
+assert len(import_q2_sor.import_quarter_bank.__globals__['build_bank']()['tasks']) == 60
+'''
+        subprocess.run([sys.executable, '-B', '-c', code, generator], check=True)
+
     def test_variants_and_scoring(self):
         bank = build_bank()
         for variant in ('1', '2'):
