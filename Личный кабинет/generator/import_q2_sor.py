@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
 SLUGS = ('10ogn', '10emn', '11')
-IMPORT_NAME = 'sor-q2-2026-v5-10ogn-options'
+IMPORT_NAME = 'sor-q2-2026-v6-10emn-options'
 
 
 def load_banks():
@@ -74,6 +74,8 @@ def import_banks(db, teacher_id=None, *, once=False):
             if exists:
                 if slug == '10ogn':
                     _upgrade_10ogn_options(db, test_id, bank)
+                if slug == '10emn':
+                    _upgrade_choice_options(db, test_id, bank, ('single_choice', 'multi_choice'))
                 if once:
                     if slug == '11':
                         _upgrade_graph_tasks(db, test_id, bank, now)
@@ -135,9 +137,13 @@ def insert(db, table, record):
 
 
 def _upgrade_10ogn_options(db, test_id, bank):
+    _upgrade_choice_options(db, test_id, bank, ('single_choice', 'multi_choice', 'dropdown'))
+
+
+def _upgrade_choice_options(db, test_id, bank, kinds):
     """Append a distractor only to unchanged authored choices; preserve all keys."""
     for task in bank['tasks']:
-        if task['question_type'] not in ('single_choice', 'multi_choice', 'dropdown'):
+        if task['question_type'] not in kinds:
             continue
         options = task['options']
         if len(options) != 5:
