@@ -16,6 +16,7 @@ import httpx
 
 _SHARED_CLIENTS: dict[str, httpx.Client] = {}
 _SHARED_ASYNC_CLIENTS: dict[tuple[str, int], httpx.AsyncClient] = {}
+_ASYNC_WRITERS: dict[tuple[str, int], asyncio.Lock] = {}
 
 def _get_shared_client(kind: str) -> httpx.Client:
     client = _SHARED_CLIENTS.get(kind)
@@ -257,6 +258,31 @@ class AsyncConnection:
         self._baton = None
         self._transaction = False
         self._closed = False
+        key = (kind, id(asyncio.get_running_loop()))
+        self._writer = _ASYNC_WRITERS.setdefault(key, asyncio.Lock())
+        self._owns_writer = False
+
+    async def _begin(self, sql="BEGIN IMMEDIATE"):
+        # Queue writers locally instead of opening many competing remote write
+        # transactions. Reads use their own streams and remain independent.
+        if self._baton and self._writer.locked():
+            await self._request([{"type": "close"}])
+            self._baton = None
+            self._endpoint = self._origin + "/v2/pipeline"
+        await self._writer.acquire()
+        self._owns_writer = True
+        try:
+            cursor = await self._execute(sql)
+            self._transaction = True
+            return cursor
+        except BaseException:
+            self._release_writer()
+            raise
+
+    def _release_writer(self):
+        if self._owns_writer:
+            self._owns_writer = False
+            self._writer.release()
 
     async def _request(self, requests):
         payload = {"requests": requests}
@@ -298,14 +324,16 @@ class AsyncConnection:
         operation = sql.lstrip().split(None, 1)[0].upper() if sql.strip() else ""
         if operation == "PRAGMA" and any(p in sql.lower() for p in ("journal_mode", "busy_timeout", "synchronous")):
             return AsyncCursor(Cursor({}))
+        if operation == "BEGIN" and not self._transaction:
+            return await self._begin(sql)
         if operation in {"INSERT", "UPDATE", "DELETE", "REPLACE"} and not self._transaction:
-            await self._execute("BEGIN IMMEDIATE")
-            self._transaction = True
+            await self._begin()
         cursor = await self._execute(sql, args)
         if operation == "BEGIN":
             self._transaction = True
         elif operation in {"COMMIT", "ROLLBACK", "END"}:
             self._transaction = False
+            self._release_writer()
         return cursor
 
     async def executemany(self, sql, rows):
@@ -313,8 +341,7 @@ class AsyncConnection:
         if not rows:
             return AsyncCursor(Cursor({}))
         if not self._transaction:
-            await self._execute("BEGIN IMMEDIATE")
-            self._transaction = True
+            await self._begin()
         total = 0
         for start in range(0, len(rows), 50):
             results = await self._request([
@@ -328,11 +355,13 @@ class AsyncConnection:
         if self._transaction:
             await self._execute("COMMIT")
             self._transaction = False
+            self._release_writer()
 
     async def rollback(self):
         if self._transaction:
             await self._execute("ROLLBACK")
             self._transaction = False
+            self._release_writer()
 
     async def close(self):
         if self._closed:
@@ -341,6 +370,8 @@ class AsyncConnection:
             if self._baton:
                 await self._request([{"type": "close"}])
         finally:
+            self._transaction = False
+            self._release_writer()
             if not self._is_shared_client:
                 await self._client.aclose()
             self._closed = True

@@ -4586,7 +4586,7 @@ def generator_compatible_health():
             "q2_material_import_error": getattr(app.state, "q2_material_import_error", None),
             "q2_material_import_module": getattr(app.state, "q2_material_import_module", None),
             "soch_10emn_q2": getattr(app.state, "q2_soch_status", None),
-            "materials_version": "20261213-python-fragments-v2"}
+            "materials_version": "20261213-cloud-writes-v1"}
 
 
 

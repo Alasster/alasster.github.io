@@ -2471,15 +2471,28 @@ async function deleteStudentAttempt(attemptId, studentName, permanent = false) {
   }
 }
 
+const pendingStudentActions = new Set();
 async function studentAction(attemptId, action) {
+  if (!activeLaunch || pendingStudentActions.has(attemptId)) return;
+  const launchId = activeLaunch.id;
+  pendingStudentActions.add(attemptId);
   try {
-    const res = await fetch(`/api/launches/${activeLaunch.id}/students/${attemptId}/action`, {
+    const res = await fetch(`/api/launches/${launchId}/students/${attemptId}/action`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, extra_minutes: 5 })
     });
-    if (res.ok) refreshStudentsList();
-  } catch (e) {}
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.detail || `HTTP ${res.status}`);
+    }
+    if (activeLaunch && activeLaunch.id === launchId) await refreshStudentsList();
+  } catch (error) {
+    if (typeof showToast === "function") showToast(error.message, "error");
+    else alert(error.message);
+  } finally {
+    pendingStudentActions.delete(attemptId);
+  }
 }
 window.deleteStudentAttempt = deleteStudentAttempt;
 window.studentAction = studentAction;

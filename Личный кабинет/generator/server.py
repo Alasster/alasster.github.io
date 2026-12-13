@@ -56,6 +56,14 @@ BASE_DIR = os.path.dirname(__file__)
 
 app = FastAPI(title="«Бағалау» — Система проведения СОР и СОЧ", version="1.0.0")
 
+
+@app.exception_handler(sqlite3.OperationalError)
+async def database_operation_failed(request: Request, exc: sqlite3.OperationalError):
+    logger.error("Database operation failed", exc_info=(type(exc), exc, exc.__traceback__))
+    return JSONResponse(status_code=503, content={
+        "detail": "Не удалось сохранить изменение в базе. Обновите список и проверьте результат перед повтором."
+    })
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=(["https://alasster.site", "https://www.alasster.site", "https://alasster.github.io"]
@@ -1922,8 +1930,10 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
             try:
                 await db.execute("BEGIN IMMEDIATE")
                 break
-            except sqlite3.OperationalError:
-                if lock_try == 2:
+            except sqlite3.OperationalError as exc:
+                # A lost cloud response may already have opened a transaction.
+                # Only a definite SQLite lock is safe to retry.
+                if lock_try == 2 or not any(text in str(exc).lower() for text in ("database is locked", "database table is locked")):
                     raise
                 await asyncio.sleep(0.15 * (lock_try + 1))
 

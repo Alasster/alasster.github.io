@@ -226,15 +226,13 @@ class LogicBrowserTests(unittest.TestCase):
         page.screenshot(path=str(ROOT/'.runtime/logic-teacher-desktop.png'),full_page=True)
         page.close()
 
-    def test_failed_material_update_keeps_work_list_visible(self):
+    def test_loading_work_list_does_not_start_material_updates(self):
         page=self.make_page()
         page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"tests-grid\"></div>')")
         page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
         tests=[dict(id='work',title='Суммативная работа за раздел «Логические основы компьютера»',grade_level='9',exam_type='СОР',quarter=2,task_count=20,total_score=20,class_letters=[])]
         for mode in ('server-error','network-error','refresh-error'):
             page.evaluate('''({tests,mode})=>{
-              sor9MaterialUpdates.clear();
-              sor9MaterialNotices.clear();
               let gets=0;
               window.fetch=async(url,options)=>{
                 if(options?.method==='POST'){
@@ -250,7 +248,7 @@ class LogicBrowserTests(unittest.TestCase):
             self.assertNotIn('Не удалось загрузить тесты',page.locator('#tests-grid').inner_text())
         page.close()
 
-    def test_parallel_loads_import_and_notify_once(self):
+    def test_parallel_loads_never_import_materials_or_show_unrelated_notices(self):
         page=self.make_page()
         page.evaluate("document.body.insertAdjacentHTML('beforeend','<div id=\"tests-grid\"></div>')")
         page.add_script_tag(content=(ROOT/'static/test-generator.js').read_text(encoding='utf-8'))
@@ -264,10 +262,28 @@ class LogicBrowserTests(unittest.TestCase):
           };
         }''',test)
         page.evaluate('Promise.all([loadTests(),loadTests(),loadTests()])')
-        self.assertEqual(page.evaluate('window.posts'),1)
-        self.assertEqual(page.evaluate('window.notices'),1)
+        self.assertEqual(page.evaluate('window.posts'),0)
+        self.assertEqual(page.evaluate('window.notices'),0)
         self.assertIn('Логические основы компьютера',page.locator('#tests-grid').inner_text())
         page.close()
+
+    def test_student_action_reports_errors_and_releases_pending_action(self):
+        for source in ('static/test-generator.js','generator/static/js/teacher.js'):
+            page=self.make_page()
+            page.add_script_tag(content=(ROOT/source).read_text(encoding='utf-8'))
+            page.evaluate('''()=>{
+              activeLaunch={id:'launch'};window.errors=[];window.refreshes=0;
+              window.showToast=message=>errors.push(message);
+              refreshStudentsList=async()=>{refreshes++};
+              window.fetch=async()=>({ok:false,status:500,json:async()=>{throw Error('not JSON')}});
+            }''')
+            page.evaluate("studentAction('pupil','admit')")
+            self.assertEqual(page.evaluate('window.errors'),['HTTP 500'])
+            self.assertFalse(page.evaluate("pendingStudentActions.has('pupil')"))
+            page.evaluate('window.fetch=async()=>({ok:true});void 0')
+            page.evaluate("studentAction('pupil','admit')")
+            self.assertEqual(page.evaluate('window.refreshes'),1)
+            page.close()
 
 
 if __name__=='__main__':

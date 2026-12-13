@@ -643,9 +643,6 @@ function setArchiveFilter(isArchived) {
 
 }
 
-const sor9MaterialUpdates = new Map();
-const sor9MaterialNotices = new Set();
-
 async function loadTests() {
   const archiveView = isArchiveView;
   const version = ++testsLoadVersion;
@@ -669,37 +666,6 @@ async function loadTests() {
     if (!isCurrent()) return;
     currentTests = tests;
     filterAndRenderTests();
-    // Create the requested separate revision once; the source card remains intact.
-    const sor9 = currentTests.find(t => t.title === "Суммативная работа за раздел «Логические основы компьютера»"
-      && /^9(?:\s|$)/.test(t.grade_level) && t.exam_type === "СОР" && Number(t.quarter) === 2
-      && [0, 1, 6, 20].includes(Number(t.task_count || 0)));
-    if (sor9 && !archiveView) {
-      try {
-        if (!sor9MaterialUpdates.has(sor9.id)) {
-          sor9MaterialUpdates.set(sor9.id, (async () => {
-            const imported = await fetch(`/api/tests/${sor9.id}/materials/sor9-q2`, { method: "POST" });
-            if (!imported.ok) {
-              const detail = await imported.json().catch(() => ({}));
-              throw new Error(detail.detail || "Не удалось обновить задания СОР 9 класса");
-            }
-          })());
-        }
-        await sor9MaterialUpdates.get(sor9.id);
-        if (!isCurrent()) return;
-        const refreshed = await fetch(`/api/tests?archived=${archiveView}`);
-        if (!refreshed.ok) throw new Error("Не удалось обновить карточки работ");
-        const updatedTests = await refreshed.json();
-        if (!isCurrent()) return;
-        currentTests = updatedTests;
-      } catch (error) {
-        if (!isCurrent()) return;
-        console.warn("Обновление заданий СОР:", error);
-        if (!sor9MaterialNotices.has(sor9.id)) {
-          sor9MaterialNotices.add(sor9.id);
-          showToast(`${error.message}. Список работ доступен, существующие задания сохранены.`, "warning");
-        }
-      }
-    }
     filterAndRenderTests();
   } catch (err) {
     if (!isCurrent()) return;
@@ -5774,24 +5740,28 @@ async function deleteStudentAttempt(attemptId, studentName, permanent = false) {
   }
 }
 
+const pendingStudentActions = new Set();
 async function studentAction(attemptId, action) {
-
+  if (!activeLaunch || pendingStudentActions.has(attemptId)) return;
+  const launchId = activeLaunch.id;
+  pendingStudentActions.add(attemptId);
   try {
-
-    const res = await fetch(`/api/launches/${activeLaunch.id}/students/${attemptId}/action`, {
-
+    const res = await fetch(`/api/launches/${launchId}/students/${attemptId}/action`, {
       method: "POST",
-
       headers: { "Content-Type": "application/json" },
-
       body: JSON.stringify({ action, extra_minutes: 5 })
-
     });
-
-    if (res.ok) refreshStudentsList();
-
-  } catch (e) {}
-
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.detail || `HTTP ${res.status}`);
+    }
+    if (activeLaunch && activeLaunch.id === launchId) await refreshStudentsList();
+  } catch (error) {
+    if (typeof showToast === "function") showToast(error.message, "error");
+    else alert(error.message);
+  } finally {
+    pendingStudentActions.delete(attemptId);
+  }
 }
 
 window.deleteStudentAttempt = deleteStudentAttempt;
