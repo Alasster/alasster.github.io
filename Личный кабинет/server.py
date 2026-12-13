@@ -1751,12 +1751,14 @@ async def startup() -> None:
     # Keep teacher edits/deletions intact on subsequent deployments.
     app.state.q2_sor_ready = False
     app.state.q2_material_import_error = None
+    app.state.q2_material_import_module = None
     try:
         imported = await asyncio.to_thread(generator_server.import_owner_banks, SUPERADMIN_EMAIL)
         app.state.q2_sor_ready = imported is not None
         LOGGER.info("Q2 SOR material migration: %s", imported)
     except Exception as exc:
         app.state.q2_material_import_error = type(exc).__name__
+        app.state.q2_material_import_module = getattr(exc, "name", None)
         LOGGER.exception("Q2 SOR material migration failed; existing cabinet data is unchanged")
 
     app.dependency_overrides[generator_server.get_current_teacher] = get_generator_teacher
@@ -4577,7 +4579,8 @@ def generator_compatible_health():
 
     return {"ok": True, "q2_sor_ready": getattr(app.state, "q2_sor_ready", False),
             "q2_material_import_error": getattr(app.state, "q2_material_import_error", None),
-            "materials_version": "20261213-soch-batch"}
+            "q2_material_import_module": getattr(app.state, "q2_material_import_module", None),
+            "materials_version": "20261213-soch-package"}
 
 
 
