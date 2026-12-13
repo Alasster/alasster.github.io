@@ -3273,8 +3273,8 @@ body[data-lesson-id="9-q2-2"] .q2-hero-slide .q2-scene-row:nth-of-type(4) { anim
 
 .q2-rubric-panel .rubric-row {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 14px;
+  grid-template-columns: minmax(118px, max-content) minmax(0, 1fr) !important;
+  gap: 16px !important;
   align-items: center;
   padding: 10px 0;
   border-bottom: 1px dashed var(--q2-line);
