@@ -1750,11 +1750,13 @@ async def startup() -> None:
     # Authored Q2 banks are persisted as editable cards once, for the existing owner.
     # Keep teacher edits/deletions intact on subsequent deployments.
     app.state.q2_sor_ready = False
+    app.state.q2_material_import_error = None
     try:
         imported = await asyncio.to_thread(generator_server.import_owner_banks, SUPERADMIN_EMAIL)
         app.state.q2_sor_ready = imported is not None
         LOGGER.info("Q2 SOR material migration: %s", imported)
-    except Exception:
+    except Exception as exc:
+        app.state.q2_material_import_error = type(exc).__name__
         LOGGER.exception("Q2 SOR material migration failed; existing cabinet data is unchanged")
 
     app.dependency_overrides[generator_server.get_current_teacher] = get_generator_teacher
@@ -4573,7 +4575,9 @@ def health():
 
 def generator_compatible_health():
 
-    return {"ok": True, "q2_sor_ready": getattr(app.state, "q2_sor_ready", False)}
+    return {"ok": True, "q2_sor_ready": getattr(app.state, "q2_sor_ready", False),
+            "q2_material_import_error": getattr(app.state, "q2_material_import_error", None),
+            "materials_version": "20261213-soch-batch"}
 
 
 

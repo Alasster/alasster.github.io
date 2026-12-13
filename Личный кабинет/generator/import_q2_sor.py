@@ -40,7 +40,7 @@ def load_banks():
     return banks
 
 
-def _insert_task(db, test_id, task, now, task_id=None):
+def _task_record(test_id, task, now, task_id=None):
     record = {k: task[k] for k in ('order_index', 'question_text', 'question_type',
               'max_score', 'descriptor', 'check_method', 'tolerance',
               'comment_explanation', 'variant')}
@@ -48,7 +48,11 @@ def _insert_task(db, test_id, task, now, task_id=None):
         record[field + '_json'] = json.dumps(task[field], ensure_ascii=False)
     record.update(id=task_id or str(uuid.uuid5(uuid.UUID(test_id), str(task['order_index']))),
                   test_id=test_id, created_at=now)
-    insert(db, 'tasks', record)
+    return record
+
+
+def _insert_task(db, test_id, task, now, task_id=None):
+    insert(db, 'tasks', _task_record(test_id, task, now, task_id))
 
 
 def import_banks(db, teacher_id=None, *, once=False):
@@ -142,21 +146,25 @@ def _upgrade_10ogn_options(db, test_id, bank):
 
 def _upgrade_choice_options(db, test_id, bank, kinds):
     """Append a distractor only to unchanged authored choices; preserve all keys."""
+    rows = db.execute(
+        'SELECT id, variant, question_type, question_text, options_json, answer_key_json FROM tasks WHERE test_id=?',
+        (test_id,),
+    ).fetchall()
+    updates = []
     for task in bank['tasks']:
         if task['question_type'] not in kinds:
             continue
         options = task['options']
         if len(options) != 5:
             continue
-        rows = db.execute(
-            'SELECT id, options_json, answer_key_json FROM tasks WHERE test_id=? AND variant=? AND question_type=? AND question_text=?',
-            (test_id, task['variant'], task['question_type'], task['question_text']),
-        ).fetchall()
-        for task_id, stored_options, stored_key in rows:
+        for task_id, variant, kind, text, stored_options, stored_key in rows:
+            if (variant, kind, text) != (task['variant'], task['question_type'], task['question_text']):
+                continue
             if json.loads(stored_options) != options[:-1] or json.loads(stored_key) != task['answer_key']:
                 continue
-            db.execute('UPDATE tasks SET options_json=? WHERE id=? AND options_json=? AND answer_key_json=?',
-                       (json.dumps(options, ensure_ascii=False), task_id, stored_options, stored_key))
+            updates.append((json.dumps(options, ensure_ascii=False), task_id, stored_options, stored_key))
+    if updates:
+        db.executemany('UPDATE tasks SET options_json=? WHERE id=? AND options_json=? AND answer_key_json=?', updates)
 
 
 def _upgrade_graph_tasks(db, test_id, bank, now):
@@ -203,9 +211,9 @@ def import_owner_banks(owner_username):
             owner = db.execute("SELECT id FROM teachers WHERE id NOT LIKE 'cabinet_%' ORDER BY created_at, id LIMIT 1").fetchone()
         if owner is None:
             return None  # Never create an account or assign materials to another user.
-        results = import_banks(db, owner[0], once=True)
         from import_q2_soch import import_bank
-        return results + import_bank(db, owner[0])
+        results = import_bank(db, owner[0])
+        return results + import_banks(db, owner[0], once=True)
     finally:
         db.close()
 
