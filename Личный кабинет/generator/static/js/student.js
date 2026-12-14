@@ -138,26 +138,28 @@ document.addEventListener("keydown", (e) => {
 }, true);
 
 // =========================================================================
-// РАБОТА С ТОКЕНОМ УЧЕНИКА (С ПОДДЕРЖКОЙ SESSIONSTORAGE И LOCALSTORAGE)
+// РАБОТА С ТОКЕНОМ УЧЕНИКА (SESSIONSTORAGE: ЖИВЁТ ПРИ F5, ЧИСТИТСЯ ПРИ ЗАКРЫТИИ БРАУЗЕРА)
 // =========================================================================
 function getStudentToken() {
-  let tok = launchId ? localStorage.getItem(`bagalau_student_token_${launchId}`) : "";
-  if (!tok) tok = sessionStorage.getItem("bagalau_student_token");
-  if (!tok) {
-    tok = localStorage.getItem("bagalau_student_token");
+  try {
+    let tok = launchId ? sessionStorage.getItem(`bagalau_student_token_${launchId}`) : "";
+    if (!tok) tok = sessionStorage.getItem("bagalau_student_token");
+    return tok || "";
+  } catch (e) {
+    return "";
   }
-  if (!tok && launchId) {
-    tok = localStorage.getItem(`bagalau_student_token_${launchId}`);
-  }
-  return tok || "";
 }
 
 function setStudentToken(token) {
   if (!token) return;
   try { sessionStorage.setItem("bagalau_student_token", token); } catch (e) {}
-  try { localStorage.setItem("bagalau_student_token", token); } catch (e) {}
   if (launchId) {
-    try { localStorage.setItem(`bagalau_student_token_${launchId}`, token); } catch (e) {}
+    try { sessionStorage.setItem(`bagalau_student_token_${launchId}`, token); } catch (e) {}
+  }
+  // Очищаем устаревшие постоянные записи из localStorage, чтобы не оставались после закрытия браузера
+  try { localStorage.removeItem("bagalau_student_token"); } catch (e) {}
+  if (launchId) {
+    try { localStorage.removeItem(`bagalau_student_token_${launchId}`); } catch (e) {}
   }
 }
 
@@ -165,6 +167,7 @@ function clearStudentToken() {
   try { sessionStorage.removeItem("bagalau_student_token"); } catch (e) {}
   try { localStorage.removeItem("bagalau_student_token"); } catch (e) {}
   if (launchId) {
+    try { sessionStorage.removeItem(`bagalau_student_token_${launchId}`); } catch (e) {}
     try { localStorage.removeItem(`bagalau_student_token_${launchId}`); } catch (e) {}
   }
   document.cookie = "bagalau_student_token=; path=/; max-age=0;";
@@ -172,7 +175,7 @@ function clearStudentToken() {
 
 function getDeviceToken() {
   try {
-    return localStorage.getItem("bagalau_device_id") || "";
+    return sessionStorage.getItem("bagalau_device_id") || "";
   } catch (e) {
     return "";
   }
@@ -180,7 +183,8 @@ function getDeviceToken() {
 
 function setDeviceToken(token) {
   if (!token) return;
-  try { localStorage.setItem("bagalau_device_id", token); } catch (e) {}
+  try { sessionStorage.setItem("bagalau_device_id", token); } catch (e) {}
+  try { localStorage.removeItem("bagalau_device_id"); } catch (e) {}
 }
 
 // =========================================================================

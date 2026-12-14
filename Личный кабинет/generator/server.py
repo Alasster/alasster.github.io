@@ -1874,7 +1874,6 @@ def normalize_student_identity(value: str) -> str:
 
 
 DEVICE_TOKEN_COOKIE = "bagalau_device_id"
-DEVICE_TOKEN_MAX_AGE = 31536000  # 1 year
 
 
 def _clean_device_token(value: Optional[str]) -> Optional[str]:
@@ -1901,7 +1900,6 @@ def set_device_token_cookie(response: Response, device_token: str) -> None:
         device_token,
         httponly=True,
         samesite="lax",
-        max_age=DEVICE_TOKEN_MAX_AGE,
     )
 
 
@@ -1929,12 +1927,14 @@ def recent_attempt_from_device(attempt, device_tokens: set[str], now: datetime) 
 
 def student_join_response(response: Response, attempt, launch_id: str, device_token: Optional[str] = None):
     token = attempt["attempt_token"]
+    # Session cookies (no max_age/expires): persist across page refresh (F5),
+    # automatically cleared when the browser is closed.
     response.set_cookie("bagalau_student_token", token, httponly=True,
-                        samesite="lax", max_age=86400)
-    # Logout clears the working session, but must not permit a new variant.
-    # A per-launch path avoids mixing different exams in the same browser.
+                        samesite="lax")
+    # Logout clears the working session, but must not permit a new variant
+    # within the same open browser session.
     response.set_cookie("bagalau_join_guard", token, httponly=True,
-                        samesite="lax", max_age=86400,
+                        samesite="lax",
                         path=f"/api/student/join/{launch_id}")
     if device_token:
         set_device_token_cookie(response, device_token)

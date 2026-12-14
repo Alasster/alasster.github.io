@@ -96,6 +96,12 @@ class DeviceTokenJoinTests(unittest.TestCase):
             self.assertEqual(d1["status"], "approved")
             self.assertTrue(d1.get("device_token"))
             self.assertIn("bagalau_device_id", c1.cookies)
+            set_cookies = r1.headers.get_list("set-cookie")
+            for name in ("bagalau_student_token", "bagalau_join_guard", "bagalau_device_id"):
+                matching = [h for h in set_cookies if h.startswith(f"{name}=")]
+                self.assertEqual(len(matching), 1, set_cookies)
+                self.assertNotIn("max-age=", matching[0].lower())
+                self.assertNotIn("expires=", matching[0].lower())
 
             r2 = c2.post(f"/api/student/join/{self.launch_id}", json={
                 "student_name": "Петров Пётр",
