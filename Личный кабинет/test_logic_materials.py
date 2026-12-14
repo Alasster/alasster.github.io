@@ -49,10 +49,10 @@ class LogicScoringTests(unittest.TestCase):
         task = build_logic_assessment(3)[4]
         answer = copy.deepcopy(task['answer_key'])
         answer['00'][1] = 1-answer['00'][1]
-        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.81, True))
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.25, True))
         self.assertEqual(evaluate_answer('truth_table', {}, task['answer_key'], 3), (0., True))
         answer.pop('01')
-        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.06, True))
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (0., True))
 
     def test_partial_multi_choice_and_select_all(self):
         task = build_logic_assessment(3)[1]
@@ -70,7 +70,7 @@ class LogicScoringTests(unittest.TestCase):
         self.assertEqual(evaluate_answer('logic_circuit', answer, key, 3), (1.5, True))
         table = {'00':[0,1,0,1], '01':[1,0,0,0], '10':[1,0,0,0], '11':[1,0,1,1]}
         submitted = {'00':[0,1,0,1], '01':[0,1,1,0], '10':[0,1,1,1], '11':[1,0,0,0]}
-        self.assertEqual(evaluate_answer('truth_table', submitted, table, 3), (1.31, True))
+        self.assertEqual(evaluate_answer('truth_table', submitted, table, 3), (0.0, True))
 
     def test_bad_circuits(self):
         task = build_logic_assessment(3)[5]

@@ -159,10 +159,9 @@
     const max=Number(task.max_score),key=task.answer_key;
     if(task.question_type==='truth_table'){
       const rows=Object.keys(key||{}),width=rows.length?key[rows[0]].length:0;
-      if(!width) return 0;
-      const weights=Array(width).fill(1);
-      const correct=weights.reduce((sum,weight,i)=>sum+weight*rows.filter(r=>Array.isArray(answer?.[r])&&answer[r].length>i&&String(answer[r][i])===String(key[r][i])).length/rows.length,0);
-      return Math.round(100*max*correct/weights.reduce((a,b)=>a+b,0))/100;
+      if(!width||!rows.length) return 0;
+      const correctCols=Array.from({length:width},(_,i)=>rows.every(r=>Array.isArray(answer?.[r])&&answer[r].length>i&&String(answer[r][i])===String(key[r][i]))).filter(Boolean).length;
+      return Math.round(100*max*correctCols/width)/100;
     }
     if(!answer||!Array.isArray(answer.gates)||answer.gates.length>4||answer.gates.some(g=>!g||typeof g!=='object')||!outputs(key)) return 0;
     let a=structuredClone(answer);

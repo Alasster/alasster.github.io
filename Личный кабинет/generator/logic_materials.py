@@ -148,7 +148,7 @@ def logic_rubric(kind, maximum):
         'multi_choice': 'Доля балла = (верные отметки − лишние отметки) / число верных вариантов; минимум 0. Пропущенный вариант не отменяет верные отметки.',
         'matching': 'Баллы пропорциональны числу верных пар.',
         'group_classification': 'Баллы пропорциональны числу верно распределённых обозначений.',
-        'truth_table': f'По {maximum / 4:g} балла за каждый столбец (S1, S2, S3, Y); оценка столбца пропорциональна доле верных ячеек. Итог округляется до сотых.',
+        'truth_table': f'По {maximum / 4:g} балла за каждый полностью верный столбец (S1, S2, S3, Y).',
         'logic_circuit': f'По {maximum / 4:g} балла за верную операцию с верными входными соединениями; для выходного элемента проверяется связь с Y. Ошибка предыдущего элемента повторно не штрафуется.',
     }.get(kind, '')
 
@@ -179,14 +179,15 @@ def score_logic(kind, answer, key, max_score):
         if not isinstance(answer, dict) or not isinstance(key, dict) or not key:
             return 0.0
         width = len(next(iter(key.values())))
-        weights = [1] * width
-        correct = 0
-        for col in range(width):
-            correct += weights[col] * sum(
+        correct_cols = sum(
+            1 for col in range(width)
+            if all(
                 isinstance(answer.get(row), list) and len(answer[row]) > col
                 and str(answer[row][col]) == str(expected[col])
-                for row, expected in key.items()) / len(key)
-        return float(Decimal(str(max_score * correct / sum(weights))).quantize(Decimal('.01'), rounding=ROUND_HALF_UP))
+                for row, expected in key.items()
+            )
+        )
+        return round(max_score * correct_cols / width, 2)
     if kind == 'logic_circuit':
         try:
             circuit_outputs(key)
