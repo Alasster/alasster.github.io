@@ -1349,7 +1349,7 @@ async def get_launch_students(launch_id: str, teacher: dict = Depends(get_curren
                 d.get("launch_publish_scores") or d.get("launch_publish_answers") or d.get("launch_publish_comments")
             )
             d["task_count"] = stu_task_count
-            d["total_score"] = round(float(d.get("total_score") or 0.0), 1)
+            d["total_score"] = round(float(d.get("total_score") or 0.0), 2)
             d["progress_pct"] = round((d["answered_count"] / stu_task_count * 100), 1) if stu_task_count > 0 else 0
             d["device_label"] = get_device_info(d.get("ip_address"))
             d["tab_switches_count"] = int(d.get("tab_switches_count") or 0)
@@ -1557,7 +1557,7 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
                         python_updates.append((score, score, datetime.now().isoformat(), answer['id'], answer.get('answer_json')))
                     answer.update(auto_score=score, final_score=final, is_graded=1)
             tot = sum(float(a.get("final_score") if a.get("final_score") is not None else 0.0) for a in stu_answers.values())
-            att["total_score"] = round(tot, 1)
+            att["total_score"] = round(tot, 2)
 
         if python_updates:
             await db.executemany('UPDATE student_answers SET auto_score=?,final_score=COALESCE(manual_score,?),is_graded=1,updated_at=? WHERE id=? AND answer_json=?', python_updates)
@@ -1651,7 +1651,7 @@ async def export_xlsx(launch_id: str, teacher: dict = Depends(get_current_teache
         for att in attempts:
             stu_answers = answers_by_attempt.get(att["id"], {})
             tot = sum(float(a.get("final_score") if a.get("final_score") is not None else 0.0) for a in stu_answers.values())
-            att["total_score"] = round(tot, 1)
+            att["total_score"] = round(tot, 2)
 
         from urllib.parse import quote
         xlsx_bytes = generate_excel_report(dict(launch_row), attempts, tasks, answers_by_attempt)
@@ -1698,7 +1698,7 @@ async def export_csv(launch_id: str, teacher: dict = Depends(get_current_teacher
         for att in attempts:
             stu_answers = answers_by_attempt.get(att["id"], {})
             tot = sum(float(a.get("final_score") if a.get("final_score") is not None else 0.0) for a in stu_answers.values())
-            att["total_score"] = round(tot, 1)
+            att["total_score"] = round(tot, 2)
 
         from urllib.parse import quote
         csv_str = generate_csv_report(dict(launch_row), attempts, tasks, answers_by_attempt)

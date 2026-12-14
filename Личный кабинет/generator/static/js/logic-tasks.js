@@ -161,24 +161,38 @@
       const rows=Object.keys(key||{}),width=rows.length?key[rows[0]].length:0;
       if(!width) return 0;
       const weights=width===4?[0.5,0.5,0.5,1.5]:Array(width).fill(1);
-      const correct=weights.reduce((sum,weight,i)=>sum+(rows.every(r=>Array.isArray(answer?.[r])&&answer[r].length===width&&String(answer[r][i])===String(key[r][i]))?weight:0),0);
+      const correct=weights.reduce((sum,weight,i)=>sum+weight*rows.filter(r=>Array.isArray(answer?.[r])&&answer[r].length>i&&String(answer[r][i])===String(key[r][i])).length/rows.length,0);
       return Math.round(100*max*correct/weights.reduce((a,b)=>a+b,0))/100;
     }
-    const actual=outputs(answer);
-    if(!actual||JSON.stringify(actual)!==JSON.stringify(key?.outputs)) return 0;
-    const structure=original=>{
-      const normalized=original.wires?normalizeGraph(original):original;
-      function visit(ref){
-        if(ref==='A'||ref==='B')return ref;
-        const g=normalized.gates[Number(ref.slice(1))-1],left=visit(g.a);
-        if(g.op==='NOT')return ['NOT',left];
-        const children=[left,visit(g.b)];
-        if(['AND','OR','XOR','EQ'].includes(g.op))children.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
-        return [g.op,...children];
-      }
-      return JSON.stringify(visit(normalized.output));
-    };
-    return structure(answer)===structure(key)?max:0;
+    if(!answer||!Array.isArray(answer.gates)||answer.gates.length>4||answer.gates.some(g=>!g||typeof g!=='object')||!outputs(key)) return 0;
+    let a=structuredClone(answer);
+    const k=key.wires?normalizeGraph(key):key;
+    if('wires' in a){
+      if(!Array.isArray(a.wires)||a.wires.some(w=>!w||typeof w!=='object'))return 0;
+      const ids=Object.fromEntries(a.gates.map((g,i)=>[g.id,`g${i+1}`]));
+      const incoming=Object.fromEntries(a.wires.map(w=>[w.to,w.from]));
+      if(Object.keys(ids).length!==a.gates.length||Object.keys(incoming).length!==a.wires.length)return 0;
+      const source=port=>ids[incoming[port]]??incoming[port];
+      a={gates:a.gates.map(g=>({op:String(g.op??'').toUpperCase(),a:source(`${g.id}:0`),b:source(`${g.id}:1`)})),output:source('Y:0')};
+    }
+    while(a.gates.length<4)a.gates.push({});
+    const permutations=items=>items.length?items.flatMap((v,i)=>permutations(items.filter((_,j)=>j!==i)).map(rest=>[v,...rest])):[[]];
+    let best=0;
+    for(const order of permutations([0,1,2,3])){
+      const refs=Object.fromEntries(order.map((j,i)=>[`g${i+1}`,`g${j+1}`]));
+      let correct=0;
+      order.forEach((j,i)=>{
+        const g=a.gates[i],e=k.gates[j];
+        if(g.op!==e.op||(a.output===`g${i+1}`)!==(k.output===`g${j+1}`))return;
+        const fields=e.op==='NOT'?['a']:['a','b'];
+        const inputs=fields.map(f=>refs[g[f]]??g[f]),wanted=fields.map(f=>e[f]);
+        if(inputs.some(ref=>!['A','B','g1','g2','g3','g4'].includes(ref)))return;
+        if(['AND','OR','XOR','EQ'].includes(e.op)){inputs.sort();wanted.sort();}
+        if(JSON.stringify(inputs)===JSON.stringify(wanted))correct++;
+      });
+      best=Math.max(best,correct);
+    }
+    return Math.round(100*max*best/4)/100;
   }
   function defaults(kind) {
     const gates=[{op:'AND',a:'A',b:'B'},{op:'NOT',a:'g1',b:''},{op:'XOR',a:'A',b:'B'},{op:'OR',a:'g2',b:'g3'}];

@@ -3,6 +3,8 @@ import secrets
 import copy
 import json
 import re
+from itertools import permutations
+from decimal import Decimal, ROUND_HALF_UP
 from graph_materials import personalize_graphs
 
 
@@ -117,9 +119,9 @@ def build_logic_assessment(scheme_score):
     def task(kind, text, key, score=1, options=None, categories=None, explanation=''):
         return dict(question_type=kind, question_text=text, answer_key=key, max_score=score,
                     options=options or [], categories=categories or [], variant='1',
-                    descriptor='Логические операции. ' + ('S1, S2, S3 — по 0,5 балла; Y — 1,5 балла за полностью верный столбец.' if kind == 'truth_table' else 'Правильно выполняет задание.'),
-                    check_method='all_or_nothing', comment_explanation=explanation)
-    # Three scored columns: two intermediate signals and Y. Four operations still appear in the expression.
+                    descriptor=logic_rubric(kind, score),
+                    check_method='partial' if kind == 'multi_choice' else 'all_or_nothing', comment_explanation=explanation)
+    # Intermediate columns share half the points; the output column receives half.
     columns = [sub1, sub2, sub3, 'Y']
     table_key = rows
     return [
@@ -132,12 +134,44 @@ def build_logic_assessment(scheme_score):
         task('group_classification', 'Распределите восемь обозначений по логическим операциям. A̅ означает черту над переменной A.',
              {'∧': 'Конъюнкция', '&': 'Конъюнкция', '·': 'Конъюнкция', '∨': 'Дизъюнкция', '|': 'Дизъюнкция', '+': 'Дизъюнкция', '¬': 'Инверсия', 'A̅': 'Инверсия'},
              options=['∧', '&', '·', '∨', '|', '+', '¬', 'A̅'], categories=['Конъюнкция', 'Дизъюнкция', 'Инверсия']),
-        task('truth_table', f'Заполните таблицу истинности для Y = {expression}.\nS1 = {sub1}; S2 = {sub2}; S3 = {sub3}. В выражении две переменные и четыре логические операции. За полностью верные столбцы S1, S2, S3 — по 0,5 балла; за Y — 1,5 балла.',
+        task('truth_table', f'Заполните таблицу истинности для Y = {expression}.\nS1 = {sub1}; S2 = {sub2}; S3 = {sub3}. В выражении две переменные и четыре логические операции. Баллы за каждый столбец начисляются пропорционально числу верных ячеек: S1, S2, S3 — до 0,5 балла; Y — до 1,5 балла.',
              table_key, 3, options=columns, explanation='Для каждого набора A и B сначала вычислите S1, затем S2 и итоговый Y.'),
         task('logic_circuit', f'Постройте логическую схему для того же выражения: Y = {expression}.\nИспользуйте ровно четыре элемента. Выберите операции, соедините входы элементов и укажите выход Y. Все элементы должны участвовать в схеме.',
              dict(outputs=values, gates=gates, output='g4'), scheme_score, options=[expression],
-             explanation=f"S1 = {sub1}; S2 = ¬S1; S3 = {sub3}; Y = S2 {symbols[gates[3]['op']]} S3. За полностью верную схему из четырёх связанных элементов — {scheme_score} балла."),
+             explanation=f"S1 = {sub1}; S2 = ¬S1; S3 = {sub3}; Y = S2 {symbols[gates[3]['op']]} S3. " + logic_rubric('logic_circuit', scheme_score)),
     ]
+
+
+def logic_rubric(kind, maximum):
+    return {
+        'single_choice': 'За верный ответ — полный балл.',
+        'multi_choice': 'Доля балла = (верные отметки − лишние отметки) / число верных вариантов; минимум 0. Пропущенный вариант не отменяет верные отметки.',
+        'matching': 'Баллы пропорциональны числу верных пар.',
+        'group_classification': 'Баллы пропорциональны числу верно распределённых обозначений.',
+        'truth_table': 'S1, S2, S3 — по 1/6 максимума; Y — 1/2 максимума. Каждый столбец оценивается по доле верных ячеек. Итог округляется до сотых.',
+        'logic_circuit': f'По {maximum / 4:g} балла за верную операцию с верными входными соединениями; для выходного элемента проверяется связь с Y. Ошибка предыдущего элемента повторно не штрафуется.',
+    }.get(kind, '')
+
+
+def partial_circuit(answer):
+    """Keep unfinished gates for local grading; never evaluate invalid signals."""
+    if not isinstance(answer, dict) or not isinstance(answer.get('gates'), list) or len(answer['gates']) > 4:
+        raise ValueError('Invalid circuit')
+    gates = copy.deepcopy(answer['gates'])
+    if any(not isinstance(g, dict) for g in gates):
+        raise ValueError('Invalid gate')
+    output = answer.get('output')
+    if 'wires' in answer:
+        ids = {g['id']: f'g{i+1}' for i, g in enumerate(gates)}
+        incoming = {w['to']: w['from'] for w in answer['wires']}
+        if len(ids) != len(gates) or len(incoming) != len(answer['wires']):
+            raise ValueError('Duplicate gate or wire')
+        def source(port):
+            ref = incoming.get(port)
+            return ids.get(ref, ref)
+        output = source('Y:0')
+        gates = [dict(op=str(g.get('op', '')).upper(), a=source(f"{g['id']}:0"), b=source(f"{g['id']}:1")) for g in gates]
+    return dict(gates=gates + [{} for _ in range(4-len(gates))], output=output)
 
 
 def score_logic(kind, answer, key, max_score):
@@ -148,13 +182,40 @@ def score_logic(kind, answer, key, max_score):
         weights = [0.5, 0.5, 0.5, 1.5] if width == 4 else [1]*width
         correct = 0
         for col in range(width):
-            if all(isinstance(answer.get(row), list) and len(answer[row]) == width
-                   and str(answer[row][col]) == str(expected[col]) for row, expected in key.items()):
-                correct += weights[col]
-        return round(max_score * correct / sum(weights), 2)
+            correct += weights[col] * sum(
+                isinstance(answer.get(row), list) and len(answer[row]) > col
+                and str(answer[row][col]) == str(expected[col])
+                for row, expected in key.items()) / len(key)
+        return float(Decimal(str(max_score * correct / sum(weights))).quantize(Decimal('.01'), rounding=ROUND_HALF_UP))
     if kind == 'logic_circuit':
         try:
-            return float(max_score) if circuit_outputs(answer) == key['outputs'] and circuit_structure(answer) == circuit_structure(key) else 0.0
+            circuit_outputs(key)
+            answer = partial_circuit(answer)
+            if 'wires' in key:
+                key = normalize_circuit(key)
+            # Gate IDs/order are arbitrary. Match local operations and connections,
+            # without penalizing a downstream gate again for an upstream mistake.
+            best = 0
+            for order in permutations(range(4)):
+                refs = {f'g{i+1}': f'g{j+1}' for i, j in enumerate(order)}
+                correct = 0
+                for i, j in enumerate(order):
+                    actual, expected = answer['gates'][i], key['gates'][j]
+                    if actual.get('op') != expected['op']:
+                        continue
+                    if (answer['output'] == f'g{i+1}') != (key['output'] == f'g{j+1}'):
+                        continue
+                    fields = ('a',) if expected['op'] == 'NOT' else ('a', 'b')
+                    inputs = [refs.get(actual.get(f), actual.get(f)) for f in fields]
+                    wanted = [expected[f] for f in fields]
+                    if any(ref not in ('A', 'B', 'g1', 'g2', 'g3', 'g4') for ref in inputs):
+                        continue
+                    if expected['op'] in ('AND', 'OR', 'XOR', 'EQ'):
+                        inputs.sort()
+                        wanted.sort()
+                    correct += inputs == wanted
+                best = max(best, correct)
+            return round(max_score * best / 4, 2)
         except (ValueError, TypeError, KeyError, IndexError):
             return 0.0
     return 0.0
@@ -209,4 +270,17 @@ async def tasks_for_attempt(db, attempt_id, tasks, create=False):
                             'question_text':text,'logic_expression':expression,
                             'comment_explanation':saved.get('comment_explanation',task.get('comment_explanation',''))})
         tasks=revised
+    # Old launch snapshots retain their original questions and personalized keys.
+    # Apply the corrected rubric to this six-task bank on every grading path.
+    if len(tasks) == 6 and {t.get('question_type') for t in tasks} == {
+            'single_choice', 'multi_choice', 'matching', 'group_classification',
+            'truth_table', 'logic_circuit'}:
+        for task in tasks:
+            task['descriptor'] = logic_rubric(task['question_type'], float(task.get('max_score', 1)))
+            if task['question_type'] == 'truth_table':
+                task['question_text'] = task.get('question_text', '').replace(
+                    'За полностью верные столбцы S1, S2, S3 — по 0,5 балла; за Y — 1,5 балла.',
+                    'Баллы за столбцы начисляются пропорционально числу верных ячеек: S1, S2, S3 — до 0,5 балла; Y — до 1,5 балла.')
+            if task['question_type'] == 'multi_choice':
+                task['check_method'] = 'partial'
     return tasks

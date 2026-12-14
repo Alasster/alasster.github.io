@@ -12,6 +12,35 @@ from playwright.sync_api import sync_playwright
 
 
 class LogicBrowserTests(unittest.TestCase):
+    def test_partial_scoring_matches_server(self):
+        from evaluator import evaluate_answer
+        page = self.make_page()
+        for task in self.tasks[4:]:
+            answers = [None, {}, copy.deepcopy(task['answer_key'])]
+            partial = copy.deepcopy(task['answer_key'])
+            if task['question_type']=='truth_table':
+                partial['00'][1] = 1 - partial['00'][1]
+                answers.append(copy.deepcopy(partial))
+                partial.pop('01')
+            else:
+                partial['gates'][0]['op'] = 'OR' if partial['gates'][0]['op'] != 'OR' else 'AND'
+                for original in (task['answer_key'], partial):
+                    graph = {'gates':[], 'wires':[{'from':original['output'], 'to':'Y:0'}]}
+                    for i,g in enumerate(original['gates'], 1):
+                        graph['gates'].append({'id':f'g{i}', 'op':g['op'].lower()})
+                        for port, ref in enumerate([g['a']] if g['op']=='NOT' else [g['a'],g['b']]):
+                            graph['wires'].append({'from':ref, 'to':f'g{i}:{port}'})
+                    graph['gates'].reverse()
+                    answers.append(copy.deepcopy(graph))
+                    graph['wires'].pop()
+                    answers.append(graph)
+                self.assertEqual(evaluate_answer('logic_circuit', answers[3], task['answer_key'], 3)[0], 3)
+            answers.append(partial)
+            for answer in answers:
+                expected = evaluate_answer(task['question_type'], answer, task['answer_key'], task['max_score'])[0]
+                self.assertEqual(page.evaluate('([t,a])=>LogicTasks.score(t,a)', [task, answer]), expected)
+        page.close()
+
     @classmethod
     def setUpClass(cls):
         cls.runtime = sync_playwright().start()

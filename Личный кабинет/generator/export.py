@@ -65,10 +65,10 @@ def format_submitted_date(dt_str: str) -> str:
 def get_attempt_total_score(att: dict, answers_by_attempt: dict) -> float:
     att_answers = answers_by_attempt.get(att.get("id"), {})
     if att_answers:
-        return round(sum(float(a.get("final_score") if a and a.get("final_score") is not None else 0.0) for a in att_answers.values()), 1)
+        return round(sum(float(a.get("final_score") if a and a.get("final_score") is not None else 0.0) for a in att_answers.values()), 2)
     if att.get("total_score") is not None:
         try:
-            return round(float(att["total_score"]), 1)
+            return round(float(att["total_score"]), 2)
         except Exception:
             pass
     return 0.0

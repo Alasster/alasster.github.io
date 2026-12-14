@@ -19,6 +19,7 @@ import database
 from evaluator import evaluate_answer
 from logic_materials import build_logic_assessment, circuit_outputs, tasks_for_attempt
 from models import TaskItem
+from regrade_logic import regrade_logic
 from fastapi import FastAPI, Depends, HTTPException
 
 
@@ -48,10 +49,28 @@ class LogicScoringTests(unittest.TestCase):
         task = build_logic_assessment(3)[4]
         answer = copy.deepcopy(task['answer_key'])
         answer['00'][1] = 1-answer['00'][1]
-        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.5, True))
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.88, True))
         self.assertEqual(evaluate_answer('truth_table', {}, task['answer_key'], 3), (0., True))
         answer.pop('01')
-        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (0., True))
+        self.assertEqual(evaluate_answer('truth_table', answer, task['answer_key'], 3), (2.13, True))
+
+    def test_partial_multi_choice_and_select_all(self):
+        task = build_logic_assessment(3)[1]
+        for answer, score in [(task['answer_key'][:1], .5), (task['answer_key'], 1),
+                              (task['options'], 0), ([], 0)]:
+            self.assertEqual(evaluate_answer('multi_choice', answer, task['answer_key'], 1, task['check_method']), (score, True))
+
+    def test_screenshot_table_and_circuit(self):
+        gates = [dict(op='OR', a='A', b='B'), dict(op='NOT', a='g1', b=''),
+                 dict(op='AND', a='A', b='B'), dict(op='XOR', a='g2', b='g3')]
+        key = dict(gates=gates, output='g4', outputs=[1, 0, 0, 1])
+        answer = copy.deepcopy(key)
+        answer['gates'][0]['op'] = 'AND'
+        answer['gates'][2]['op'] = 'OR'
+        self.assertEqual(evaluate_answer('logic_circuit', answer, key, 3), (1.5, True))
+        table = {'00':[0,1,0,1], '01':[1,0,0,0], '10':[1,0,0,0], '11':[1,0,1,1]}
+        submitted = {'00':[0,1,0,1], '01':[0,1,1,0], '10':[0,1,1,1], '11':[1,0,0,0]}
+        self.assertEqual(evaluate_answer('truth_table', submitted, table, 3), (1.38, True))
 
     def test_bad_circuits(self):
         task = build_logic_assessment(3)[5]
@@ -62,7 +81,11 @@ class LogicScoringTests(unittest.TestCase):
             elif change == 'wrong_op': answer['gates'][0]['op'] = 'EXEC'
             elif change == 'unfilled': answer['gates'][0]['a'] = ''
             else: answer['gates'].append(answer['gates'][0])
-            self.assertEqual(evaluate_answer('logic_circuit', answer, task['answer_key'], 3), (0., True), change)
+            score, graded = evaluate_answer('logic_circuit', answer, task['answer_key'], 3)
+            self.assertTrue(graded)
+            self.assertLess(score, 3, change)
+            if change == 'extra_gate': self.assertEqual(score, 0)
+            else: self.assertGreater(score, 0, change)
 
     def test_existing_task_types(self):
         bank = json.loads((GEN/'materials/sor9_q2.json').read_text(encoding='utf-8'))
@@ -171,6 +194,35 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
             await self.ns['auto_grade_attempt'](db,'pupil',json.dumps(tasks,ensure_ascii=False))
             score=await (await db.execute("SELECT SUM(final_score) AS total FROM student_answers WHERE attempt_id='pupil'")).fetchone()
             self.assertEqual(score['total'],10)
+
+    async def test_regrade_preserves_answers_manual_marks_and_is_idempotent(self):
+        tasks = build_logic_assessment(3)
+        for i, task in enumerate(tasks):
+            task.update(id=f'r{i}', check_method='all_or_nothing')
+        snapshot = json.dumps(tasks, ensure_ascii=False)
+        async with database.get_db() as db:
+            await db.execute("INSERT INTO launches (id,test_id,teacher_id,title,allowed_classes_json,snapshot_tasks_json,created_at) VALUES ('run','work','t','Logic','[]',?,'now')", (snapshot,))
+            for ident, status in [('done','submitted'), ('active','in_progress')]:
+                await db.execute("INSERT INTO student_attempts (id,launch_id,student_name,student_class,attempt_token,status,created_at) VALUES (?,'run','Pupil','9',?,?,'now')", (ident, ident, status))
+                for i, task in enumerate(tasks):
+                    answer = task['answer_key'][:1] if i == 1 else task['answer_key']
+                    await db.execute('INSERT INTO student_answers (id,attempt_id,task_id,answer_json,auto_score,manual_score,final_score,updated_at) VALUES (?,?,?,?,0,?,?,?)',
+                        (f'{ident}{i}', ident, task['id'], json.dumps(answer,ensure_ascii=False), .25 if i == 2 else None, .25 if i == 2 else 0, 'before'))
+            await db.commit()
+            before = [dict(r) for r in await (await db.execute('SELECT * FROM student_answers ORDER BY id')).fetchall()]
+            self.assertEqual(await regrade_logic(db), dict(attempts=1,answers=6,changed=6))
+            after = [dict(r) for r in await (await db.execute('SELECT * FROM student_answers ORDER BY id')).fetchall()]
+            for old, new in zip(before, after):
+                self.assertEqual(old['answer_json'], new['answer_json'])
+                self.assertEqual(old['manual_score'], new['manual_score'])
+                if old['attempt_id']=='active': self.assertEqual(old, new)
+            self.assertEqual(next(r for r in after if r['id']=='done1')['final_score'], .5)
+            self.assertEqual(next(r for r in after if r['id']=='done2')['final_score'], .25)
+            self.assertEqual((await (await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id='run'")).fetchone())[0], snapshot)
+            backups = await (await db.execute('SELECT old_row_json FROM logic_score_audit')).fetchall()
+            self.assertEqual(len(backups), 6)
+            self.assertEqual({json.loads(r[0])['id'] for r in backups}, {r['id'] for r in before if r['attempt_id']=='done'})
+            self.assertEqual(await regrade_logic(db), dict(attempts=0,answers=0,changed=0))
 
     async def test_upgrade_keeps_existing_launch_snapshot_and_original(self):
         result=await self.ns['add_sor9_materials']('work',self.teacher)
