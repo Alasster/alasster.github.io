@@ -215,17 +215,76 @@
       return '<p>В сохранённом ответе нет элементов схемы.</p>';
     // Review is not validation: retain incomplete, cyclic and disconnected work.
     const gates=answer.gates.filter(g=>g&&typeof g==='object');
-    const height=Math.max(380,Math.ceil(gates.length/3)*160+80);
-    const points={A:[30,80],B:[30,height-70],Y:[720,height/2]};
     const graph=Array.isArray(answer.wires);
-    gates.forEach((g,i)=>{points[graph?g.id:`g${i+1}`]=[170+(i%3)*175,80+Math.floor(i/3)*160];});
-    const wires=graph?answer.wires:[];
+    const gateIds=gates.map((g,i)=>graph&&g.id?g.id:`g${i+1}`);
+    const gateSet=new Set(gateIds);
+    const wires=graph?[...answer.wires]:[];
     if(!graph){
       gates.forEach((g,i)=>{
         if(g.a)wires.push({from:g.a,to:`g${i+1}:0`});
-        if(g.b&&g.op!=='NOT')wires.push({from:g.b,to:`g${i+1}:1`});
+        if(g.b&&String(g.op||'').toUpperCase()!=='NOT')wires.push({from:g.b,to:`g${i+1}:1`});
       });
       if(answer.output)wires.push({from:answer.output,to:'Y:0'});
+    }
+    const parents=Object.fromEntries(gateIds.map(id=>[id,[]]));
+    for(const w of wires){
+      if(!w||typeof w.to!=='string')continue;
+      const target=w.to.slice(0,w.to.lastIndexOf(':'));
+      if(gateSet.has(target)&&w.from)parents[target].push(w.from);
+    }
+    const cols={}, visiting=new Set();
+    const getCol=id=>{
+      if(!gateSet.has(id))return 0;
+      if(cols[id]!=null)return cols[id];
+      if(visiting.has(id))return 1;
+      visiting.add(id);
+      let maxP=0;
+      for(const p of parents[id]){
+        if(gateSet.has(p))maxP=Math.max(maxP,getCol(p));
+      }
+      visiting.delete(id);
+      return (cols[id]=Math.min(gates.length,maxP+1));
+    };
+    gateIds.forEach(getCol);
+    const maxCol=Math.max(1,...Object.values(cols));
+    const byCol=Array.from({length:maxCol+1},()=>[]);
+    gateIds.forEach(id=>byCol[cols[id]].push(id));
+    const maxRows=Math.max(2,...byCol.map(c=>c.length));
+    const height=Math.max(360,maxRows*136+60);
+    const width=maxCol<=3?760:170+maxCol*175+60;
+    const xMap=maxCol===1?[36,380]:maxCol===2?[36,255,505]:maxCol===3?[36,200,390,580]:Array.from({length:maxCol+1},(_,c)=>c===0?36:170+(c-1)*175);
+    const yOut=width-40;
+    const points={A:[36,88],B:[36,height-88],Y:[yOut,height/2]};
+    for(let c=1;c<=maxCol;c++){
+      const ids=byCol[c];
+      if(!ids.length)continue;
+      const desired=ids.map(id=>{
+        const py=parents[id].map(p=>points[p]?.[1]).filter(v=>typeof v==='number');
+        return py.length?py.reduce((a,b)=>a+b,0)/py.length:height/2;
+      });
+      const ordered=ids.map((id,idx)=>({id,y:desired[idx],idx})).sort((a,b)=>a.y-b.y||a.idx-b.idx);
+      const minGap=112, topPad=68, botPad=height-68;
+      if(ordered.length===1){
+        ordered[0].y=Math.max(topPad,Math.min(botPad,ordered[0].y));
+      } else {
+        const span=botPad-topPad, step=Math.max(minGap,span/ordered.length);
+        const total=(ordered.length-1)*minGap;
+        ordered.forEach((item,i)=>{
+          const evenY=topPad+(span*(i+0.5))/ordered.length;
+          item.y=Math.max(topPad,Math.min(botPad,item.y));
+          if(i>0&&item.y<ordered[i-1].y+minGap)item.y=ordered[i-1].y+minGap;
+          if(ordered[ordered.length-1].y>botPad&&total<=span)item.y=evenY;
+        });
+        for(let i=ordered.length-2;i>=0;i--){
+          if(ordered[i].y>ordered[i+1].y-minGap)ordered[i].y=ordered[i+1].y-minGap;
+        }
+        if(ordered[0].y<topPad){
+          const shift=topPad-ordered[0].y;
+          ordered.forEach(item=>{item.y+=shift;});
+        }
+        void step;
+      }
+      ordered.forEach(item=>{points[item.id]=[xMap[c],Math.round(item.y)];});
     }
     let paths='';
     for(const wire of wires){
@@ -233,15 +292,26 @@
       const split=wire.to.lastIndexOf(':'),target=wire.to.slice(0,split),port=wire.to.slice(split+1);
       const from=points[wire.from],to=points[target];
       if(!from||!to)continue;
-      const x1=from[0]+(wire.from==='A'||wire.from==='B'?15:55),x2=to[0]-(target==='Y'?10:55);
-      const y2=to[1]+(target==='Y'?0:port==='1'?12:-12);
-      paths+=`<path data-saved-wire d="M${x1} ${from[1]} C${x1+35} ${from[1]} ${x2-35} ${y2} ${x2} ${y2}" fill="none" stroke="var(--accent,#536dfe)" stroke-width="2.5"/>`;
+      const x1=from[0]+(wire.from==='A'||wire.from==='B'?16:56),x2=to[0]-(target==='Y'?14:56);
+      const y2=to[1]+(target==='Y'?0:port==='1'?13:-13);
+      let d;
+      if(x2<=x1+10){
+        const loopY=Math.min(from[1],y2)-58;
+        d=`M${x1} ${from[1]} C${x1+45} ${loopY} ${x2-45} ${loopY} ${x2} ${y2}`;
+      } else {
+        const dx=Math.max(42,(x2-x1)*0.45);
+        d=`M${x1} ${from[1]} C${x1+dx} ${from[1]} ${x2-dx} ${y2} ${x2} ${y2}`;
+      }
+      paths+=`<path data-saved-wire d="${d}" fill="none" stroke="var(--accent,#536dfe)" stroke-width="2.4" stroke-linecap="round"/>`;
     }
     const nodes=gates.map((g,i)=>{
-      const [x,y]=points[graph?g.id:`g${i+1}`],op=String(g.op||'').toUpperCase();
-      return `<g data-saved-gate><rect x="${x-55}" y="${y-30}" width="110" height="60" rx="12" fill="var(--surface,#eef1f7)" stroke="#7986cb" stroke-width="2"/><text x="${x}" y="${y-40}" text-anchor="middle" fill="currentColor">S${i+1}</text><text x="${x}" y="${y+6}" text-anchor="middle" fill="currentColor">${esc(ops[op]||op||'?')}</text></g>`;
+      const gid=gateIds[i],[x,y]=points[gid],op=String(g.op||'').toUpperCase();
+      const ports=op==='NOT'
+        ?`<circle cx="${x-56}" cy="${y-13}" r="3.5" fill="#7986cb"/><circle cx="${x+56}" cy="${y}" r="3.5" fill="#7986cb"/>`
+        :`<circle cx="${x-56}" cy="${y-13}" r="3.5" fill="#7986cb"/><circle cx="${x-56}" cy="${y+13}" r="3.5" fill="#7986cb"/><circle cx="${x+56}" cy="${y}" r="3.5" fill="#7986cb"/>`;
+      return `<g data-saved-gate><rect x="${x-56}" y="${y-32}" width="112" height="64" rx="12" fill="var(--surface,#eef1f7)" stroke="#7986cb" stroke-width="2"/>${ports}<text x="${x}" y="${y-11}" text-anchor="middle" fill="#64748b" font-size="11" font-weight="700">S${i+1}</text><text x="${x}" y="${y+13}" text-anchor="middle" fill="currentColor" font-size="15" font-weight="700">${esc(ops[op]||op||'?')}</text></g>`;
     }).join('');
-    return `<svg viewBox="0 0 760 ${height}" role="img" aria-label="Сохранённая схема ученика" style="display:block;width:100%;min-height:190px">${paths}${nodes}<text x="15" y="86" fill="currentColor">A</text><text x="15" y="${height-64}" fill="currentColor">B</text><text x="720" y="${height/2+6}" fill="currentColor">Y</text></svg>`;
+    return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Сохранённая схема ученика" style="display:block;width:100%;min-height:190px">${paths}${nodes}<circle cx="${points.A[0]+16}" cy="${points.A[1]}" r="4" fill="#536dfe"/><text x="${points.A[0]}" y="${points.A[1]+6}" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">A</text><circle cx="${points.B[0]+16}" cy="${points.B[1]}" r="4" fill="#536dfe"/><text x="${points.B[0]}" y="${points.B[1]+6}" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">B</text><circle cx="${points.Y[0]-14}" cy="${points.Y[1]}" r="4" fill="#536dfe"/><text x="${points.Y[0]+4}" y="${points.Y[1]+6}" text-anchor="middle" fill="currentColor" font-size="17" font-weight="700">Y</text></svg>`;
   }
   const matrixStates = new Map();
   const labels = ['A','B','C','D'];
