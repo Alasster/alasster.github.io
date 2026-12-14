@@ -3939,8 +3939,9 @@
     let soundOn = false, audioCtx = null, completed = [], drafts = {}, passed = 0;
     let suppressClick = false, checkedVerdict = null, flowTracks = [], flowMoving = true;
 
+    try { localStorage.removeItem(KEY); } catch (_) {}
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+      const s = JSON.parse(sessionStorage.getItem(KEY) || '{}');
       completed = Array.isArray(s.completed) ? s.completed.filter(i => Number.isInteger(i) && i >= 0 && i < 10) : [];
       drafts = s.drafts && typeof s.drafts === 'object' ? s.drafts : {};
       level = Number.isInteger(s.level) && s.level >= 0 && s.level < 10 ? s.level : 0;
@@ -3967,7 +3968,7 @@
     };
     const save = () => {
       drafts[level] = { nodes, edges, inputs, serial };
-      try { localStorage.setItem(KEY, JSON.stringify({ completed, drafts, level })); } catch (_) {}
+      try { sessionStorage.setItem(KEY, JSON.stringify({ completed, drafts, level })); } catch (_) {}
     };
     const snapshot = () => {
       history.push(JSON.stringify({ nodes, edges, inputs, serial }));
