@@ -232,9 +232,14 @@ class DeviceTokenJoinTests(unittest.TestCase):
     def test_ui_hides_workplace_column_and_token_text(self):
         teacher_html = (GEN_DIR / "templates" / "teacher.html").read_text(encoding="utf-8")
         teacher_js = (GEN_DIR / "static" / "js" / "teacher.js").read_text(encoding="utf-8")
+        dashboard_html = (ROOT / "dashboard.html").read_text(encoding="utf-8")
+        cabinet_gen_js = (ROOT / "static" / "test-generator.js").read_text(encoding="utf-8")
         self.assertNotIn("Рабочее место", teacher_html)
+        self.assertNotIn("Рабочее место (ПК / Сеть)", dashboard_html)
         self.assertNotIn("device_label", teacher_js)
+        self.assertNotIn("device_label", cabinet_gen_js)
         self.assertNotIn("device_token", teacher_js)
+        self.assertNotIn("device_token", cabinet_gen_js)
 
 
 if __name__ == "__main__":
