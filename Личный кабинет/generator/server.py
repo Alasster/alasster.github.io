@@ -1522,6 +1522,25 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
         """, (launch_id,))
         answers = [dict(a) for a in await cur_ans.fetchall()]
 
+        # Teacher-owned route: expose the audit only inside the authorized review.
+        audit_rows = []
+        audit_exists = await (await db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='logic_score_audit'")).fetchone()
+        if audit_exists:
+            audit_rows = await (await db.execute('''
+                SELECT x.answer_id, x.old_row_json, x.new_auto_score, x.changed_at
+                FROM logic_score_audit x JOIN student_attempts sa ON sa.id=x.attempt_id
+                WHERE sa.launch_id=? ORDER BY x.changed_at
+            ''', (launch_id,))).fetchall()
+        revisions = {}
+        for revision in audit_rows:
+            previous = json.loads(revision['old_row_json'])
+            revisions[revision['answer_id']] = dict(
+                before=previous.get('auto_score'), after=revision['new_auto_score'],
+                changed_at=revision['changed_at'])
+        for answer in answers:
+            if answer['id'] in revisions:
+                answer['score_revision'] = revisions[answer['id']]
+
         # Группируем ответы по attempt_id
         answers_by_attempt = {}
         for a in answers:

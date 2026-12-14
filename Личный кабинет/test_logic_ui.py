@@ -12,6 +12,33 @@ from playwright.sync_api import sync_playwright
 
 
 class LogicBrowserTests(unittest.TestCase):
+    def test_review_keeps_incomplete_disconnected_and_cyclic_circuits(self):
+        page = self.make_page()
+        examples = [
+            {'gates':[{'id':'x','op':'or'}], 'wires':[{'from':'A','to':'x:0'}]},
+            {'gates':[{'id':'x','op':'or'},{'id':'y','op':'not'}],
+             'wires':[{'from':'x','to':'y:0'},{'from':'y','to':'x:0'}]},
+            {'gates':[{'op':'OR','a':'A','b':'B'}, {'op':'NOT','a':'g1'}], 'output':''},
+        ]
+        for answer in examples:
+            original = copy.deepcopy(answer)
+            html = page.evaluate("a=>LogicTasks.readOnly('logic_circuit',a)",answer)
+            page.locator('#tasks-container').evaluate('(e,h)=>e.innerHTML=h',html)
+            self.assertEqual(page.locator('[data-saved-gate]').count(),len(answer['gates']))
+            self.assertGreater(page.locator('[data-saved-wire]').count(),0)
+            self.assertEqual(answer,original)
+        page.close()
+
+    def test_submit_snapshot_captures_gate_before_animation_frame(self):
+        page = self.make_page()
+        task = self.tasks[5]
+        page.evaluate("t=>{document.querySelector('#tasks-container').innerHTML=LogicTasks.render(t,null,()=>{});}",task)
+        page.locator('[data-cb-add="or"]').wait_for()
+        snapshot = page.evaluate("id=>{document.querySelector('[data-cb-add=or]').click();return LogicTasks.snapshot(id)}",task['id'])
+        self.assertEqual(len(snapshot['gates']),1)
+        self.assertEqual(snapshot['gates'][0]['op'],'or')
+        page.close()
+
     def test_partial_scoring_matches_server(self):
         from evaluator import evaluate_answer
         page = self.make_page()

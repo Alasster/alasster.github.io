@@ -118,10 +118,10 @@
       if(state.answer.output)initial.wires.push({from:state.answer.output,to:'Y:0'});
     }
     const expression=state.task.logic_expression||state.task.options?.[0]||state.task.question_text.match(/Y\s*=\s*([^\n.]+)/)?.[1];
-    let last=null;
-    Q2.WIDGETS.circuitBuilder(host,{vars:2,xor:true,eq:true,shape:'rect',assessment:true,tasks:[expressionAst(expression)],initialState:initial,onChange:value=>{
+    let last=JSON.stringify(initial);
+    state.editor=Q2.WIDGETS.circuitBuilder(host,{vars:2,xor:true,eq:true,shape:'rect',assessment:true,tasks:[expressionAst(expression)],initialState:initial,onChange:value=>{
+      if(bindings.get(id)!==state||!host.isConnected)return;
       const serialized=JSON.stringify(value);
-      if(last===null){last=serialized;return;}
       if(last===serialized)return;
       last=serialized;state.answer=value;state.onChange(structuredClone(value));
     }});
@@ -205,10 +205,43 @@
     return '<p style="margin-top:16px;font-weight:700">Эталон для учителя</p>'+render(task,task.answer_key,()=>{},'key').replaceAll('<select ', '<select disabled ');
   }
   function readOnly(kind,answer) {
-    if(kind==='logic_circuit') {try {if(answer?.wires) answer=normalizeGraph(answer);} catch {answer=null;} return diagram(answer && Array.isArray(answer.gates) && answer.gates.length===4 ? answer : blank());}
+    if(kind==='logic_circuit') return savedCircuit(answer);
     const width=Object.values(answer||{}).find(Array.isArray)?.length||4;
     const labels=['A','B',...Array.from({length:width-1},(_,i)=>`S${i+1}`),'Y'];
     return `<table style="width:100%;text-align:center;border-collapse:collapse"><thead><tr>${labels.map(h=>`<th style="padding:6px">${h}</th>`).join('')}</tr></thead><tbody>${['00','01','10','11'].map(row=>`<tr><td>${row[0]}</td><td>${row[1]}</td>${Array.from({length:width},(_,i)=>`<td style="padding:6px">${esc(answer?.[row]?.[i]??'—')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+  function savedCircuit(answer) {
+    if(!answer||!Array.isArray(answer.gates)||!answer.gates.length)
+      return '<p>В сохранённом ответе нет элементов схемы.</p>';
+    // Review is not validation: retain incomplete, cyclic and disconnected work.
+    const gates=answer.gates.filter(g=>g&&typeof g==='object');
+    const height=Math.max(380,Math.ceil(gates.length/3)*160+80);
+    const points={A:[30,80],B:[30,height-70],Y:[720,height/2]};
+    const graph=Array.isArray(answer.wires);
+    gates.forEach((g,i)=>{points[graph?g.id:`g${i+1}`]=[170+(i%3)*175,80+Math.floor(i/3)*160];});
+    const wires=graph?answer.wires:[];
+    if(!graph){
+      gates.forEach((g,i)=>{
+        if(g.a)wires.push({from:g.a,to:`g${i+1}:0`});
+        if(g.b&&g.op!=='NOT')wires.push({from:g.b,to:`g${i+1}:1`});
+      });
+      if(answer.output)wires.push({from:answer.output,to:'Y:0'});
+    }
+    let paths='';
+    for(const wire of wires){
+      if(!wire||typeof wire.to!=='string')continue;
+      const split=wire.to.lastIndexOf(':'),target=wire.to.slice(0,split),port=wire.to.slice(split+1);
+      const from=points[wire.from],to=points[target];
+      if(!from||!to)continue;
+      const x1=from[0]+(wire.from==='A'||wire.from==='B'?15:55),x2=to[0]-(target==='Y'?10:55);
+      const y2=to[1]+(target==='Y'?0:port==='1'?12:-12);
+      paths+=`<path data-saved-wire d="M${x1} ${from[1]} C${x1+35} ${from[1]} ${x2-35} ${y2} ${x2} ${y2}" fill="none" stroke="var(--accent,#536dfe)" stroke-width="2.5"/>`;
+    }
+    const nodes=gates.map((g,i)=>{
+      const [x,y]=points[graph?g.id:`g${i+1}`],op=String(g.op||'').toUpperCase();
+      return `<g data-saved-gate><rect x="${x-55}" y="${y-30}" width="110" height="60" rx="12" fill="var(--surface,#eef1f7)" stroke="#7986cb" stroke-width="2"/><text x="${x}" y="${y-40}" text-anchor="middle" fill="currentColor">S${i+1}</text><text x="${x}" y="${y+6}" text-anchor="middle" fill="currentColor">${esc(ops[op]||op||'?')}</text></g>`;
+    }).join('');
+    return `<svg viewBox="0 0 760 ${height}" role="img" aria-label="Сохранённая схема ученика" style="display:block;width:100%;min-height:190px">${paths}${nodes}<text x="15" y="86" fill="currentColor">A</text><text x="15" y="${height-64}" fill="currentColor">B</text><text x="720" y="${height/2+6}" fill="currentColor">Y</text></svg>`;
   }
   const matrixStates = new Map();
   const labels = ['A','B','C','D'];
@@ -243,6 +276,10 @@
     return {question_text:'Заполните матрицу смежности. Строка — откуда, столбец — куда. 1 — есть связь, 0 — нет. Петель нет. Для неориентированного графа заполните обе симметричные ячейки.',options:[JSON.stringify({directed:false,edges:[[0,1],[0,2],[1,3],[2,3]]})],answer_key:{A:[0,1,1,0],B:[1,0,0,1],C:[1,0,0,1],D:[0,1,1,0]},max_score:4,check_method:'partial',descriptor:'По 1 баллу за полностью верную строку матрицы, включая диагональ. Максимум 4 балла.'};
   }
   window.LogicTasks={
+    snapshot:(taskId,scope='exam')=>{
+      const state=bindings.get(`${scope}:${taskId}`);
+      return state?structuredClone(state.editor?.getState()??state.answer):undefined;
+    },
     render:(t,a,cb,s='exam')=>t.question_type==='adjacency_matrix'?graphView(t,a,cb,s):render(t,a,cb,s),
     score:(t,a)=>t.question_type==='adjacency_matrix'?matrixScore(t,a):score(t,a),
     defaults:kind=>kind==='adjacency_matrix'?matrixDefaults():defaults(kind),

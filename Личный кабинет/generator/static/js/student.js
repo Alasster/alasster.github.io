@@ -2484,7 +2484,10 @@ function collectAllAnswers() {
   if (Array.isArray(currentTasks)) {
     currentTasks.forEach(t => {
       const tId = t.id;
-      if (t.question_type === "single_choice") {
+      if (t.question_type === 'logic_circuit' && window.LogicTasks?.snapshot) {
+        const current = LogicTasks.snapshot(tId);
+        if (current !== undefined) answers[tId] = current;
+      } else if (t.question_type === "single_choice") {
         const checked = document.querySelector(`input[name="task-${tId}"]:checked`);
         if (checked && checked.value) {
           answers[tId] = checked.value;
@@ -2596,6 +2599,11 @@ async function submitWork(isAutoExpired = false) {
     if (heartbeatInterval) clearInterval(heartbeatInterval);
 
     try {
+      if (currentAttempt.id) {
+        localStorage.setItem(`bagalau_submission_${currentAttempt.id}`, JSON.stringify({
+          submitted_at: successData.submitted_at, answers: allAnswers
+        }));
+      }
       localStorage.removeItem(`bagalau_draft_${launchId}`);
     } catch (e) {}
 

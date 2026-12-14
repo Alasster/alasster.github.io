@@ -2317,7 +2317,11 @@
     const cbLessonKey = document.body.dataset.lessonId || location.pathname;
     const cbSessionKey = `q2-cb-session-v1:${cbLessonKey}:${is3 ? 3 : 2}:${hasEq ? 1 : 0}:${task1Analyze ? 1 : 0}`;
     let cbSaved = null;
-    try { cbSaved = JSON.parse(sessionStorage.getItem(cbSessionKey) || 'null'); } catch (_) {}
+    // Assessments restore the attempt's authoritative answer, never a lesson's
+    // stale shared session (which may belong to another task/student).
+    if (!assessment) {
+      try { cbSaved = JSON.parse(sessionStorage.getItem(cbSessionKey) || 'null'); } catch (_) {}
+    }
 
     const gateLbl = { and: 'И ∧', or: 'ИЛИ ∨', not: 'НЕ ¬', xor: 'XOR ⊕', eq: 'ЭКВ ↔' };
     const evalOp2 = (op, x, y) => op === 'and' ? (x & y) : op === 'or' ? (x | y) : op === 'xor' ? (x ^ y) : (x === y ? 1 : 0);
@@ -2465,6 +2469,7 @@
     let pendingFrom = null;
 
     const saveCbSession = () => {
+      if (assessment) return;
       try {
         sessionStorage.setItem(cbSessionKey, JSON.stringify({
           current,
@@ -3245,6 +3250,7 @@
 
     tabs.forEach((tab, i) => tab.addEventListener('click', () => render(i)));
     render(current);
+    return { getState: () => structuredClone(states[current]) };
   };
 
   WIDGETS.circuitDecoder = function (el, cfg) {

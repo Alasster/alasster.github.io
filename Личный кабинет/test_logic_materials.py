@@ -154,7 +154,7 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
         await database.init_db()
         self.teacher = {'id':'t'}
         tree = ast.parse((GEN/'server.py').read_text(encoding='utf-8'))
-        funcs = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name in ('add_sor9_materials','sync_launches_for_test','auto_grade_attempt')]
+        funcs = [node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name in ('add_sor9_materials','sync_launches_for_test','auto_grade_attempt','get_launch_grading_data')]
         self.ns = dict(app=FastAPI(), get_current_teacher=lambda:None, Depends=Depends, TaskItem=TaskItem,
                        HTTPException=HTTPException, get_db=database.get_db, json=json, os=os, uuid=uuid,
                        datetime=datetime, timezone=timezone, timedelta=timedelta, __file__=str(GEN/'server.py'),
@@ -223,6 +223,13 @@ class MigrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(backups), 6)
             self.assertEqual({json.loads(r[0])['id'] for r in backups}, {r['id'] for r in before if r['attempt_id']=='done'})
             self.assertEqual(await regrade_logic(db), dict(attempts=0,answers=0,changed=0))
+        review = await self.ns['get_launch_grading_data']('run', self.teacher)
+        revision = review['answers_by_attempt']['done']['r1']['score_revision']
+        self.assertEqual((revision['before'], revision['after']), (0, .5))
+        self.assertNotIn('old_row_json', revision)
+        with self.assertRaises(HTTPException) as denied:
+            await self.ns['get_launch_grading_data']('run', {'id':'stranger'})
+        self.assertEqual(denied.exception.status_code, 404)
 
     async def test_upgrade_keeps_existing_launch_snapshot_and_original(self):
         result=await self.ns['add_sor9_materials']('work',self.teacher)

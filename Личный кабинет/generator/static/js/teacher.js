@@ -2570,6 +2570,10 @@ function formatDuration(startedAt, submittedAt) {
 }
 
 function formatQuestionReviewHtml(t, ans, isPrint = false) {
+  if (ans?.score_revision) {
+    const {score_revision:r,...answer}=ans;
+    return `<p style="font-size:0.85rem;color:var(--text-muted)">Автоматический балл перепроверен: ${r.before==null?'не выставлен':Number(r.before)} → ${Number(r.after)}.${ans.manual_score!=null?' Ручная оценка учителя сохранена.':''}</p>`+formatQuestionReviewHtml(t,answer,isPrint);
+  }
   if (t.question_type === 'python_code') {
     return PythonTaskUI.review(t, ans, escapeHtml);
   }
@@ -3178,7 +3182,7 @@ function openStudentGradingModal(attemptId) {
     container.appendChild(card);
   });
 
-  totalScore = Math.round(totalScore * 10) / 10;
+  totalScore = Math.round(totalScore * 100) / 100;
   maxScore = Math.round(maxScore * 10) / 10;
   const pct = maxScore > 0 ? Math.round(totalScore / maxScore * 100) : 0;
 
@@ -3250,7 +3254,7 @@ function printStudentSheet(attemptId) {
     if (isAnswerGiven(ans.answer_parsed)) answeredCount++;
   });
 
-  totalScore = Math.round(totalScore * 10) / 10;
+  totalScore = Math.round(totalScore * 100) / 100;
   maxScore = Math.round(maxScore * 10) / 10;
   const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
   const durationText = formatDuration(att.started_at, att.submitted_at);
