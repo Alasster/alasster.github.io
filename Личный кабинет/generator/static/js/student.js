@@ -91,7 +91,7 @@ function showTabWarningToast() {
   const text = document.getElementById("tab-warning-text");
   if (!toast) return;
   if (text) {
-    text.textContent = `Учителю отправлено уведомление. Зафиксировано переключений окон / Alt+Tab: ${tabSwitchesCount}.`;
+    text.innerHTML = `Учителю отправлено уведомление<span class="tab-warn-desktop-only">. Зафиксировано переключений окон / Alt+Tab: ${tabSwitchesCount}.</span>`;
   }
   toast.style.display = "flex";
   if (toastTimeout) clearTimeout(toastTimeout);
