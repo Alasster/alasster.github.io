@@ -120,6 +120,25 @@
     height:18px;
     font-size:12px;
   }
+  [data-logic-kind="truth_table"] th {
+    padding:6px 4px !important;
+    font-size:0.84rem;
+  }
+  [data-logic-kind="truth_table"] td {
+    padding:4px 3px !important;
+  }
+  [data-logic-kind="truth_table"] select.form-control {
+    min-width:48px !important;
+    min-height:38px !important;
+    padding:6px 20px 6px 8px !important;
+    background-position:right 6px center !important;
+    background-size:12px 12px !important;
+    text-align:center;
+    text-align-last:center;
+    font-size:0.92rem !important;
+    font-weight:700 !important;
+    border-radius:10px !important;
+  }
 }
 /* Adjacency matrix task: table first, graph second, stacked on phones. */
 .adjacency-layout {display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:24px;align-items:center;margin:16px 0}
