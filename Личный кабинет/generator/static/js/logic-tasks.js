@@ -160,7 +160,7 @@
     if(task.question_type==='truth_table'){
       const rows=Object.keys(key||{}),width=rows.length?key[rows[0]].length:0;
       if(!width) return 0;
-      const weights=width===4?[0.5,0.5,0.5,1.5]:Array(width).fill(1);
+      const weights=Array(width).fill(1);
       const correct=weights.reduce((sum,weight,i)=>sum+weight*rows.filter(r=>Array.isArray(answer?.[r])&&answer[r].length>i&&String(answer[r][i])===String(key[r][i])).length/rows.length,0);
       return Math.round(100*max*correct/weights.reduce((a,b)=>a+b,0))/100;
     }

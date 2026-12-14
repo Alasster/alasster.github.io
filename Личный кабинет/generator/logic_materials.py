@@ -148,7 +148,7 @@ def logic_rubric(kind, maximum):
         'multi_choice': 'Доля балла = (верные отметки − лишние отметки) / число верных вариантов; минимум 0. Пропущенный вариант не отменяет верные отметки.',
         'matching': 'Баллы пропорциональны числу верных пар.',
         'group_classification': 'Баллы пропорциональны числу верно распределённых обозначений.',
-        'truth_table': 'S1, S2, S3 — по 1/6 максимума; Y — 1/2 максимума. Каждый столбец оценивается по доле верных ячеек. Итог округляется до сотых.',
+        'truth_table': f'По {maximum / 4:g} балла за каждый столбец (S1, S2, S3, Y); оценка столбца пропорциональна доле верных ячеек. Итог округляется до сотых.',
         'logic_circuit': f'По {maximum / 4:g} балла за верную операцию с верными входными соединениями; для выходного элемента проверяется связь с Y. Ошибка предыдущего элемента повторно не штрафуется.',
     }.get(kind, '')
 
@@ -179,7 +179,7 @@ def score_logic(kind, answer, key, max_score):
         if not isinstance(answer, dict) or not isinstance(key, dict) or not key:
             return 0.0
         width = len(next(iter(key.values())))
-        weights = [0.5, 0.5, 0.5, 1.5] if width == 4 else [1]*width
+        weights = [1] * width
         correct = 0
         for col in range(width):
             correct += weights[col] * sum(

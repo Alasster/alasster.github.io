@@ -72,8 +72,8 @@ async def regrade_logic(db):
     return counts
 
 
-Q2_PARTIAL_VERSION = 'q2-partial-2026-12-14-v2'
-Q2_PARTIAL_KINDS = {'multi_choice', 'ordering'}
+Q2_PARTIAL_VERSION = 'q2-partial-2026-12-14-v3'
+Q2_PARTIAL_KINDS = {'multi_choice', 'ordering', 'truth_table', 'logic_circuit'}
 
 
 async def regrade_q2_partial(db):
