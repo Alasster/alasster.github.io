@@ -2402,7 +2402,6 @@ function renderLiveStudentsTable() {
       <td><strong>${escapeHtml(s.student_name)}</strong></td>
       <td>${escapeHtml(s.student_class)}</td>
       <td>${varBadge}</td>
-      <td><span style="font-family: 'JetBrains Mono', monospace; font-size: 0.82rem;">${escapeHtml(s.device_label || 'Сеть')}</span></td>
       <td>
         ${LiveStatusBadges.render(s,getStatusLabel(s.status))}
       </td>

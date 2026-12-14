@@ -322,9 +322,13 @@ async def teacher_login_page():
     return RedirectResponse(url="/login")
 
 @app.get("/exam/{launch_id}", response_class=HTMLResponse)
-async def student_exam_page(launch_id: str):
+async def student_exam_page(launch_id: str, request: Request):
     with open(os.path.join(BASE_DIR, "templates", "exam.html"), encoding="utf-8") as f:
-        return f.read()
+        html = f.read()
+    resp = HTMLResponse(content=html)
+    if not (request.cookies.get(DEVICE_TOKEN_COOKIE) or "").strip():
+        set_device_token_cookie(resp, secrets.token_urlsafe(24))
+    return resp
 
 # --- Auth Endpoints ---
 @app.post("/api/teacher/login")
@@ -1359,7 +1363,6 @@ async def get_launch_students(launch_id: str, teacher: dict = Depends(get_curren
             d["task_count"] = stu_task_count
             d["total_score"] = round(float(d.get("total_score") or 0.0), 2)
             d["progress_pct"] = round((d["answered_count"] / stu_task_count * 100), 1) if stu_task_count > 0 else 0
-            d["device_label"] = get_device_info(d.get("ip_address"))
             d["tab_switches_count"] = int(d.get("tab_switches_count") or 0)
             d["is_away"] = bool(d.get("is_away"))
             result.append(d)
@@ -1870,9 +1873,46 @@ def normalize_student_identity(value: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
 
 
-def recent_attempt_from_ip(attempt, client_ip: Optional[str], now: datetime) -> bool:
-    if not client_ip or attempt["ip_address"] != client_ip:
+DEVICE_TOKEN_COOKIE = "bagalau_device_id"
+DEVICE_TOKEN_MAX_AGE = 31536000  # 1 year
+
+
+def _clean_device_token(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    token = value.strip()
+    if not token or len(token) > 128:
+        return None
+    return token
+
+
+def resolve_device_token(request: Request) -> tuple[str, set[str]]:
+    cookie_token = _clean_device_token(request.cookies.get(DEVICE_TOKEN_COOKIE))
+    header_token = _clean_device_token(request.headers.get("X-Device-Token"))
+    known = {t for t in (cookie_token, header_token) if t}
+    canonical = cookie_token or header_token or secrets.token_urlsafe(24)
+    known.add(canonical)
+    return canonical, known
+
+
+def set_device_token_cookie(response: Response, device_token: str) -> None:
+    response.set_cookie(
+        DEVICE_TOKEN_COOKIE,
+        device_token,
+        httponly=True,
+        samesite="lax",
+        max_age=DEVICE_TOKEN_MAX_AGE,
+    )
+
+
+def recent_attempt_from_device(attempt, device_tokens: set[str], now: datetime) -> bool:
+    if not device_tokens or attempt["status"] == "removed":
         return False
+    att_device_token = attempt["device_token"] if "device_token" in attempt.keys() else None
+    if not att_device_token or att_device_token not in device_tokens:
+        return False
+    if attempt["status"] in ("in_waiting", "waiting_approval", "approved", "in_progress"):
+        return True
     for field in ("created_at", "started_at", "submitted_at"):
         value = attempt[field]
         if not value:
@@ -1887,7 +1927,7 @@ def recent_attempt_from_ip(attempt, client_ip: Optional[str], now: datetime) -> 
     return False
 
 
-def student_join_response(response: Response, attempt, launch_id: str):
+def student_join_response(response: Response, attempt, launch_id: str, device_token: Optional[str] = None):
     token = attempt["attempt_token"]
     response.set_cookie("bagalau_student_token", token, httponly=True,
                         samesite="lax", max_age=86400)
@@ -1896,9 +1936,14 @@ def student_join_response(response: Response, attempt, launch_id: str):
     response.set_cookie("bagalau_join_guard", token, httponly=True,
                         samesite="lax", max_age=86400,
                         path=f"/api/student/join/{launch_id}")
-    return {key: attempt[key] for key in (
+    if device_token:
+        set_device_token_cookie(response, device_token)
+    payload = {key: attempt[key] for key in (
         "attempt_token", "status", "student_name", "student_class", "variant"
     )} | {"attempt_id": attempt["id"]}
+    if device_token:
+        payload["device_token"] = device_token
+    return payload
 
 
 @app.post("/api/student/join/{launch_id}")
@@ -1910,7 +1955,7 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
     if not student_name or not student_class:
         raise HTTPException(status_code=400, detail="Укажите фамилию, имя и класс")
 
-    client_ip = request.client.host if request.client else None
+    device_token, device_tokens = resolve_device_token(request)
     tokens = {token for token in (
         request.headers.get("X-Attempt-Token"),
         request.cookies.get("bagalau_student_token"),
@@ -2014,12 +2059,12 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
                         existing["variant"] = student_variant
                 elif str(existing["variant"] or "1") != student_variant:
                     raise HTTPException(status_code=409, detail="Вариант уже закреплён за вашей попыткой. Для смены варианта удалите текущую попытку учителем.")
-                return student_join_response(response, existing, launch_id)
+                return student_join_response(response, existing, launch_id, device_token=device_token)
             elif existing["status"] == "waiting_approval":
                 # Repeated submissions without the old browser token should stay
                 # visible in the teacher cabinet and reuse the pending registration
                 # instead of showing a misleading variant conflict.
-                return student_join_response(response, existing, launch_id)
+                return student_join_response(response, existing, launch_id, device_token=device_token)
             else:
                 # The browser may have lost its token (new browser, cleared cookies,
                 # or a changed hostname), while the student identity already has an
@@ -2040,15 +2085,14 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
                     break
 
         now_utc = datetime.now(timezone.utc)
-        ip_review_required = device_conflict or (not extra_allowed and any(
-            recent_attempt_from_ip(a, client_ip, now_utc) for a in attempts
+        device_review_required = device_conflict or (not extra_allowed and any(
+            recent_attempt_from_device(a, device_tokens, now_utc) for a in attempts
         ))
-        is_duplicate = 1 if ip_review_required else 0
+        is_duplicate = 1 if device_review_required else 0
 
-        # Определяем начальный статус попытки
-        # Internet users may share one NAT address. Do not grant a second variant
-        # automatically, but let the teacher admit a genuinely different student.
-        manual_appr = bool(launch["manual_approval"]) or ip_review_required
+        # Определяем начальный статус попытки:
+        # Уникальность проверяется по токену браузера/сессии и ФИО, без блокировки по общему IP школы.
+        manual_appr = bool(launch["manual_approval"]) or device_review_required
         if launch_status == "waiting":
             init_status = "waiting_approval" if manual_appr else "in_waiting"
         elif launch_status == "active":
@@ -2060,18 +2104,15 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
         attempt_token = secrets.token_urlsafe(32)
         now = datetime.now().isoformat()
         user_agent = request.headers.get("user-agent", "")
-        desk_input = (req.desk_number or "").strip()
-        auto_device = get_device_info(client_ip)
-        final_device = f"{desk_input} • {auto_device}" if desk_input else auto_device
 
         await db.execute("""
             INSERT INTO student_attempts (
                 id, launch_id, student_name, student_class, variant, attempt_token, status,
-                ip_address, user_agent, is_duplicate_flag, device_name, last_heartbeat, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ip_address, user_agent, is_duplicate_flag, device_name, device_token, last_heartbeat, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             attempt_id, launch_id, student_name, student_class, student_variant, attempt_token, init_status,
-            client_ip, user_agent, is_duplicate, final_device, now, now
+            None, user_agent, is_duplicate, "", device_token, now, now
         ))
         await db.commit()
 
@@ -2081,8 +2122,7 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
         "student_class": student_class,
         "variant": student_variant,
         "status": init_status,
-        "is_duplicate": is_duplicate,
-        "device_label": final_device
+        "is_duplicate": is_duplicate
     })
 
     return student_join_response(response, {
@@ -2092,7 +2132,7 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
         "student_name": student_name,
         "student_class": student_class,
         "variant": student_variant
-    }, launch_id)
+    }, launch_id, device_token=device_token)
 
 @app.get("/api/student/attempt")
 async def get_student_attempt(attempt: dict = Depends(get_current_student_attempt)):

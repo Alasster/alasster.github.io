@@ -170,6 +170,19 @@ function clearStudentToken() {
   document.cookie = "bagalau_student_token=; path=/; max-age=0;";
 }
 
+function getDeviceToken() {
+  try {
+    return localStorage.getItem("bagalau_device_id") || "";
+  } catch (e) {
+    return "";
+  }
+}
+
+function setDeviceToken(token) {
+  if (!token) return;
+  try { localStorage.setItem("bagalau_device_id", token); } catch (e) {}
+}
+
 // =========================================================================
 // ИНИЦИАЛИЗАЦИЯ
 // =========================================================================
@@ -669,7 +682,11 @@ document.getElementById("join-form").addEventListener("submit", async (e) => {
   try {
     const res = await fetch(`/api/student/join/${launchId}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "X-Attempt-Token": getStudentToken() },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Attempt-Token": getStudentToken(),
+        "X-Device-Token": getDeviceToken()
+      },
       body: JSON.stringify({
         student_name: name,
         student_class: sClass,
@@ -680,6 +697,7 @@ document.getElementById("join-form").addEventListener("submit", async (e) => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Ошибка подключения");
 
+    if (data.device_token) setDeviceToken(data.device_token);
     setStudentToken(data.attempt_token);
     await checkExistingAttempt();
   } catch (err) {

@@ -191,6 +191,7 @@ async def init_db(db_path: str | None = None):
             user_agent TEXT,
             is_duplicate_flag INTEGER DEFAULT 0,
             device_name TEXT,
+            device_token TEXT,
             hidden_from_live INTEGER DEFAULT 0,
             last_heartbeat TEXT,
             last_saved_at TEXT,
@@ -261,6 +262,7 @@ async def init_db(db_path: str | None = None):
             ("launches", "bg_color_v2", "TEXT DEFAULT '#e6f4ea'"),
             ("launches", "is_archived", "INTEGER DEFAULT 0"),
             ("student_attempts", "device_name", "TEXT"),
+            ("student_attempts", "device_token", "TEXT"),
             ("student_attempts", "variant", "TEXT DEFAULT '1'"),
             ("student_attempts", "publish_results_override", "INTEGER DEFAULT NULL"),
             ("student_attempts", "hidden_from_live", "INTEGER DEFAULT 0"),
@@ -279,6 +281,7 @@ async def init_db(db_path: str | None = None):
         await db.execute("CREATE INDEX IF NOT EXISTS idx_launches_status ON launches(status);")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_attempts_launch_id ON student_attempts(launch_id);")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_attempts_token ON student_attempts(attempt_token);")
+        await db.execute("CREATE INDEX IF NOT EXISTS idx_attempts_device_token ON student_attempts(launch_id, device_token);")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_answers_attempt_id ON student_answers(attempt_id);")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_rosters_teacher_class ON class_rosters(teacher_id, class_name);")
         await db.execute("CREATE INDEX IF NOT EXISTS idx_attempts_status_deadline ON student_attempts(status, server_deadline);")
