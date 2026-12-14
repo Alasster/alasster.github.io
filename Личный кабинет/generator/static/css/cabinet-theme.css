@@ -692,20 +692,77 @@ select.inline-select {
   .exam-header {
     top: 6px;
     margin-top: 6px !important;
-    padding: 0 0.75rem !important;
+    padding: 0 0.65rem !important;
+  }
+  .exam-header-inner {
+    padding: 0.65rem 0.85rem !important;
+    gap: 6px !important;
+  }
+  .exam-header-title-row .exam-title-text {
+    font-size: 0.92rem !important;
+    line-height: 1.25 !important;
   }
   .exam-header-controls-row {
-    flex-wrap: wrap !important;
-    gap: 8px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    align-items: center !important;
+    row-gap: 6px !important;
+    column-gap: 8px !important;
   }
   .exam-header-meta-col {
-    flex-wrap: wrap !important;
+    display: contents !important;
+  }
+  .exam-header-progress-col {
+    grid-row: 1;
+    grid-column: 1;
+    gap: 6px;
   }
   .progress-track-neu {
-    width: 50px;
+    width: 48px;
+  }
+  #progress-text {
+    font-size: 0.76rem !important;
+  }
+  #save-indicator,
+  #btn-calc,
+  #calc-popup,
+  .student-class-parens {
+    display: none !important;
   }
   #student-info-badge {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
     max-width: 100%;
+    padding: 3px 9px !important;
+    font-size: 0.76rem !important;
+    line-height: 1.25 !important;
+    border-radius: 8px !important;
+  }
+  .exam-header #student-variant-badge {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: start;
+    padding: 2px 9px !important;
+    font-size: 0.72rem !important;
+    line-height: 1.25 !important;
+    border-radius: 8px !important;
+  }
+  #timer-box {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .timer-pill {
+    padding: 2px 9px !important;
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+    border-radius: 8px !important;
+    gap: 4px !important;
+  }
+  .timer-pill svg {
+    width: 13px;
+    height: 13px;
   }
 }
 

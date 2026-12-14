@@ -759,7 +759,7 @@ async function startExamSession() {
     const sBadge = document.getElementById("student-info-badge");
     if (sBadge) {
       const fullText = `${currentAttempt.student_name} (${currentAttempt.student_class})`;
-      sBadge.textContent = fullText;
+      sBadge.innerHTML = `${escapeHtml(currentAttempt.student_name)}<span class="student-class-parens"> (${escapeHtml(currentAttempt.student_class)})</span>`;
       sBadge.title = fullText;
     }
 

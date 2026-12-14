@@ -51,6 +51,76 @@
 .q2-cb-assessment .q2-cb-port.is-active { background:var(--primary,#536dfe); }
 .q2-cb-assessment .q2-cb-layout { padding:10px; margin:-10px; }
 .q2-cb-assessment .q2-cb-actions { margin-top:16px; }
+@media (max-width: 680px) {
+  .q2-cb-assessment .q2-cb-toolbar { gap:6px; padding:2px 0 8px; }
+  .q2-cb-assessment .q2-cb-toolbar .q2-btn { padding:7px 10px; font-size:0.78rem; border-radius:10px; }
+  .q2-cb-assessment .q2-cb-layout {
+    display:block;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    margin:0;
+    padding:6px 4px 10px;
+    overflow-x:scroll !important;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(83,109,254,.55) rgba(163,174,195,.24);
+  }
+  .q2-cb-assessment .q2-cb-layout::-webkit-scrollbar { height:8px; }
+  .q2-cb-assessment .q2-cb-layout::-webkit-scrollbar-track {
+    background:rgba(163,174,195,.24);
+    border-radius:999px;
+  }
+  .q2-cb-assessment .q2-cb-layout::-webkit-scrollbar-thumb {
+    background:rgba(83,109,254,.58);
+    border-radius:999px;
+  }
+  .q2-cb-assessment .q2-cb-canvas {
+    min-width:540px;
+    height:260px;
+    border-radius:16px;
+    touch-action:pan-x pan-y !important;
+  }
+  .q2-cb-assessment .q2-cb-node,
+  .q2-cb-assessment .q2-cb-port {
+    touch-action:none !important;
+  }
+  .q2-cb-assessment .q2-cb-node.is-fixed {
+    min-width:48px;
+    height:34px;
+    padding:2px 7px;
+    font-size:12px;
+    border-radius:10px;
+  }
+  .q2-cb-assessment .q2-cb-node.is-gate-and,
+  .q2-cb-assessment .q2-cb-node.is-gate-or,
+  .q2-cb-assessment .q2-cb-node.is-gate-not,
+  .q2-cb-assessment .q2-cb-node.is-gate-xor,
+  .q2-cb-assessment .q2-cb-node.is-gate-eq {
+    min-width:0;
+    width:76px;
+    height:52px;
+    border-radius:12px;
+  }
+  .q2-cb-assessment .q2-cb-node > svg {
+    width:100%;
+    height:100%;
+  }
+  .q2-cb-assessment .q2-cb-port {
+    width:12px;
+    height:12px;
+  }
+  .q2-cb-assessment .q2-cb-port-out { right:-6px; margin-top:-6px; }
+  .q2-cb-assessment .q2-cb-port-in0 { left:-6px; margin-top:-6px; }
+  .q2-cb-assessment .q2-cb-port-in1 { left:-6px; margin-top:-6px; }
+  .q2-cb-assessment .q2-cb-port-in2 { left:-6px; margin-top:-6px; }
+  .q2-cb-assessment .q2-cb-del {
+    width:18px;
+    height:18px;
+    font-size:12px;
+  }
+}
 /* Adjacency matrix task: table first, graph second, stacked on phones. */
 .adjacency-layout {display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:24px;align-items:center;margin:16px 0}
 .adjacency-layout svg {width:100%;max-height:290px}
