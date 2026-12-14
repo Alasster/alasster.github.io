@@ -1852,7 +1852,7 @@ def is_class_allowed(student_class: str, allowed_classes: list) -> bool:
     return False
 
 
-REJOIN_COOLDOWN = timedelta(minutes=20)
+REJOIN_COOLDOWN = timedelta(minutes=10)
 
 
 async def record_retake_permission(db, launch_id: str, attempt):
@@ -1903,14 +1903,7 @@ def set_device_token_cookie(response: Response, device_token: str) -> None:
     )
 
 
-def recent_attempt_from_device(attempt, device_tokens: set[str], now: datetime) -> bool:
-    if not device_tokens or attempt["status"] == "removed":
-        return False
-    att_device_token = attempt["device_token"] if "device_token" in attempt.keys() else None
-    if not att_device_token or att_device_token not in device_tokens:
-        return False
-    if attempt["status"] in ("in_waiting", "waiting_approval", "approved", "in_progress"):
-        return True
+def _attempt_within_cooldown(attempt, now: datetime) -> bool:
     for field in ("created_at", "started_at", "submitted_at"):
         value = attempt[field]
         if not value:
@@ -1923,6 +1916,28 @@ def recent_attempt_from_device(attempt, device_tokens: set[str], now: datetime) 
         if now - when < REJOIN_COOLDOWN:
             return True
     return False
+
+
+def _is_finished_attempt_reusable(attempt, new_class_norm: str, now: datetime) -> bool:
+    if attempt["status"] not in ("submitted", "time_expired"):
+        return False
+    prev_class_norm = normalize_student_identity(attempt["student_class"] or "")
+    if new_class_norm and prev_class_norm and prev_class_norm != new_class_norm:
+        return True
+    return not _attempt_within_cooldown(attempt, now)
+
+
+def recent_attempt_from_device(attempt, device_tokens: set[str], now: datetime, new_class_norm: str = "") -> bool:
+    if not device_tokens or attempt["status"] == "removed":
+        return False
+    att_device_token = attempt["device_token"] if "device_token" in attempt.keys() else None
+    if not att_device_token or att_device_token not in device_tokens:
+        return False
+    if attempt["status"] in ("in_waiting", "waiting_approval", "approved", "in_progress"):
+        return True
+    if _is_finished_attempt_reusable(attempt, new_class_norm, now):
+        return False
+    return _attempt_within_cooldown(attempt, now)
 
 
 def student_join_response(response: Response, attempt, launch_id: str, device_token: Optional[str] = None):
@@ -2018,6 +2033,7 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
             normalize_student_identity(a["student_name"]),
             normalize_student_identity(a["student_class"])
         ) == identity)]
+        now_utc = datetime.now(timezone.utc)
         extra_allowed = False
         device_conflict = False
         if matching:
@@ -2027,10 +2043,12 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
                 normalize_student_identity(existing["student_class"])
             ) == identity
             if not same_identity:
-                # Keep a new registration visible to the teacher instead of
-                # rejecting it before an attempt is created. The teacher can
-                # verify and admit this student from the live cabinet.
-                device_conflict = True
+                # If the previous student on this PC already submitted and either
+                # a different class is joining (e.g. 9B after 9A) or the 10-minute
+                # cooldown has passed, allow the next student cleanly even if the
+                # browser restored session cookies.
+                if not _is_finished_attempt_reusable(existing, identity[1], now_utc):
+                    device_conflict = True
             elif existing["allow_extra_attempt"] == 1:
                 extra_allowed = True
                 await db.execute("UPDATE student_attempts SET allow_extra_attempt = 0 WHERE id = ?", (existing["id"],))
@@ -2084,9 +2102,8 @@ async def student_join(launch_id: str, req: StudentJoinRequest, request: Request
                     await db.execute("UPDATE audit_logs SET action = 'student_retake_used' WHERE id = ?", (permission["id"],))
                     break
 
-        now_utc = datetime.now(timezone.utc)
         device_review_required = device_conflict or (not extra_allowed and any(
-            recent_attempt_from_device(a, device_tokens, now_utc) for a in attempts
+            recent_attempt_from_device(a, device_tokens, now_utc, identity[1]) for a in attempts
         ))
         is_duplicate = 1 if device_review_required else 0
 

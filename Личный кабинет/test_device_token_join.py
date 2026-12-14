@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -65,7 +65,7 @@ class DeviceTokenJoinTests(unittest.TestCase):
             """,
             (
                 self.launch_id, "test-1", teacher_id, "ТЕСТ 9 класс А",
-                json.dumps(["9 класс А"], ensure_ascii=False), tasks_json, now,
+                json.dumps(["9 класс А", "9 класс Б"], ensure_ascii=False), tasks_json, now,
             ),
         )
         con.commit()
@@ -234,6 +234,78 @@ class DeviceTokenJoinTests(unittest.TestCase):
         con.close()
         self.assertEqual(att, ("Старый Ученик", "submitted"))
         self.assertEqual(ans, ('"42"', 2.0))
+
+    def test_submitted_9a_allows_9b_immediately_and_same_class_after_10_min(self):
+        with self.TestClient(self.gen_server.app) as c1:
+            # 9A joins and submits
+            r1 = c1.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Иванов Иван",
+                "student_class": "9 класс А",
+                "variant": "1",
+            })
+            self.assertEqual(r1.status_code, 200)
+            att1_id = r1.json()["attempt_id"]
+
+            # While 9A is still active (not submitted), 9B on the same browser requires approval
+            r_active = c1.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Смирнов Олег",
+                "student_class": "9 класс Б",
+                "variant": "1",
+            })
+            self.assertEqual(r_active.status_code, 200)
+            self.assertEqual(r_active.json()["status"], "waiting_approval")
+
+            # Clean up pending 9B attempt and mark 9A as submitted just now
+            con = sqlite3.connect(self.db_path)
+            con.execute("UPDATE student_attempts SET status = 'removed' WHERE id = ?", (r_active.json()["attempt_id"],))
+            con.execute(
+                "UPDATE student_attempts SET status = 'submitted', submitted_at = ? WHERE id = ?",
+                (datetime.now(timezone.utc).isoformat(), att1_id),
+            )
+            con.commit()
+            con.close()
+
+            # Same class (9A) within 10 minutes still requires approval
+            r_same_soon = c1.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Козлов Денис",
+                "student_class": "9 класс А",
+                "variant": "1",
+            })
+            self.assertEqual(r_same_soon.status_code, 200)
+            self.assertEqual(r_same_soon.json()["status"], "waiting_approval")
+
+            # Remove that attempt and restore 9A cookies on client, then 9B joins right away
+            con = sqlite3.connect(self.db_path)
+            con.execute("UPDATE student_attempts SET status = 'removed' WHERE id = ?", (r_same_soon.json()["attempt_id"],))
+            con.commit()
+            con.close()
+            c1.cookies.set("bagalau_join_guard", r1.json()["attempt_token"], path=f"/api/student/join/{self.launch_id}")
+
+            r_9b = c1.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Петров Пётр",
+                "student_class": "9 класс Б",
+                "variant": "1",
+            })
+            self.assertEqual(r_9b.status_code, 200)
+            self.assertEqual(r_9b.json()["status"], "approved")
+
+            # Mark 9B submitted 11 minutes ago -> another 9B student enters immediately without approval
+            old_ts = (datetime.now(timezone.utc) - timedelta(minutes=11)).isoformat()
+            con = sqlite3.connect(self.db_path)
+            con.execute(
+                "UPDATE student_attempts SET status = 'submitted', created_at = ?, started_at = ?, submitted_at = ? WHERE id = ?",
+                (old_ts, old_ts, old_ts, r_9b.json()["attempt_id"]),
+            )
+            con.commit()
+            con.close()
+
+            r_9b_next = c1.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Орлов Артём",
+                "student_class": "9 класс Б",
+                "variant": "1",
+            })
+            self.assertEqual(r_9b_next.status_code, 200)
+            self.assertEqual(r_9b_next.json()["status"], "approved")
 
     def test_ui_hides_workplace_column_and_token_text(self):
         teacher_html = (GEN_DIR / "templates" / "teacher.html").read_text(encoding="utf-8")
