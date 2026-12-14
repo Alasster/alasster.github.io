@@ -5604,12 +5604,14 @@ function renderLiveStudentsTable() {
       : '<span class="conn-circle offline" title="Не в сети (офлайн)"></span>';
 
     const vStr = String(s.variant || "1");
-
-    const varBadge = vStr === "2"
-
-      ? '<span class="badge" style="background: #E6F4EA; color: #166534; font-weight: 700; white-space: nowrap; display: inline-block;">Вар. 2</span>'
-
-      : '<span class="badge" style="background: #FCE8E6; color: #991B1B; font-weight: 700; white-space: nowrap; display: inline-block;">Вар. 1</span>';
+    const nextVar = vStr === "2" ? "1" : "2";
+    const canSwitchVariant = ['in_waiting', 'waiting_approval', 'approved'].includes(s.status);
+    const varStyle = vStr === "2"
+      ? 'background: #E6F4EA; color: #166534; font-weight: 700; white-space: nowrap; display: inline-block;'
+      : 'background: #FCE8E6; color: #991B1B; font-weight: 700; white-space: nowrap; display: inline-block;';
+    const varBadge = canSwitchVariant
+      ? `<button type="button" class="badge" onclick="studentAction('${s.id}', 'set_variant', { variant: '${nextVar}' })" title="Нажмите, чтобы переключить на Вар. ${nextVar}" style="${varStyle} border: 1px dashed currentColor; cursor: pointer;">Вар. ${vStr} ⇄</button>`
+      : `<span class="badge" style="${varStyle}">Вар. ${vStr}</span>`;
 
     tr.innerHTML = `
 
@@ -5739,7 +5741,7 @@ async function deleteStudentAttempt(attemptId, studentName, permanent = false) {
 }
 
 const pendingStudentActions = new Set();
-async function studentAction(attemptId, action) {
+async function studentAction(attemptId, action, extra = {}) {
   if (!activeLaunch || pendingStudentActions.has(attemptId)) return;
   const launchId = activeLaunch.id;
   pendingStudentActions.add(attemptId);
@@ -5747,7 +5749,7 @@ async function studentAction(attemptId, action) {
     const res = await fetch(`/api/launches/${launchId}/students/${attemptId}/action`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, extra_minutes: 5 })
+      body: JSON.stringify({ action, extra_minutes: 5, ...extra })
     });
     if (!res.ok) {
       const error = await res.json().catch(() => ({}));

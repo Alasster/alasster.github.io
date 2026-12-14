@@ -2308,6 +2308,14 @@ function startHeartbeatAndPoll() {
         return;
       }
 
+      if (evt === "student_action_applied" && payload.action === "set_variant") {
+        await checkExistingAttempt();
+        if (payload.variant) {
+          showLiveUpdateToast(`Учитель назначил вам Вариант ${payload.variant}`);
+        }
+        return;
+      }
+
       await checkExistingAttempt();
     } catch (e) {}
   };

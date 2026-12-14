@@ -1460,6 +1460,21 @@ async def teacher_student_action(
                     logger.error("Failed to parse deadline: %s", e)
         elif action == "allow_extra_attempt":
             await db.execute("UPDATE student_attempts SET allow_extra_attempt = 1 WHERE id = ?", (attempt_id,))
+        elif action == "set_variant":
+            if row["status"] not in ("in_waiting", "waiting_approval", "approved"):
+                raise HTTPException(status_code=400, detail="Сменить вариант можно только пока ученик в ожидании (до начала работы)")
+            current_var = str(row["variant"] or "1")
+            new_var = str(getattr(req, "variant", None) or ("2" if current_var == "1" else "1"))
+            if new_var not in ("1", "2"):
+                raise HTTPException(status_code=400, detail="Вариант должен быть 1 или 2")
+            try:
+                snap_tasks = json.loads(row["snapshot_tasks_json"] or "[]")
+            except Exception:
+                snap_tasks = []
+            var_tasks = [t for t in snap_tasks if str(t.get("variant") or "1") in (new_var, "all", "1,2")]
+            if not var_tasks:
+                raise HTTPException(status_code=400, detail=f"В Варианте {new_var} нет заданий")
+            await db.execute("UPDATE student_attempts SET variant = ? WHERE id = ?", (new_var, attempt_id))
         elif action == "reset_session":
             # Выдача нового токена для восстановления доступа при смене устройства
             new_token = secrets.token_urlsafe(32)
@@ -1469,15 +1484,19 @@ async def teacher_student_action(
             return {"ok": True, "recovery_url": recovery_url, "new_token": new_token}
 
         # Лог аудита
+        req_variant = getattr(req, "variant", None)
         await db.execute("""
             INSERT INTO audit_logs (id, launch_id, action, details_json, created_at)
             VALUES (?, ?, 'student_action', ?, ?)
-        """, (str(uuid.uuid4()), launch_id, json.dumps({"attempt_id": attempt_id, "action": action, "extra_minutes": req.extra_minutes}), now))
+        """, (str(uuid.uuid4()), launch_id, json.dumps({"attempt_id": attempt_id, "action": action, "extra_minutes": req.extra_minutes, **({"variant": req_variant} if req_variant is not None else {})}), now))
 
         await db.commit()
 
-    broadcast_live_event(launch_id, "student_action_applied", {"attempt_id": attempt_id, "action": req.action})
-    return {"ok": True}
+    event_payload = {"attempt_id": attempt_id, "action": req.action}
+    if req.action == "set_variant":
+        event_payload["variant"] = str(req_variant or ("2" if str(row["variant"] or "1") == "1" else "1"))
+    broadcast_live_event(launch_id, "student_action_applied", event_payload)
+    return {"ok": True, **({"variant": event_payload["variant"]} if "variant" in event_payload else {})}
 
 # SSE Stream для живого мониторинга
 @app.get("/api/launches/{launch_id}/stream")

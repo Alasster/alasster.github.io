@@ -46,8 +46,8 @@ class DeviceTokenJoinTests(unittest.TestCase):
         teacher_id = con.execute("SELECT id FROM teachers LIMIT 1").fetchone()[0]
         now = datetime.now().isoformat()
         tasks_json = json.dumps([
-            {"id": "t1", "variant": "1", "type": "short_text", "question": "2+2?", "points": 1},
-            {"id": "t2", "variant": "2", "type": "short_text", "question": "3+3?", "points": 1},
+            {"id": "t1", "variant": "1", "order_index": 0, "question_type": "short_text", "question_text": "2+2?", "max_score": 1},
+            {"id": "t2", "variant": "2", "order_index": 0, "question_type": "short_text", "question_text": "3+3?", "max_score": 1},
         ], ensure_ascii=False)
         con.execute(
             """
@@ -306,6 +306,50 @@ class DeviceTokenJoinTests(unittest.TestCase):
             })
             self.assertEqual(r_9b_next.status_code, 200)
             self.assertEqual(r_9b_next.json()["status"], "approved")
+
+    def test_teacher_can_switch_student_variant_while_waiting_only(self):
+        with self.TestClient(self.gen_server.app) as student_client, self.TestClient(self.gen_server.app) as teacher_client:
+            # Teacher logs in
+            login = teacher_client.post("/api/teacher/login", json={
+                "username": "teacher",
+                "password": "bagalau2026",
+            })
+            self.assertEqual(login.status_code, 200, login.text)
+
+            # Student joins with Variant 1 (approved / waiting to start)
+            joined = student_client.post(f"/api/student/join/{self.launch_id}", json={
+                "student_name": "Иванов Иван",
+                "student_class": "9 класс А",
+                "variant": "1",
+            })
+            self.assertEqual(joined.status_code, 200)
+            att_id = joined.json()["attempt_id"]
+            att_tok = joined.json()["attempt_token"]
+
+            # Teacher switches student to Variant 2 while waiting
+            res = teacher_client.post(
+                f"/api/launches/{self.launch_id}/students/{att_id}/action",
+                json={"action": "set_variant", "variant": "2"},
+            )
+            self.assertEqual(res.status_code, 200, res.text)
+            self.assertEqual(res.json().get("variant"), "2")
+
+            # Student fetches attempt -> gets Variant 2 + Variant 2 bg_color + Variant 2 task
+            att = student_client.get("/api/student/attempt", headers={"X-Attempt-Token": att_tok})
+            self.assertEqual(att.status_code, 200)
+            att_data = att.json()
+            self.assertEqual(att_data["variant"], "2")
+            self.assertEqual(att_data["bg_color"], att_data["bg_color_v2"])
+            self.assertEqual([t["id"] for t in att_data["tasks"]], ["t2"])
+
+            # Once student starts exam (in_progress), changing variant is rejected
+            started = student_client.post("/api/student/start", headers={"X-Attempt-Token": att_tok})
+            self.assertEqual(started.status_code, 200)
+            res_after = teacher_client.post(
+                f"/api/launches/{self.launch_id}/students/{att_id}/action",
+                json={"action": "set_variant", "variant": "1"},
+            )
+            self.assertEqual(res_after.status_code, 400)
 
     def test_ui_hides_workplace_column_and_token_text(self):
         teacher_html = (GEN_DIR / "templates" / "teacher.html").read_text(encoding="utf-8")

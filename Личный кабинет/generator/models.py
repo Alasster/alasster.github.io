@@ -153,9 +153,10 @@ class StudentSubmitRequest(BaseModel):
 
 # --- Teacher Grading & Live Control ---
 class TeacherActionStudentRequest(BaseModel):
-    action: str  # 'admit', 'remove', 'block', 'unblock', 'add_time', 'allow_extra_attempt', 'reset_session'
+    action: str  # 'admit', 'remove', 'block', 'unblock', 'add_time', 'allow_extra_attempt', 'reset_session', 'set_variant'
     extra_minutes: Optional[int] = 0
     reason: Optional[str] = ""
+    variant: Optional[str] = None
 
 class GradeSingleAnswerRequest(BaseModel):
     attempt_id: str
