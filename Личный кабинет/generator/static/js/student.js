@@ -2718,7 +2718,7 @@ async function loadStudentResults() {
         html += `
           <div class="neu-panel res-task-card" style="padding: 1.25rem; margin-bottom: 1rem;">
             <div class="res-task-header">
-              <span class="res-task-num">Задание ${t.order_index || (idx + 1)}</span>
+              <span class="res-task-num">Задание ${idx + 1}</span>
               ${scoreBadgeHtml}
             </div>
             <div class="res-task-question">${cleanQuestionText}</div>

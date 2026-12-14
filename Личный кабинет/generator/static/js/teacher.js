@@ -3169,7 +3169,7 @@ function openStudentGradingModal(attemptId) {
 
     card.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center; font-weight: 700; margin-bottom: 0.5rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border);">
-        <span style="font-size: 1rem; color: var(--text-main);">Задание ${t.order_index || (idx + 1)} <span style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">(${escapeHtml(TASK_TYPES[t.question_type] || t.question_type)})</span></span>
+        <span style="font-size: 1rem; color: var(--text-main);">Задание ${idx + 1} <span style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">(${escapeHtml(TASK_TYPES[t.question_type] || t.question_type)})</span></span>
         <span style="color: ${badgeColor}; font-weight: 800; font-size: 0.95rem;">${score} / ${tMax} б. · ${badgeLabel}</span>
       </div>
       <p style="margin-bottom: 0.65rem; font-size: 0.95rem; font-weight: 500;">${escapeHtml(t.question_text)}</p>
@@ -3222,7 +3222,11 @@ function openStudentGradingModal(attemptId) {
     }
   } catch (e) {}
 
-  document.getElementById("student-grading-modal").classList.add("open");
+  const gradeModal = document.getElementById("student-grading-modal");
+  gradeModal.classList.add("open");
+  const gradeModalBody = document.getElementById("grade-modal-body");
+  if (gradeModalBody) gradeModalBody.scrollTop = 0;
+  gradeModal.scrollTop = 0;
 }
 
 // Выделенная печать бланка ответов конкретного ученика в PDF
@@ -3272,7 +3276,7 @@ function printStudentSheet(attemptId) {
     return `
       <div class="task-card">
         <div class="task-header">
-          <div class="task-num">Задание ${t.order_index || (idx + 1)}. <span style="font-weight: 500; font-size: 12px; color: #64748b;">(${escapeHtml(TASK_TYPES[t.question_type] || t.question_type)})</span></div>
+          <div class="task-num">Задание ${idx + 1}. <span style="font-weight: 500; font-size: 12px; color: #64748b;">(${escapeHtml(TASK_TYPES[t.question_type] || t.question_type)})</span></div>
           <div class="task-score" style="color: ${badgeColor};">${score} / ${tMax} б. · ${badgeLabel}</div>
         </div>
         <div class="task-question">${escapeHtml(t.question_text)}</div>

@@ -4,7 +4,7 @@ import json
 import logging
 import asyncio
 import sqlite3
-from regrade_logic import regrade_logic
+from regrade_logic import regrade_logic, regrade_q2_partial
 from datetime import datetime, timezone
 try:
     from cloud_db import AsyncConnection, configured as cloud_configured
@@ -319,4 +319,7 @@ async def init_db(db_path: str | None = None):
         result = await regrade_logic(db)
         if result['answers']:
             logger.info("Logic partial-score correction: %s", result)
+        q2_result = await regrade_q2_partial(db)
+        if q2_result['answers']:
+            logger.info("Q2 partial-score correction: %s", q2_result)
     logger.info("Database initialized successfully at %s", target_path)

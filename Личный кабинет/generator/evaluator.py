@@ -73,10 +73,10 @@ def evaluate_answer(
             return 0.0, True
         else:
             correct_picked = len(s_clean.intersection(k_clean))
-            wrong_picked = len(s_clean - k_clean)
+            extra_wrong = max(0, len(s_clean) - len(k_clean))
             total_correct = len(k_clean)
 
-            fraction = (correct_picked - wrong_picked) / total_correct
+            fraction = (correct_picked - extra_wrong) / total_correct
             if fraction < 0:
                 fraction = 0.0
             score = round(fraction * max_score, 2)

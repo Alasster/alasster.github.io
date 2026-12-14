@@ -257,9 +257,16 @@ async def auto_grade_attempt(db, attempt_id: str, snapshot_tasks_json: str):
     answers = await cursor.fetchall()
     answers_map = {a["task_id"]: a for a in answers}
 
-    cur_att = await db.execute("SELECT variant FROM student_attempts WHERE id = ?", (attempt_id,))
+    cur_att = await db.execute("""
+        SELECT sa.variant, t.quarter
+        FROM student_attempts sa
+        JOIN launches l ON sa.launch_id = l.id
+        JOIN tests t ON l.test_id = t.id
+        WHERE sa.id = ?
+    """, (attempt_id,))
     att_row = await cur_att.fetchone()
     stu_var = str(att_row["variant"] if att_row and "variant" in att_row.keys() and att_row["variant"] else "1")
+    is_q2 = bool(att_row and att_row["quarter"] == 2)
 
     grade_updates = []
     grade_inserts = []
@@ -277,12 +284,13 @@ async def auto_grade_attempt(db, attempt_id: str, snapshot_tasks_json: str):
             except Exception:
                 raw_ans = ans_row["answer_json"]
 
+        chk_method = "partial" if (is_q2 and task_type in ("multi_choice", "ordering")) else t.get("check_method", "exact")
         score, is_graded = evaluate_answer(
             task_type=task_type,
             student_answer=raw_ans,
             answer_key=t.get("answer_key"),
             max_score=float(t.get("max_score", 1.0)),
-            check_method=t.get("check_method", "exact"),
+            check_method=chk_method,
             tolerance=float(t.get("tolerance", 0.0))
         )
 

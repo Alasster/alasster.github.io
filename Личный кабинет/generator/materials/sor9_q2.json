@@ -34,7 +34,7 @@
     "categories": [],
     "max_score": 1,
     "variant": "1",
-    "check_method": "all_or_nothing",
+    "check_method": "partial",
     "descriptor": "Урок 1. Правильно выполняет задание.",
     "comment_explanation": "Правильный ответ: [\"A ∨ B\", \"A ⊕ B\"]"
   },
@@ -96,7 +96,7 @@
     "categories": [],
     "max_score": 1,
     "variant": "1",
-    "check_method": "all_or_nothing",
+    "check_method": "partial",
     "descriptor": "Урок 2. Правильно выполняет задание.",
     "comment_explanation": "Правильный ответ: [\"Вычислить ¬A\", \"Вычислить B ∧ C\", \"Вычислить ¬A ∨ (B ∧ C)\"]"
   },
@@ -277,7 +277,7 @@
     "categories": [],
     "max_score": 1,
     "variant": "1",
-    "check_method": "all_or_nothing",
+    "check_method": "partial",
     "descriptor": "Урок 4. Правильно выполняет задание.",
     "comment_explanation": "Правильный ответ: [\"Инвертировать B\", \"Подать A и ¬B на ИЛИ\", \"Подать выход ИЛИ и A на И\"]"
   },
