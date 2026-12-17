@@ -149,6 +149,7 @@ class BatchSaveAnswersRequest(BaseModel):
 
 class StudentSubmitRequest(BaseModel):
     final_confirmation: bool = True
+    auto_expired: bool = False
     answers: Optional[Dict[str, Any]] = None
 
 # --- Teacher Grading & Live Control ---

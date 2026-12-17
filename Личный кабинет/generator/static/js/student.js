@@ -10,6 +10,19 @@ let heartbeatInterval = null;
 let currentRemainingSeconds = null;
 let publishedResultsInterval = null;
 let publishedResultsState = "";
+let serverClockMs = null;
+let serverClockTick = 0;
+
+function syncServerClock(data) {
+  const ms = Date.parse(data?.server_now);
+  if (!Number.isFinite(ms)) return;
+  serverClockMs = ms;
+  serverClockTick = performance.now();
+}
+
+function serverNowMs() {
+  return serverClockMs === null ? null : serverClockMs + performance.now() - serverClockTick;
+}
 
 // =========================================================================
 // ТИХАЯ ЗАЩИТА ОТ СПИСЫВАНИЯ (БЕЗ АЛЕРТОВ И УВЕДОМЛЕНИЙ)
@@ -531,6 +544,7 @@ async function checkExistingAttempt() {
       return;
     }
     currentAttempt = await res.json();
+    syncServerClock(currentAttempt);
     if (currentAttempt.launch_id !== launchId) {
       currentAttempt = null;
       showScreen("screen-join");
@@ -747,6 +761,7 @@ async function startExamSession() {
       });
       if (res.ok) {
         currentAttempt = await res.json();
+        syncServerClock(currentAttempt);
       }
     } catch (e) {
       console.error("Не удалось подгрузить актуальные задания попытки", e);
@@ -2105,6 +2120,12 @@ function startTimer(serverDeadlineIso, startedAtIso) {
   const text = document.getElementById("timer-text");
   const pill = document.getElementById("timer-pill");
   if (box) box.style.display = "block";
+  // Never fall back to the phone's wall clock, even if synchronization failed.
+  if (serverNowMs() === null) {
+    currentRemainingSeconds = null;
+    if (text) text.textContent = "—";
+    return;
+  }
 
   let deadline = null;
   if (serverDeadlineIso) {
@@ -2116,10 +2137,9 @@ function startTimer(serverDeadlineIso, startedAtIso) {
   }
 
   if (deadline !== null) {
-    const deadline = new Date(serverDeadlineIso).getTime();
     const update = () => {
-      const now = Date.now();
-      const diffSec = Math.floor((deadline - now) / 1000);
+      const now = serverNowMs();
+      const diffSec = Math.ceil((deadline - now) / 1000);
       currentRemainingSeconds = diffSec;
 
       if (diffSec <= 0) {
@@ -2139,13 +2159,13 @@ function startTimer(serverDeadlineIso, startedAtIso) {
         else pill.classList.remove("danger");
       }
     };
-    update();
     timerInterval = setInterval(update, 1000);
+    update();
   } else {
     // Секундомер потраченного времени (если дедлайн не задан)
-    const startMs = startedAtIso ? new Date(startedAtIso).getTime() : Date.now();
+    const startMs = startedAtIso ? new Date(startedAtIso).getTime() : serverNowMs();
     const update = () => {
-      const now = Date.now();
+      const now = serverNowMs();
       const diffSec = Math.max(0, Math.floor((now - startMs) / 1000));
       currentRemainingSeconds = diffSec;
       const m = Math.floor(diffSec / 60);
@@ -2181,6 +2201,7 @@ function showLiveUpdateToast(msg) {
 
 async function handleLiveTeacherUpdates(data) {
   if (!data) return;
+  syncServerClock(data);
 
   // 1. Обновление цвета оформления в реальном времени
   if (data.bg_color) {
@@ -2210,7 +2231,7 @@ async function handleLiveTeacherUpdates(data) {
       introDur.textContent = data.duration_minutes ? `${data.duration_minutes} мин` : "Без ограничения";
     }
   }
-  if (data.server_deadline && isExamActive) {
+  if (Object.prototype.hasOwnProperty.call(data, "server_deadline") && isExamActive) {
     if (currentAttempt) currentAttempt.server_deadline = data.server_deadline;
     startTimer(data.server_deadline, currentAttempt?.started_at);
   }
@@ -2273,6 +2294,8 @@ function startHeartbeatAndPoll() {
   }
   const token = getStudentToken();
   if (!token) return;
+  // Refresh after sleep and periodically; elapsed time between responses is monotonic.
+  heartbeatInterval = setInterval(syncExamTimer, 30000);
   if (studentEventSource && studentEventSourceToken === token && studentEventSource.readyState !== 2) {
     return;
   }
@@ -2320,6 +2343,37 @@ function startHeartbeatAndPoll() {
     } catch (e) {}
   };
 }
+
+let timerSyncPending = false;
+async function syncExamTimer() {
+  if (!isExamActive || timerSyncPending) return;
+  timerSyncPending = true;
+  try {
+    const res = await fetch("/api/student/heartbeat", {
+      method: "POST",
+      headers: { "X-Attempt-Token": getStudentToken() },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    syncServerClock(data);
+    if (!isExamActive) return;
+    if (data.status !== "in_progress") {
+      await checkExistingAttempt();
+      return;
+    }
+    currentAttempt.server_deadline = data.server_deadline;
+    startTimer(data.server_deadline, currentAttempt.started_at);
+  } catch (e) {
+    // Keep the last server clock; offline time cannot cause an early submission.
+  } finally {
+    timerSyncPending = false;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncExamTimer();
+});
 
 // =========================================================================
 // ПЕРЕМЕЩАЕМЫЙ КАЛЬКУЛЯТОР (DRAGGABLE FLOATING CALCULATOR)
@@ -2599,6 +2653,7 @@ async function submitWork(isAutoExpired = false) {
         },
         body: JSON.stringify({
           final_confirmation: true,
+          auto_expired: isAutoExpired,
           answers: allAnswers
         }),
         signal: controller.signal
@@ -2612,6 +2667,16 @@ async function submitWork(isAutoExpired = false) {
       }
 
       successData = await res.json();
+      if (successData.status === "in_progress") {
+        syncServerClock(successData);
+        currentAttempt.server_deadline = successData.server_deadline;
+        startTimer(successData.server_deadline, currentAttempt.started_at);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Завершить работу";
+        }
+        return;
+      }
       break;
     } catch (err) {
       console.warn(`Попытка ${attempt} отправки не удалась:`, err);

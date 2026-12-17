@@ -2181,6 +2181,7 @@ async def get_student_attempt(attempt: dict = Depends(get_current_student_attemp
     student_var = str(attempt.get("variant") or "1")
 
     response_data = {
+        "server_now": datetime.now(timezone.utc).isoformat(),
         "attempt_id": attempt["id"],
         "launch_id": attempt["launch_id"],
         "student_name": attempt["student_name"],
@@ -2654,6 +2655,7 @@ async def student_heartbeat(attempt: dict = Depends(get_current_student_attempt)
         "status": attempt["status"],
         "launch_status": attempt["launch_status"],
         "remaining_seconds": remaining_seconds,
+        "server_now": datetime.now(timezone.utc).isoformat(),
         "server_deadline": attempt.get("server_deadline"),
         "duration_minutes": h_info.get("dur") if h_info else attempt.get("duration_minutes"),
         "bg_color": chosen_bg,
@@ -2673,6 +2675,13 @@ async def student_submit(req: StudentSubmitRequest, attempt: dict = Depends(get_
         if not current:
             raise HTTPException(status_code=404, detail="Попытка не найдена")
         attempt.update(dict(current))
+        # A device clock (or a stale deadline after extra time) must never end an attempt.
+        if req.auto_expired and attempt["status"] == "in_progress" and not attempt_deadline_expired(attempt, grace_seconds=0):
+            return {
+                "status": "in_progress",
+                "server_now": datetime.now(timezone.utc).isoformat(),
+                "server_deadline": attempt.get("server_deadline"),
+            }
         if attempt["status"] == "in_progress" and attempt_deadline_expired(attempt):
             raise HTTPException(status_code=403, detail="Время на выполнение работы истекло")
         # Если уже сдана, возвращаем существующие подсчитанные результаты
