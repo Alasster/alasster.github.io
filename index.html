@@ -241,7 +241,7 @@
       .find(value => typeof value === 'string' && value.trim() && !value.includes('@'))?.trim();
     const subtitle = document.createElement('span');
     subtitle.className = 'gradient-text';
-    subtitle.textContent = ['teacher','admin','superadmin'].includes(user.role)
+    subtitle.textContent = ['admin','superadmin'].includes(user.role)
       ? 'Ваши уроки информатики' : 'Новый день — новые знания';
     heading.replaceChildren(name ? 'С возвращением, ' + name + '!' : 'С возвращением!', subtitle);
   }
