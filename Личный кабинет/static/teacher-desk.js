@@ -176,20 +176,173 @@
     }catch(e){alert(e.message);}
     finally{busy=false;render();}
   }
+  // The weekly grid stores slots, never a stale copy of a lesson.
+  const days=['','Понедельник','Вторник','Среда','Четверг','Пятница'];
+  const weekNav=by('week-nav'), weekList=by('week-list');
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Almaty',hourCycle:'h23',weekday:'short',hour:'2-digit',minute:'2-digit'});
+  function now(){
+    const parts=Object.fromEntries(clock.formatToParts(new Date()).map(x=>[x.type,x.value]));
+    return {day:['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday),min:60*Number(parts.hour)+Number(parts.minute)};
+  }
+  let week=[],day=Math.min(now().day,5)===now().day?now().day:1,followDay=true,weekLoaded=false;
+  const duration=s=>s.weekday===1 && s.period===1?30:40;
+  const hhmm=n=>[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+  const range=s=>hhmm(s.start_min)+' – '+hhmm(s.start_min+duration(s));
+  const label=s=>s.grade.match(/^\d+/)?.[0]+s.letter;
+  const active=(s,time)=>s.weekday===time.day && time.min>=s.start_min && time.min<s.start_min+duration(s);
+  function upcoming(time){
+    const pos=(time.day-1)*1440+time.min;
+    let best=null,wait=Infinity;
+    for(const s of week){
+      const delta=((s.weekday-1)*1440+s.start_min-pos+10080)%10080;
+      if(delta && delta<wait){best=s;wait=delta;}
+    }
+    return best;
+  }
+  function topic(s){
+    if(!canManageUsers)return s.lesson;
+    const grade=gradeBy(s.grade);
+    return grade && current(grade,s.letter);
+  }
+  function manage(s){
+    selected=s.grade;letter=s.letter;expanded=true;quarter=topic(s)?.q||'';
+    render();requestSectionNavigation('lessons');
+  }
+  async function readWeek(){
+    if(canManageUsers)return;
+    try{
+      const data=await (await request('/api/class-week')).json();
+      if(canManageUsers)return;
+      week=data;weekLoaded=true;drawWeek();
+    }catch(error){weekList.replaceChildren(el('p',error.message),button('Повторить',readWeek));}
+  }
+  function drawWeek(){
+    if(!weekLoaded)return;
+    const time=now();
+    if(followDay)day=time.day<=5?time.day:1;
+    weekNav.replaceChildren(...days.slice(1).map((name,i)=>{
+      const b=button(['Пн','Вт','Ср','Чт','Пт'][i],()=>{day=i+1;followDay=false;drawWeek();},day===i+1,name);
+      b.setAttribute('aria-pressed',String(day===i+1));return b;
+    }));
+    if(canManageUsers)weekNav.append(button('+ Занятие',()=>editSlot(),true));
+    weekList.replaceChildren(line(el('h2',days[day]),el('small','Астана · '+hhmm(time.min))));
+    const slots=week.filter(s=>s.weekday===day);
+    if(!slots.length)weekList.append(el('p',canManageUsers?'Нет занятий. Добавьте урок для этого дня.':'Занятий на этот день нет.'));
+    for(const s of slots){
+      const row=topic(s), live=active(s,time);
+      const title=row?.title||'Урок не назначен';
+      const info=[s.grade,row && descriptionForWeek(row),canManageUsers && row && !visible(row) && 'Скрыт',live && 'Сейчас'].filter(Boolean).join(' · ');
+      const entry=box('week-row'+(live?' live':''),pair(range(s),'Урок '+s.period),el('b',label(s),'week-class'),pair(title,info));
+      if(live)entry.setAttribute('aria-current','time');
+      const actions=line();
+      if(canManageUsers){
+        actions.append(button(row?'К уроку':'Назначить',()=>manage(s)),button('•••',()=>editSlot(s),false,'Изменить занятие '+label(s)+' '+hhmm(s.start_min)));
+      }else if(row)actions.append(link('К уроку',row.href));
+      entry.append(actions);
+      weekList.append(entry);
+    }
+    weekList.append(el('small','Еженедельно · 40 минут. В понедельник первый урок длится 30 минут.'));
+  }
+  const descriptionForWeek=r=>[r.q,r.number!=null?'№ '+r.number:''].filter(Boolean).join(' · ');
+  function editSlot(old){
+    const dlg=el('dialog','','desk-dialog week-edit'),form=el('form');
+    form.append(el('h2',old?'Изменить занятие':'Новое занятие'));
+    const field=(title,node)=>{
+      const label=el('label',title);
+      node.required=true;node.className='field';label.append(node);form.append(label);
+      return node;
+    };
+    function select(title,options,value){
+      const node=el('select');node.dataset.customized='true';
+      options.forEach(([k,name])=>node.add(new Option(name,k,false,k===value)));
+      return field(title,node);
+    }
+    const wd=select('День недели',days.slice(1).map((n,i)=>[i+1,n]),old?.weekday||day);
+    const numbers=Array.from({length:14},(_,i)=>i+1);
+    const free=numbers.find(n=>!week.some(s=>s.weekday===day && s.period===n));
+    const period=select('Номер по звонкам',numbers.map(n=>[n,'Урок '+n]),old?.period||free||1);
+    const start=field('Начало · Астана',el('input'));start.type='time';
+    const suggest=()=>hhmm(480+(Number(period.value)-1)*45+(Number(period.value)>5?5:0));
+    start.value=old?hhmm(old.start_min):suggest();
+    let manual=!!old;
+    start.oninput=()=>{manual=true;};
+    period.onchange=()=>{if(!manual)start.value=suggest();};
+    const levels=grades.filter(g=>/^\d/.test(g.name)).map(g=>[g.name,g.name]);
+    const grade=select('Параллель',levels,old?.grade||selected);
+    const lit=select('Литера',[['','Выберите литеру'],...choices.map(l=>[l,l])],old?.letter||letter);
+    const preview=el('small','','desk-inset'),msg=el('div');msg.setAttribute('role','status');
+    const values=()=>{
+      const [h,m]=start.value.split(':').map(Number);
+      return {id:old?.id,revision:old?.revision,weekday:+wd.value,period:+period.value,start_min:h*60+m,grade:grade.value,letter:lit.value};
+    };
+    function show(){
+      const s=values();
+      preview.textContent=start.value?range(s)+' · '+duration(s)+' мин · '+(topic(s)?.title||'Тема появится после назначения'):'Укажите время начала';
+    }
+    form.oninput=show;form.onchange=show;show();
+    const save=button('Сохранить',()=>{},true);save.type='submit';
+    const close=button('Отмена',()=>dlg.close());
+    const remove=old?button('Удалить',()=>{
+      if(confirm('Убрать занятие '+label(old)+' из еженедельного расписания? Назначения уроков сохранятся.'))persist({...old,remove:true});
+    }):null;
+    const actions=line(remove,close,save);
+    async function persist(payload){
+      if(busy)return;
+      busy=true;version++;msg.textContent='Сохранение…';
+      form.querySelectorAll('button,input,select').forEach(n=>n.disabled=true);
+      try{
+        const res=await request('/api/teaching-plan/slot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+        week=(await res.json()).week;
+        day=payload.weekday;followDay=false;dlg.close();
+      }catch(e){msg.textContent=e.message;}
+      finally{
+        busy=false;
+        form.querySelectorAll('button,input,select').forEach(n=>n.disabled=false);
+        render();
+      }
+    }
+    form.onsubmit=e=>{e.preventDefault();persist(values());};
+    form.append(preview,msg,actions);
+    dlg.append(form);dlg.oncancel=e=>{if(busy)e.preventDefault();};dlg.onclose=()=>dlg.remove();
+    document.body.append(dlg);dlg.showModal();
+  }
+  function liveCard(hero){
+    const time=now(),slot=week.find(s=>active(s,time)),next=upcoming(time);
+    if(!weekLoaded){hero.append(el('small','Загрузка расписания…'));return;}
+    if(slot){
+      const row=topic(slot);
+      hero.append(line(el('strong','● Сейчас · '+label(slot),'week-live'),el('small',range(slot))),
+        el('h2',row?.title||'Урок не назначен'),
+        el('small',[slot.grade,descriptionForWeek(row||{}),row && !visible(row) && 'Скрыт'].filter(Boolean).join(' · ')));
+      const ksp=row?.node.querySelector('.lesson-ksp-button');
+      hero.append(line(studentLink(row),ksp?button('КСП',()=>ksp.click()):null,
+        button(row?'Сменить тему':'Назначить',()=>manage(slot))));
+    }else{
+      hero.append(el('h2',week.length?'Сейчас занятий нет':'Заполните расписание'),
+        button('К расписанию',()=>{followDay=true;drawWeek();requestSectionNavigation('schedule');},true));
+    }
+    if(next){
+      const when=(next.weekday===time.day && next.start_min>time.min?'сегодня':days[next.weekday].toLowerCase());
+      const nextBox=button('Далее · '+when+' · '+hhmm(next.start_min)+' · '+label(next)+' · '+(topic(next)?.title||'Без темы'),()=>{
+        day=next.weekday;followDay=false;drawWeek();requestSectionNavigation('schedule');
+      });
+      nextBox.classList.add('week-next');hero.append(nextBox);
+    }
+  }
+  let lastMinute='';
+  setInterval(()=>{
+    if(document.hidden || !weekLoaded)return;
+    const time=now(),key=time.day+'-'+time.min;
+    if(key===lastMinute)return;
+    lastMinute=key;
+    if(canManageUsers && grades.length)summary();
+    drawWeek();
+    if(!canManageUsers && currentSection==='schedule')readWeek();
+  },1000);
   function summary(){
-    const latest=plans.find(p=>gradeBy(p.grade)?.rows.some(r=>r.path===p.path));
-    const g=latest && gradeBy(latest.grade);
-    const row=g && current(g,latest.letter);
     const hero=box('desk-card desk-current',el('h3','Текущий урок'));
     const list=box('desk-card',el('h3','Уроки по параллелям'));
-    if(row){
-      const ksp=row.node.querySelector('.lesson-ksp-button');
-      hero.append(el('small','Последнее назначение · '+classLabel(g,latest.letter)),el('h2',row.title),
-        el('small',description(row)+' · '+g.name),
-        line(studentLink(row),ksp?button('КСП',()=>ksp.click()):null));
-      const next=g.rows.slice(g.rows.indexOf(row)+1).find(visible);
-      if(next)hero.append(el('small','Далее по программе · '+next.title,'desk-inset'));
-    }else hero.append(el('p','Выберите урок звёздочкой или стрелкой рядом с параллелью.'),button('К урокам',()=>requestSectionNavigation('lessons'),true));
+    liveCard(hero);
     grades.filter(g=>/^\d/.test(g.name)).forEach(g=>{
       const r=current(g);
       const go=button(g.name,()=>{
@@ -205,7 +358,7 @@
     const g=gradeBy(selected)||grades[0];selected=g.name;
     const row=current(g,letter);
     if(!g.groups.some(q=>q.name===quarter))quarter=row?.q||g.groups[0]?.name;
-    summary();
+    summary();drawWeek();
     const head=line(...grades.map(item=>button(item.name,()=>{
       selected=item.name;letter='';quarter='';expanded=false;render();
     },g===item)));
@@ -254,7 +407,7 @@
     }
     if(row && !assigned(g,letter) && letter)actions.append(button('Закрепить за '+classLabel(g,letter),()=>assign(g,letter,row)));
     if(assigned(g,letter))actions.append(button(letter?'Вернуть к общему уроку':'Снять общее назначение',()=>assign(g,letter,null)));
-    if(g.name.startsWith('10 '))actions.append(el('small','В профиле 10 класса отображаются оба направления, если для них назначены уроки.'));
+    if(g.name.startsWith('10 '))actions.append(el('small','Направление 10 класса определяется по расписанию этой литеры.'));
     if(known.length)actions.append(el('small','Классы в профилях · '+known.join(', ')));
     aside.replaceChildren(extra,actions);
     for(const item of grades){
@@ -278,10 +431,11 @@
     try{
       const data=await (await request('/api/teaching-plan')).json();
       if(id!==version)return;
-      plans=data.assignments;classes=data.classes;ready=true;render();
+      plans=data.assignments;classes=data.classes;week=data.week||[];weekLoaded=true;ready=true;render();
     }catch(e){
       if(id!==version)return;
       ready=false;
+      weekList.replaceChildren(el('p',e.message),button('Повторить',reload));
       overview.replaceChildren(el('p',e.message),button('Повторить',reload));
       controls.prepend(button('Повторить загрузку назначений',reload));
     }
@@ -302,15 +456,16 @@
           node.querySelector('.lesson-visibility-toggle').before(row.star);
           rows.push(row);
         });
+        section.querySelector('.lesson-topic-list').append(...Array.from(nodes).reverse());
         return {name:q.name,node:section};
       });
       return {name:item.name,card,groups,rows,top};
     }).filter(g=>g.rows.length).sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));
     grid.querySelectorAll('.lesson-visibility-toggle').forEach(n=>n.setAttribute('aria-checked',n.getAttribute('aria-pressed')));
-    if(!grades.length){overview.textContent='В каталоге пока нет уроков.';return;}
+    if(!grades.length){overview.textContent=weekList.textContent='В каталоге пока нет уроков.';return;}
     grid.classList.add('desk-grid');
     render();reload();
   }
-  window.addEventListener('focus',()=>{if(grades.length && !busy)reload();});
-  window.TeacherDesk={catalog,profile,matches,refresh:render};
+  window.addEventListener('focus',()=>{if(grades.length && !busy)reload();else if(!canManageUsers && currentSection==='schedule')readWeek();});
+  window.TeacherDesk={catalog,profile,matches,refresh:render,readWeek};
 })();

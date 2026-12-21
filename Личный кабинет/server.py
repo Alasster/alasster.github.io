@@ -118,28 +118,6 @@ GENERATOR_DIR = BASE_DIR / "generator"
 
 GENERATOR_DATA_DIR = GENERATOR_DIR / "data"
 
-# Materials directory located on Google Drive OUTSIDE the git repository
-
-drive_root = BASE_DIR.parent.parent
-
-if (drive_root / "alasster.github.io").exists():
-
-    MATERIALS_DIR = drive_root / "Мои материалы"
-
-else:
-
-    MATERIALS_DIR = BASE_DIR / ".runtime" / "materials" if os.environ.get("RENDER") else Path("G:/Мой диск/Мои материалы")
-
-try:
-
-    MATERIALS_DIR.mkdir(parents=True, exist_ok=True)
-
-    (MATERIALS_DIR / "Общие").mkdir(parents=True, exist_ok=True)
-
-except OSError:
-
-    pass
-
 LOGGER = logging.getLogger("personal_cabinet.ga4")
 
 generator_server = None
@@ -273,7 +251,6 @@ app.mount("/static/vendor", StaticFiles(directory=BASE_DIR / "generator" / "stat
 
 app.mount("/static/uploads", StaticFiles(directory=BASE_DIR / "generator" / "static" / "uploads"), name="generator_uploads")
 
-app.mount("/materials", StaticFiles(directory=MATERIALS_DIR), name="materials")
 
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
@@ -600,48 +577,6 @@ def init_db() -> None:
 
             );
 
-            CREATE TABLE IF NOT EXISTS materials_folders (
-
-                id TEXT PRIMARY KEY,
-
-                name TEXT NOT NULL UNIQUE,
-
-                description TEXT DEFAULT '',
-
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-
-            );
-
-            CREATE TABLE IF NOT EXISTS materials (
-
-                id TEXT PRIMARY KEY,
-
-                title TEXT NOT NULL,
-
-                media_type TEXT NOT NULL DEFAULT 'image',
-
-                folder_name TEXT NOT NULL DEFAULT 'Общие',
-
-                file_name TEXT DEFAULT '',
-
-                file_path TEXT DEFAULT '',
-
-                file_size INTEGER DEFAULT 0,
-
-                mime_type TEXT DEFAULT '',
-
-                source_url TEXT DEFAULT '',
-
-                youtube_id TEXT DEFAULT '',
-
-                youtube_thumbnail TEXT DEFAULT '',
-
-                google_drive_id TEXT DEFAULT '',
-
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-
-            );
-
             CREATE TABLE IF NOT EXISTS password_resets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 email TEXT NOT NULL COLLATE NOCASE,
@@ -653,6 +588,11 @@ def init_db() -> None:
 
             CREATE TABLE IF NOT EXISTS provisioned_accounts (
                 user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS cabinet_week (
+                id TEXT PRIMARY KEY, weekday INTEGER NOT NULL, period INTEGER NOT NULL,
+                start_min INTEGER NOT NULL, grade TEXT NOT NULL, letter TEXT NOT NULL,
+                revision TEXT NOT NULL, UNIQUE(weekday,period)
             );
             CREATE TABLE IF NOT EXISTS cabinet_assignments (
                 grade TEXT NOT NULL, letter TEXT NOT NULL, path TEXT NOT NULL,
@@ -708,7 +648,6 @@ def init_db() -> None:
 
         db.execute("UPDATE users SET role = 'superadmin' WHERE lower(username) = ?", (SUPERADMIN_EMAIL,))
 
-        db.execute("INSERT OR IGNORE INTO materials_folders (id, name, created_at) VALUES ('default', 'Общие', CURRENT_TIMESTAMP)")
 
         db.commit()
 
@@ -1673,7 +1612,6 @@ class StudentPublicGateway:
 
             or clean_path.startswith('/static/')
 
-            or clean_path.startswith('/materials/')
 
             or clean_path.startswith('/site/')
 
@@ -3346,6 +3284,101 @@ def _lesson_state(db):
     return [dict(r) for r in db.execute("SELECT grade,letter,path FROM cabinet_assignments ORDER BY changed DESC, rowid DESC").fetchall()]
 
 
+def _week(db):
+    return [dict(row) for row in db.execute(
+        "SELECT id,weekday,period,start_min,grade,letter,revision FROM cabinet_week ORDER BY weekday,start_min"
+    ).fetchall()]
+
+
+def _duration(weekday, period):
+    return 30 if weekday == 1 and period == 1 else 40
+
+
+@app.post("/api/teaching-plan/slot")
+def edit_slot(request: Request, payload: dict):
+    access = require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    slot_id = payload.get("id")
+    remove = payload.get("remove") is True
+    if remove and not slot_id:
+        raise HTTPException(400, "Выберите занятие.")
+    if not remove:
+        weekday, period, start = (payload.get(k) for k in ("weekday", "period", "start_min"))
+        if not all(type(v) is int for v in (weekday, period, start)) or not 1 <= weekday <= 5 or not 1 <= period <= 14:
+            raise HTTPException(400, "Проверьте день и номер урока.")
+        end = start + _duration(weekday, period)
+        if start < 0 or end >= 1440:
+            raise HTTPException(400, "Проверьте время начала.")
+        grade, letter = payload.get("grade"), payload.get("letter")
+        available = [g["name"] for g in site_lesson_catalog(include_hidden=True) if re.match(r"^\d", g["name"])]
+        if grade not in available or letter not in list(_LETTERS):
+            raise HTTPException(400, "Выберите параллель и литеру.")
+    with closing(open_db()) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            rows = _week(db)
+            old = next((r for r in rows if r["id"] == slot_id), None)
+            if slot_id is not None and (not old or old["revision"] != payload.get("revision")):
+                raise HTTPException(409, "Расписание изменилось. Обновите страницу.")
+            if remove:
+                db.execute("DELETE FROM cabinet_week WHERE id=?", (slot_id,))
+            else:
+                for r in rows:
+                    if r["weekday"] != weekday or r["id"] == slot_id:
+                        continue
+                    if r["period"] == period or (start < r["start_min"] + _duration(weekday,r["period"]) and r["start_min"] < end):
+                        raise HTTPException(409, "Занятие пересекается с другим уроком или этот номер уже занят.")
+                    if (period < r["period"]) != (start < r["start_min"]):
+                        raise HTTPException(409, "Номер урока не совпадает с порядком занятий.")
+                db.execute(
+                    "INSERT INTO cabinet_week(id,weekday,period,start_min,grade,letter,revision) VALUES(?,?,?,?,?,?,?) "
+                    "ON CONFLICT(id) DO UPDATE SET weekday=excluded.weekday,period=excluded.period,start_min=excluded.start_min,"
+                    "grade=excluded.grade,letter=excluded.letter,revision=excluded.revision",
+                    (slot_id or uuid.uuid4().hex, weekday, period, start, grade, letter, uuid.uuid4().hex))
+            week = _week(db)
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    return {"week":week}
+
+
+@app.get("/api/class-week")
+def class_week(request: Request):
+    user = get_user_from_request(request)
+    if not user:
+        raise HTTPException(401, "Требуется вход")
+    pupil = user["role"] == "user"
+    if pupil:
+        try:
+            number, letter = _class_label(user["class_name"]).split()
+        except ValueError:
+            return []
+    elif user["role"] not in {"teacher","superadmin"}:
+        raise HTTPException(403, "Недостаточно прав")
+    with closing(open_db()) as db:
+        slots = _week(db)
+        plans = {(p["grade"],p["letter"]):p["path"] for p in _lesson_state(db)}
+    if pupil:
+        slots = [s for s in slots if s["letter"] == letter and re.match("^"+number+r"(?!\d)",s["grade"])]
+    if not slots:
+        return []
+    visibility = _visibility_rows()
+    rows = {}
+    for g in site_lesson_catalog(include_hidden=True):
+        for q in g["groups"]:
+            for lesson in q["lessons"]:
+                keys = [lesson["file_path"],lesson["href"].split("alasster.site/")[-1],"__quarter__|"+g["name"]+"|"+q["name"]]
+                if all(visibility.get(key,True) for key in keys):
+                    rows[lesson["file_path"]] = {"title":lesson["title"],"href":lesson["href"],"q":q["name"],"number":lesson["number"]}
+    for slot in slots:
+        slot.pop("revision")
+        grade = slot["grade"]
+        slot["lesson"] = rows.get(plans.get((grade,slot["letter"]),plans.get((grade,""))))
+    return slots
+
+
 @app.get("/api/teaching-plan")
 def teaching_plan(request: Request):
     access=require_superadmin(request)
@@ -3353,7 +3386,7 @@ def teaching_plan(request: Request):
         return access
     with closing(open_db()) as db:
         classes=[r["class_name"] for r in db.execute("SELECT DISTINCT class_name FROM users WHERE role='user' AND class_name<>''").fetchall()]
-        return {"assignments":_lesson_state(db),"classes":classes}
+        return {"assignments":_lesson_state(db),"classes":classes,"week":_week(db)}
 
 
 @app.post("/api/teaching-plan")
@@ -3395,11 +3428,14 @@ def my_lessons(request: Request):
         return []
     with closing(open_db()) as db:
         plans={(r["grade"],r["letter"]):r["path"] for r in _lesson_state(db)}
+        directions={s["grade"] for s in _week(db) if s["letter"]==letter and re.match("^"+number+r"(?!\d)",s["grade"])}
     result=[]
     visibility=_visibility_rows()
     for g in site_lesson_catalog(include_hidden=True):
         grade=g["name"]
         if not re.match("^"+number+r"(?!\d)",grade):
+            continue
+        if directions and grade not in directions:
             continue
         path=plans.get((grade,letter),plans.get((grade,"")))
         if not path:
@@ -3717,1082 +3753,6 @@ def logout_page(request: Request):
 
 
 # =========================================================================
-
-# Мои материалы (ImgBB-подобный медиахостинг с поддержкой Google Диска)
-
-# =========================================================================
-
-
-
-class AddImageUrlRequest(BaseModel):
-
-    url: str
-
-    title: str = ""
-
-    folder: str = "Общие"
-
-
-
-class AddVideoRequest(BaseModel):
-
-    url: str
-
-    title: str = ""
-
-    folder: str = "Общие"
-
-
-
-class CreateFolderRequest(BaseModel):
-
-    name: str
-
-    description: str = ""
-
-
-
-class UpdateMaterialRequest(BaseModel):
-
-    title: str | None = None
-
-    folder_name: str | None = None
-
-
-
-def upload_to_direct_cdn(file_path: Path) -> str | None:
-
-    import subprocess
-
-    if not file_path.is_file():
-
-        return None
-
-    try:
-
-        res = subprocess.run(
-
-            ["curl.exe", "-s", "--max-time", "25", "-F", "reqtype=fileupload", "-F", f"fileToUpload=@{file_path}", "https://catbox.moe/user/api.php"],
-
-            capture_output=True,
-
-            text=True,
-
-            timeout=28,
-
-        )
-
-        out = (res.stdout or "").strip()
-
-        if res.returncode == 0 and out.startswith("https://"):
-
-            return out
-
-    except Exception:
-
-        pass
-
-    return None
-
-
-
-def resolve_google_drive_file_id(file_name: str, full_path: Path | None = None) -> str | None:
-
-    if full_path is not None and full_path.is_file():
-
-        cdn_url = upload_to_direct_cdn(full_path)
-
-        if cdn_url:
-
-            return cdn_url
-
-    try:
-
-        drivefs_root = Path(os.path.expandvars(r"%LOCALAPPDATA%\Google\DriveFS"))
-
-        if not drivefs_root.exists():
-
-            return None
-
-        for acc_dir in drivefs_root.iterdir():
-
-            if acc_dir.is_dir() and acc_dir.name.isdigit():
-
-                db_path = acc_dir / "metadata_sqlite_db"
-
-                if db_path.exists():
-
-                    conn = sqlite3.connect(str(db_path))
-
-                    conn.text_factory = lambda b: b.decode("utf-8", "ignore")
-
-                    with closing(conn.cursor()) as cur:
-
-                        cur.execute(
-
-                            "SELECT id FROM items WHERE local_title = ? AND trashed = 0 AND id NOT LIKE 'local-%' ORDER BY stable_id DESC LIMIT 1",
-
-                            (file_name,),
-
-                        )
-
-                        row = cur.fetchone()
-
-                        if row and row[0]:
-
-                            return row[0]
-
-                    conn.close()
-
-    except Exception:
-
-        pass
-
-    return None
-
-
-
-def extract_youtube_id(url: str) -> str | None:
-
-    patterns = [
-
-        r"(?:v=|\/v\/|youtu\.be\/|\/embed\/|\/shorts\/)([a-zA-Z0-9_-]{11})",
-
-        r"^([a-zA-Z0-9_-]{11})$",
-
-    ]
-
-    for pattern in patterns:
-
-        m = re.search(pattern, url.strip())
-
-        if m:
-
-            return m.group(1)
-
-    return None
-
-
-
-def build_material_links(item: dict, base_url: str) -> dict:
-
-    folder = item.get("folder_name") or "Общие"
-
-    fname = item.get("file_name") or ""
-
-    media_type = item.get("media_type") or "image"
-
-    yid = item.get("youtube_id") or ""
-
-    gid = (item.get("google_drive_id") or "").strip()
-
-    src_url = (item.get("source_url") or "").strip()
-
-    title = item.get("title") or fname or "Материал"
-
-
-
-    pub_base = os.environ.get("BAGALAU_PUBLIC_URL", "").rstrip("/") or base_url
-
-    local_direct_link = f"{base_url}/materials/{quote(folder)}/{quote(fname)}" if fname else ""
-
-    public_server_link = f"{pub_base}/materials/{quote(folder)}/{quote(fname)}" if fname else ""
-
-
-
-    if gid.startswith("https://"):
-
-        direct_link = gid
-
-        google_drive_link = gid
-
-    elif src_url.startswith("https://") and not yid:
-
-        direct_link = src_url
-
-        google_drive_link = src_url
-
-    elif gid and not gid.startswith("local-"):
-
-        direct_link = f"https://lh3.googleusercontent.com/d/{gid}"
-
-        google_drive_link = direct_link
-
-    else:
-
-        direct_link = public_server_link or local_direct_link
-
-        google_drive_link = direct_link
-
-
-
-    if media_type == "video" and yid:
-
-        watch_link = f"https://www.youtube.com/embed/{yid}"
-
-        direct_link = watch_link
-
-        embed_code = f'<iframe width="560" height="315" src="https://www.youtube.com/embed/{yid}" title="{title}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>'
-
-        markdown_code = watch_link
-
-        bbcode = f'[video]{watch_link}[/video]'
-
-        preview_url = item.get("youtube_thumbnail") or f"https://img.youtube.com/vi/{yid}/hqdefault.jpg"
-
-    elif media_type == "video":
-
-        watch_link = direct_link
-
-        embed_code = f'<video src="{direct_link}" controls style="max-width:100%;"></video>'
-
-        markdown_code = direct_link
-
-        bbcode = f'[video]{direct_link}[/video]'
-
-        preview_url = local_direct_link or direct_link
-
-    else:
-
-        watch_link = direct_link
-
-        embed_code = f'<img src="{direct_link}" alt="{title}" />'
-
-        markdown_code = f'![{title}]({direct_link})'
-
-        bbcode = f'[img]{direct_link}[/img]'
-
-        preview_url = local_direct_link or direct_link
-
-
-
-    return {
-
-        "google_drive_link": google_drive_link,
-
-        "google_drive_direct": direct_link,
-
-        "site_direct_link": direct_link,
-
-        "local_direct_link": local_direct_link,
-
-        "html_code": embed_code,
-
-        "markdown_code": markdown_code,
-
-        "bbcode": bbcode,
-
-        "watch_link": watch_link,
-
-        "preview_url": preview_url,
-
-    }
-
-
-
-@app.get("/api/materials")
-
-def get_materials(request: Request, folder: str = "", media_type: str = "all", search: str = ""):
-
-    user = get_user_from_request(request)
-
-    if user is None or user["role"] not in {"superadmin"}:
-
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Доступ запрещен")
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    base_url = str(request.base_url).rstrip("/")
-
-    with closing(open_db()) as db:
-
-        folders = [dict(r) for r in db.execute("SELECT * FROM materials_folders ORDER BY name ASC").fetchall()]
-
-        
-
-        query = "SELECT * FROM materials WHERE 1=1"
-
-        params = []
-
-        if folder:
-
-            query += " AND folder_name = ?"
-
-            params.append(folder)
-
-        if media_type and media_type != "all":
-
-            query += " AND media_type = ?"
-
-            params.append(media_type)
-
-        if search.strip():
-
-            query += " AND (title LIKE ? OR file_name LIKE ?)"
-
-            s = f"%{search.strip()}%"
-
-            params.extend([s, s])
-
-        query += " ORDER BY created_at DESC"
-
-
-
-        rows = [dict(r) for r in db.execute(query, params).fetchall()]
-
-
-
-        # Compute stats
-
-        total_count = len(rows)
-
-        images_count = sum(1 for r in rows if r["media_type"] == "image")
-
-        videos_count = sum(1 for r in rows if r["media_type"] == "video")
-
-        total_size = sum(r["file_size"] or 0 for r in rows)
-
-
-
-        items = []
-
-        for r in rows:
-
-            # Auto-resolve direct CDN link if missing or stuck on local-
-
-            cur_gid = str(r.get("google_drive_id") or "")
-
-            if r.get("file_name") and (not cur_gid or cur_gid.startswith("local-") or not cur_gid.startswith("https://")):
-
-                fpath = MATERIALS_DIR / (r.get("folder_name") or "Общие") / r["file_name"]
-
-                gid = resolve_google_drive_file_id(r["file_name"], fpath)
-
-                if gid and gid != cur_gid:
-
-                    r["google_drive_id"] = gid
-
-                    db.execute("UPDATE materials SET google_drive_id = ? WHERE id = ?", (gid, r["id"]))
-
-                    db.commit()
-
-            item_data = dict(r)
-
-            item_data["links"] = build_material_links(item_data, base_url)
-
-            items.append(item_data)
-
-
-
-    return {
-
-        "items": items,
-
-        "folders": folders,
-
-        "stats": {
-
-            "total_count": total_count,
-
-            "images_count": images_count,
-
-            "videos_count": videos_count,
-
-            "folders_count": len(folders),
-
-            "total_size": total_size
-
-        }
-
-    }
-
-
-
-@app.post("/api/materials/upload")
-
-async def upload_materials_endpoint(request: Request, files: list[UploadFile] = File(...), folder: str = Form("Общие")):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-    if os.environ.get("RENDER"):
-
-        raise HTTPException(status_code=409, detail="Загрузка файлов в облако пока отключена. Можно добавлять внешние ссылки.")
-
-
-
-    folder = folder.strip() or "Общие"
-
-    target_dir = MATERIALS_DIR / folder
-
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    base_url = str(request.base_url).rstrip("/")
-
-
-
-    created_items = []
-
-    with closing(open_db()) as db:
-
-        # Ensure folder in DB
-
-        db.execute("INSERT OR IGNORE INTO materials_folders (id, name, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)", (str(uuid.uuid4()), folder))
-
-
-
-        for upload in files:
-
-            orig_name = Path(upload.filename or "image.png").name
-
-            # clean name
-
-            clean_name = re.sub(r'[^a-zA-Z0-9_Ѐ-ӿ\.-]', '_', orig_name)
-
-            if not clean_name or clean_name.startswith('.'):
-
-                clean_name = f"image_{secrets.token_hex(4)}.png"
-
-
-
-            dest_path = target_dir / clean_name
-
-            counter = 1
-
-            stem, ext = os.path.splitext(clean_name)
-
-            while dest_path.exists():
-
-                clean_name = f"{stem}_{counter}{ext}"
-
-                dest_path = target_dir / clean_name
-
-                counter += 1
-
-
-
-            content = await upload.read()
-
-            with open(dest_path, "wb") as f:
-
-                f.write(content)
-
-
-
-            file_size = len(content)
-
-            mime = upload.content_type or "image/png"
-
-            is_video = mime.startswith("video/") or ext.lower() in {".mp4", ".webm", ".mov", ".ogg", ".m4v", ".avi", ".mkv"}
-
-            mtype = "video" if is_video else "image"
-
-            mid = str(uuid.uuid4())
-
-            rel_path = f"{folder}/{clean_name}"
-
-            title = stem.replace("_", " ").strip() or ("Видео" if is_video else "Изображение")
-
-
-
-            gid = await asyncio.to_thread(resolve_google_drive_file_id, clean_name, dest_path) or ""
-
-
-
-            db.execute("""
-
-                INSERT INTO materials (id, title, media_type, folder_name, file_name, file_path, file_size, mime_type, google_drive_id, created_at)
-
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-
-            """, (mid, title, mtype, folder, clean_name, rel_path, file_size, mime, gid))
-
-
-
-            item_dict = {
-
-                "id": mid,
-
-                "title": title,
-
-                "media_type": mtype,
-
-                "folder_name": folder,
-
-                "file_name": clean_name,
-
-                "file_path": rel_path,
-
-                "file_size": file_size,
-
-                "mime_type": mime,
-
-                "google_drive_id": gid,
-
-            }
-
-            item_dict["links"] = build_material_links(item_dict, base_url)
-
-            created_items.append(item_dict)
-
-
-
-        db.commit()
-
-
-
-    return {"ok": True, "created": created_items}
-
-
-
-@app.post("/api/materials/add-image-url")
-
-def add_image_from_url_endpoint(payload: AddImageUrlRequest, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    url = payload.url.strip()
-
-    if not url.startswith(("http://", "https://")):
-
-        return JSONResponse({"detail": "Некорректная ссылка на изображение"}, status_code=400)
-
-
-
-    folder = payload.folder.strip() or "Общие"
-
-    target_dir = MATERIALS_DIR / folder
-
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    base_url = str(request.base_url).rstrip("/")
-
-
-
-    import urllib.request
-
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"})
-
-    try:
-
-        with urllib.request.urlopen(req, timeout=12) as resp:
-
-            content = resp.read()
-
-            mime = resp.headers.get("Content-Type", "").split(";")[0] or "image/jpeg"
-
-    except Exception as e:
-
-        return JSONResponse({"detail": f"Не удалось загрузить изображение по ссылке: {e}"}, status_code=400)
-
-
-
-    ext = ".jpg"
-
-    if "png" in mime: ext = ".png"
-
-    elif "webp" in mime: ext = ".webp"
-
-    elif "gif" in mime: ext = ".gif"
-
-    elif "svg" in mime: ext = ".svg"
-
-
-
-    parsed_path = urllib.parse.urlparse(url).path
-
-    raw_name = Path(parsed_path).name or "image"
-
-    stem = os.path.splitext(raw_name)[0]
-
-    stem = re.sub(r'[^a-zA-Z0-9_Ѐ-ӿ-]', '_', stem) or f"img_{secrets.token_hex(4)}"
-
-
-
-    filename = f"{stem}{ext}"
-
-    dest_path = target_dir / filename
-
-    counter = 1
-
-    while dest_path.exists():
-
-        filename = f"{stem}_{counter}{ext}"
-
-        dest_path = target_dir / filename
-
-        counter += 1
-
-
-
-    with open(dest_path, "wb") as f:
-
-        f.write(content)
-
-
-
-    file_size = len(content)
-
-    mid = str(uuid.uuid4())
-
-    rel_path = f"{folder}/{filename}"
-
-    title = payload.title.strip() or stem.replace("_", " ").strip()
-
-    gid = resolve_google_drive_file_id(filename) or ""
-
-
-
-    with closing(open_db()) as db:
-
-        db.execute("INSERT OR IGNORE INTO materials_folders (id, name, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)", (str(uuid.uuid4()), folder))
-
-        db.execute("""
-
-            INSERT INTO materials (id, title, media_type, folder_name, file_name, file_path, file_size, mime_type, source_url, google_drive_id, created_at)
-
-            VALUES (?, ?, 'image', ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-
-        """, (mid, title, folder, filename, rel_path, file_size, mime, url, gid))
-
-        db.commit()
-
-
-
-    item_dict = {
-
-        "id": mid,
-
-        "title": title,
-
-        "media_type": "image",
-
-        "folder_name": folder,
-
-        "file_name": filename,
-
-        "file_path": rel_path,
-
-        "file_size": file_size,
-
-        "mime_type": mime,
-
-        "source_url": url,
-
-        "google_drive_id": gid,
-
-    }
-
-    item_dict["links"] = build_material_links(item_dict, base_url)
-
-    return {"ok": True, "created": item_dict}
-
-
-
-@app.post("/api/materials/add-video")
-
-def add_video_endpoint(payload: AddVideoRequest, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    url = payload.url.strip()
-
-    yid = extract_youtube_id(url)
-
-    if not yid:
-
-        return JSONResponse({"detail": "Не удалось распознать YouTube ссылку. Поддерживаются ссылки вида https://youtu.be/... или https://youtube.com/watch?v=..."}, status_code=400)
-
-
-
-    title = payload.title.strip()
-
-    thumb = f"https://img.youtube.com/vi/{yid}/maxresdefault.jpg"
-
-    folder = payload.folder.strip() or "Общие"
-
-    base_url = str(request.base_url).rstrip("/")
-
-
-
-    # Try fetching title from oEmbed
-
-    if not title:
-
-        try:
-
-            import urllib.request, json
-
-            oembed_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={yid}&format=json"
-
-            oreq = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
-
-            with urllib.request.urlopen(oreq, timeout=6) as oresp:
-
-                odata = json.loads(oresp.read().decode('utf-8'))
-
-                title = odata.get("title") or ""
-
-                if odata.get("thumbnail_url"):
-
-                    thumb = odata["thumbnail_url"]
-
-        except Exception:
-
-            pass
-
-
-
-    if not title:
-
-        title = f"YouTube видео ({yid})"
-
-
-
-    mid = str(uuid.uuid4())
-
-    with closing(open_db()) as db:
-
-        db.execute("INSERT OR IGNORE INTO materials_folders (id, name, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)", (str(uuid.uuid4()), folder))
-
-        db.execute("""
-
-            INSERT INTO materials (id, title, media_type, folder_name, source_url, youtube_id, youtube_thumbnail, created_at)
-
-            VALUES (?, ?, 'video', ?, ?, ?, ?, CURRENT_TIMESTAMP)
-
-        """, (mid, title, folder, url, yid, thumb))
-
-        db.commit()
-
-
-
-    item_dict = {
-
-        "id": mid,
-
-        "title": title,
-
-        "media_type": "video",
-
-        "folder_name": folder,
-
-        "source_url": url,
-
-        "youtube_id": yid,
-
-        "youtube_thumbnail": thumb,
-
-    }
-
-    item_dict["links"] = build_material_links(item_dict, base_url)
-
-    return {"ok": True, "created": item_dict}
-
-
-
-@app.post("/api/materials/folders")
-
-def create_materials_folder_endpoint(payload: CreateFolderRequest, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    name = payload.name.strip()
-
-    if not name or len(name) > 60:
-
-        return JSONResponse({"detail": "Введите корректное название альбома (до 60 знаков)"}, status_code=400)
-
-
-
-    clean_name = re.sub(r'[\/:*?"<>|]', '_', name).strip()
-
-    folder_dir = MATERIALS_DIR / clean_name
-
-    folder_dir.mkdir(parents=True, exist_ok=True)
-
-
-
-    with closing(open_db()) as db:
-
-        try:
-
-            db.execute("INSERT INTO materials_folders (id, name, description, created_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)", (str(uuid.uuid4()), clean_name, payload.description.strip()))
-
-            db.commit()
-
-        except sqlite3.IntegrityError:
-
-            return JSONResponse({"detail": "Альбом с таким названием уже существует"}, status_code=400)
-
-
-
-    return {"ok": True, "folder": clean_name}
-
-
-
-@app.delete("/api/materials/folders/{folder_name}")
-
-def delete_materials_folder_endpoint(folder_name: str, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    if folder_name == "Общие":
-
-        return JSONResponse({"detail": "Основной альбом 'Общие' нельзя удалить"}, status_code=400)
-
-
-
-    with closing(open_db()) as db:
-
-        # Move materials from this folder to "Общие"
-
-        db.execute("UPDATE materials SET folder_name = 'Общие' WHERE folder_name = ?", (folder_name,))
-
-        db.execute("DELETE FROM materials_folders WHERE name = ?", (folder_name,))
-
-        db.commit()
-
-
-
-    # Move physical files if any
-
-    old_dir = MATERIALS_DIR / folder_name
-
-    dest_dir = MATERIALS_DIR / "Общие"
-
-    if old_dir.exists():
-
-        import shutil
-
-        for p in old_dir.iterdir():
-
-            target = dest_dir / p.name
-
-            if not target.exists():
-
-                shutil.move(str(p), str(target))
-
-        try:
-
-            old_dir.rmdir()
-
-        except Exception:
-
-            pass
-
-
-
-    return {"ok": True}
-
-
-
-@app.delete("/api/materials/{item_id}")
-
-def delete_material_endpoint(item_id: str, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    with closing(open_db()) as db:
-
-        row = db.execute("SELECT * FROM materials WHERE id = ?", (item_id,)).fetchone()
-
-        if not row:
-
-            return JSONResponse({"detail": "Элемент не найден"}, status_code=404)
-
-
-
-        folder = row["folder_name"]
-
-        fname = row["file_name"]
-
-        if fname:
-
-            fpath = MATERIALS_DIR / folder / fname
-
-            if fpath.exists():
-
-                try:
-
-                    fpath.unlink()
-
-                except Exception:
-
-                    pass
-
-
-
-        db.execute("DELETE FROM materials WHERE id = ?", (item_id,))
-
-        db.commit()
-
-
-
-    return {"ok": True}
-
-
-
-@app.patch("/api/materials/{item_id}")
-
-def update_material_endpoint(item_id: str, payload: UpdateMaterialRequest, request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    with closing(open_db()) as db:
-
-        row = db.execute("SELECT * FROM materials WHERE id = ?", (item_id,)).fetchone()
-
-        if not row:
-
-            return JSONResponse({"detail": "Элемент не найден"}, status_code=404)
-
-
-
-        updates = []
-
-        params = []
-
-        if payload.title is not None and payload.title.strip():
-
-            updates.append("title = ?")
-
-            params.append(payload.title.strip())
-
-
-
-        if payload.folder_name is not None and payload.folder_name.strip():
-
-            new_folder = payload.folder_name.strip()
-
-            old_folder = row["folder_name"]
-
-            if new_folder != old_folder:
-
-                updates.append("folder_name = ?")
-
-                params.append(new_folder)
-
-                # Move file on disk
-
-                if row["file_name"]:
-
-                    old_path = MATERIALS_DIR / old_folder / row["file_name"]
-
-                    new_dir = MATERIALS_DIR / new_folder
-
-                    new_dir.mkdir(parents=True, exist_ok=True)
-
-                    new_path = new_dir / row["file_name"]
-
-                    if old_path.exists():
-
-                        import shutil
-
-                        shutil.move(str(old_path), str(new_path))
-
-                    updates.append("file_path = ?")
-
-                    params.append(f"{new_folder}/{row['file_name']}")
-
-
-
-        if updates:
-
-            params.append(item_id)
-
-            db.execute(f"UPDATE materials SET {', '.join(updates)} WHERE id = ?", params)
-
-            db.commit()
-
-
-
-    return {"ok": True}
-
-
-
-@app.post("/api/materials/sync-drive")
-
-def sync_drive_endpoint(request: Request):
-
-    user = get_user_from_request(request)
-
-    if user is None:
-
-        return JSONResponse({"detail": "Требуется авторизация"}, status_code=401)
-
-
-
-    updated_count = 0
-
-    with closing(open_db()) as db:
-
-        rows = db.execute("SELECT id, file_name, google_drive_id FROM materials WHERE media_type = 'image' AND file_name != ''").fetchall()
-
-        for r in rows:
-
-            gid = resolve_google_drive_file_id(r["file_name"])
-
-            if gid and gid != r["google_drive_id"]:
-
-                db.execute("UPDATE materials SET google_drive_id = ? WHERE id = ?", (gid, r["id"]))
-
-                updated_count += 1
-
-        db.commit()
-
-
-
-    return {"ok": True, "updated_count": updated_count}
-
-
-
-
 
 @app.get("/health")
 

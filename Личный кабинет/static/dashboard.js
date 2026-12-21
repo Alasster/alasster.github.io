@@ -126,11 +126,11 @@ const sectionHeadings = {
 
   profile: ['ПРОФИЛЬ', 'Профиль пользователя'],
 
-  lessons: ['УРОКИ И КЛАССЫ', 'Учебные разделы'],
+  lessons: ['УРОКИ И КЛАССЫ', 'Управление уроками'],
 
   tests: ['ТЕСТЫ И ЗАДАНИЯ', 'Генератор СОР и СОЧ'],
 
-  materials: ['МОИ МАТЕРИАЛЫ', 'Личные материалы'],
+  schedule: ['ALASSTER.SITE · КАБИНЕТ', 'Расписание'],
 
   safety: ['БЕЗОПАСНОСТЬ', 'Техника безопасности'],
 
@@ -215,9 +215,9 @@ document.addEventListener('click', (event) => {
 });
 
 const ROLE_SECTIONS = {
-  superadmin: ['overview', 'profile', 'lessons', 'tests', 'materials'],
-  teacher: ['profile', 'tests'],
-  user: ['profile', 'safety']
+  superadmin: ['overview', 'profile', 'lessons', 'tests', 'schedule'],
+  teacher: ['profile', 'tests', 'schedule'],
+  user: ['profile', 'safety', 'schedule']
 };
 
 function getDefaultSectionForRole(role) {
@@ -269,7 +269,7 @@ function syncSidebarActive() {
   const link = document.querySelector(`.sidebar-link[href="#${section}"]`);
   document.querySelectorAll('.sidebar-link').forEach((item) => item.classList.toggle('active', item === link));
   showCabinetSection(section);
-  if (canManageUsers && (section === 'lessons' || section === 'overview')) loadLessonsCatalog();
+  if (canManageUsers && (section === 'lessons' || section === 'overview' || section === 'schedule')) loadLessonsCatalog();
   return link;
 }
 
@@ -299,12 +299,7 @@ function showCabinetSection(section) {
 
   }
 
-  if (selectedSection === 'materials') {
-
-    window.initMaterialsManager?.();
-
-  }
-
+  if (selectedSection === 'schedule' && window.currentCabinetUser && !canManageUsers) window.TeacherDesk?.readWeek();
   const [eyebrow, sectionTitle] = sectionHeadings[selectedSection];
 
   let title = selectedSection === 'overview' ? currentDisplayName : sectionTitle;
