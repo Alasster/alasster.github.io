@@ -30,6 +30,8 @@
   <link rel="stylesheet" href="стили/styles.css?v=layout-2026-11-07-v4">
   <script src="скрипты/backend-connection.js?v=20261029-2"></script>
 <style>
+.hero-heading.is-personal{overflow-wrap:anywhere;max-width:100%;text-wrap:balance}
+.hero-heading.is-personal .gradient-text{display:block}
 .hero-top-grid .lessons-card{margin-top:20px}
 .lesson-purpose{color:var(--muted);font-size:.9rem;line-height:1.45;margin:4px 0 0}
 .hero-top-grid>#stage-3d-container{position:relative;display:grid;place-items:center;height:460px;perspective:1000px;overflow:visible;align-self:center;isolation:isolate}
@@ -225,6 +227,26 @@
   <script src="скрипты/script.js?v=sections-20261116-v2"></script>
 <script>
 (() => {
+  const heading = document.querySelector('.hero-heading');
+  const guestHeading = heading.cloneNode(true);
+  const authNav = document.getElementById('auth-nav-container');
+  function greet() {
+    const user = authNav.querySelector('.is-logged') && window.AlassterAuth?.getUser();
+    heading.classList.toggle('is-personal', Boolean(user));
+    if (!user) {
+      heading.replaceChildren(...guestHeading.cloneNode(true).childNodes);
+      return;
+    }
+    const name = [user.first_name, user.display_name, user.username]
+      .find(value => typeof value === 'string' && value.trim() && !value.includes('@'))?.trim();
+    const subtitle = document.createElement('span');
+    subtitle.className = 'gradient-text';
+    subtitle.textContent = ['teacher','admin','superadmin'].includes(user.role)
+      ? 'Ваши уроки информатики' : 'Твои уроки информатики';
+    heading.replaceChildren(name ? 'С возвращением, ' + name + '!' : 'С возвращением!', subtitle);
+  }
+  new MutationObserver(greet).observe(authNav, {childList:true});
+  greet();
   const wide = matchMedia('(min-width:961px)');
   const display = document.querySelector('.phone-glass');
   const stage = document.getElementById('stage-3d-container');
