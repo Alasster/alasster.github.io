@@ -30,11 +30,16 @@
   <link rel="stylesheet" href="стили/styles.css?v=layout-2026-11-07-v4">
   <script src="скрипты/backend-connection.js?v=20261029-2"></script>
 <style>
+@media(min-width:961px){
+  .hero-section{padding-bottom:10px;flex:0 0 auto}
+  .container.motto-wrapper{margin-top:16px}
+  .hero-top-grid > :first-child{align-self:center}
+}
 .hero-heading.is-personal{overflow-wrap:anywhere;max-width:100%;text-wrap:balance}
 .hero-heading.is-personal .gradient-text{display:block}
 .hero-top-grid .lessons-card{margin-top:20px}
 .lesson-purpose{color:var(--muted);font-size:.9rem;line-height:1.45;margin:4px 0 0}
-.hero-top-grid>#stage-3d-container{position:relative;display:grid;place-items:center;height:460px;perspective:1000px;overflow:visible;align-self:center;isolation:isolate}
+.hero-top-grid>#stage-3d-container{position:relative;display:grid;place-items:center;height:390px;perspective:1000px;overflow:visible;align-self:center;isolation:isolate}
 #stage-3d-container:before{content:"";position:absolute;bottom:2%;width:185px;height:14px;background:#49578c55;filter:blur(11px);border-radius:50%;transform:var(--shadow)}
 #phone-model{position:absolute;inset:-32px 0 auto;pointer-events:none;z-index:2}
 .handset{position:absolute;width:154px;height:310px;z-index:3;transform-style:preserve-3d;pointer-events:none}
@@ -43,7 +48,7 @@
 .phone-glass{position:absolute;left:7px;top:7px;width:350px;height:740px;max-width:none;border-radius:50px;transform-origin:0 0;transform:scale(.4);backface-visibility:hidden}
 .textured .handset{display:none}
 .gem{position:absolute;z-index:1;max-width:55px;filter:drop-shadow(2px 5px 4px #42588322);will-change:transform}
-@media(max-width:1150px){.hero-top-grid>#stage-3d-container{height:415px}}
+@media(max-width:1150px){.hero-top-grid>#stage-3d-container{height:350px}}
 @media(max-width:960px){.hero-top-grid>#stage-3d-container{display:none}}
 </style></head>
 <body>
@@ -379,10 +384,10 @@
     if(!wide.matches || !width || document.hidden) return;
     const t=ms*.001*(gentle.matches ? 0.55:1);
     const a=t*1.22, k=gentle.matches ? 0.65:1;
-    const x=width*.092*sin(a)*k, y=21*cos(a*1.27)*k;
+    const x=width*.092*sin(a)*k, y=16*cos(a*1.27)*k;
     const z=48*sin(a*.83)*k-12;
     const rx=.10+.16*sin(a*.92)*k, ry=.44*cos(a*.81)*k, rz=.06+.17*sin(a*.87)*k;
-    const size=height>430?1.21:1.09;
+    const size=height>370?1.06:0.95;
     if(!stage.classList.contains('textured')) phone.style.transform='translate3d('+x+'px,'+y+'px,'+z+'px) rotateX('+rx+'rad) rotateY('+ry+'rad) rotateZ('+rz+'rad) scale3d('+[size,size,size]+')';
     stage.style.setProperty('--shadow','translateX('+x+'px) scale('+(0.8+y*.009)+')');
     if(renderer){
