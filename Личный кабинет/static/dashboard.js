@@ -2025,9 +2025,6 @@ function renderLessonsCatalog(classes) {
 
       links.className = 'lesson-topic-list';
 
-      const localTopicsKey = `cabinet-topics-collapsed:${quarterKey}`;
-      let topicsExpanded = true;
-      try { topicsExpanded = localStorage.getItem(localTopicsKey) !== '1'; } catch (_) {}
       const topicsWrap = document.createElement('div');
       topicsWrap.className = 'quarter-toggle-wrap';
       const topicsLabel = document.createElement('span');
@@ -2036,23 +2033,79 @@ function renderLessonsCatalog(classes) {
       topicsToggle.type = 'button';
       topicsToggle.className = 'neu-switch cabinet-topics-toggle';
       topicsToggle.setAttribute('role', 'switch');
-      topicsToggle.setAttribute('aria-label', `Темы в кабинете: ${item.name}, ${group.name}`);
+      topicsToggle.setAttribute('aria-label', `Все уроки четверти: ${item.name}, ${group.name}`);
       const topicsThumb = document.createElement('span');
       topicsThumb.className = 'neu-switch-thumb';
       topicsToggle.append(topicsThumb);
-      const updateLocalTopics = () => {
-        links.hidden = !topicsExpanded;
-        topicsToggle.setAttribute('aria-checked', String(topicsExpanded));
-        topicsToggle.setAttribute('aria-pressed', String(topicsExpanded));
-        topicsLabel.textContent = topicsExpanded ? 'Темы в кабинете показаны' : 'Темы в кабинете скрыты';
-        topicsToggle.title = topicsExpanded ? 'Скрыть темы только в кабинете' : 'Показать темы в кабинете';
+
+      const getQuarterLessonToggles = () => Array.from(links.querySelectorAll('.lesson-visibility-toggle-lesson'));
+      const syncBulkTopicsToggle = () => {
+        const toggles = getQuarterLessonToggles();
+        const allOn = toggles.length > 0 && toggles.every((btn) => btn.getAttribute('aria-pressed') === 'true');
+        topicsToggle.setAttribute('aria-checked', String(allOn));
+        topicsToggle.setAttribute('aria-pressed', String(allOn));
+        topicsLabel.textContent = allOn ? 'Все уроки показаны' : 'Все уроки скрыты';
+        topicsToggle.title = allOn ? 'Выключить все уроки в четверти' : 'Включить все уроки в четверти';
       };
-      topicsToggle.addEventListener('click', () => {
-        topicsExpanded = !topicsExpanded;
-        updateLocalTopics();
-        try { localStorage.setItem(localTopicsKey, topicsExpanded ? '0' : '1'); } catch (_) {}
+
+      topicsToggle.addEventListener('click', async () => {
+        const toggles = getQuarterLessonToggles();
+        if (!toggles.length) return;
+        const allOn = toggles.every((btn) => btn.getAttribute('aria-pressed') === 'true');
+        const nextValue = !allOn;
+        const targets = toggles.filter((btn) => (btn.getAttribute('aria-pressed') === 'true') !== nextValue);
+        if (!targets.length) return;
+
+        topicsToggle.disabled = true;
+        targets.forEach((btn) => {
+          const key = btn.dataset.visibilityKey;
+          btn.disabled = true;
+          btn.setAttribute('aria-pressed', String(nextValue));
+          btn.setAttribute('aria-checked', String(nextValue));
+          btn.title = nextValue ? 'Урок виден' : 'Урок скрыт';
+          lessonVisibility[key] = nextValue;
+          btn.closest('.lesson-topic-row')?.classList.toggle('is-lesson-hidden', !nextValue);
+        });
+        syncBulkTopicsToggle();
+
+        try {
+          const results = await Promise.allSettled(targets.map(async (btn) => {
+            const key = btn.dataset.visibilityKey;
+            const response = await fetch('/api/lesson-visibility', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ relative_path: key, is_visible: nextValue })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.detail || 'Не удалось сохранить видимость.');
+            return btn;
+          }));
+
+          let firstError = null;
+          results.forEach((res, idx) => {
+            if (res.status === 'rejected') {
+              const btn = targets[idx];
+              const key = btn.dataset.visibilityKey;
+              btn.setAttribute('aria-pressed', String(!nextValue));
+              btn.setAttribute('aria-checked', String(!nextValue));
+              btn.title = !nextValue ? 'Урок виден' : 'Урок скрыт';
+              lessonVisibility[key] = !nextValue;
+              btn.closest('.lesson-topic-row')?.classList.toggle('is-lesson-hidden', nextValue);
+              if (!firstError) firstError = res.reason;
+            }
+          });
+          if (firstError) {
+            alert(firstError.message || 'Не удалось сохранить видимость.');
+          }
+        } finally {
+          targets.forEach((btn) => { btn.disabled = false; });
+          topicsToggle.disabled = false;
+          syncBulkTopicsToggle();
+          window.TeacherDesk?.refresh();
+        }
       });
-      updateLocalTopics();
+
+      groupSection._syncBulkTopicsToggle = syncBulkTopicsToggle;
       topicsWrap.append(topicsLabel, topicsToggle);
       heading.append(topicsWrap);
 
@@ -2165,6 +2218,8 @@ function renderLessonsCatalog(classes) {
         links.append(row);
 
       });
+
+      syncBulkTopicsToggle();
 
       groupSection.append(heading, links);
 
@@ -2352,6 +2407,7 @@ lessonCatalogGrid?.addEventListener('click', async (event) => {
 
     toggle.disabled = false;
     toggle.setAttribute('aria-checked',toggle.getAttribute('aria-pressed'));
+    toggle.closest('.lesson-topic-group')?._syncBulkTopicsToggle?.();
     window.TeacherDesk?.refresh();
 
   }
