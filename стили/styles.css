@@ -2079,3 +2079,289 @@ body { display: block !important; }
     display: none;
   }
 }
+
+/* ==========================================================================
+   NEW MODAL MENU: CURRENT LESSON CARD + QUARTER ACCORDIONS
+   ========================================================================== */
+.modal-lessons-scroll {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+.modal-lessons-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.modal-current-lesson-card {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border-radius: 20px;
+  background: var(--lesson-surface, #ffffff);
+  color: var(--lesson-deep, #1e293b);
+  box-shadow: 6px 6px 16px color-mix(in srgb, var(--lesson-soft, #c5bde0) 50%, transparent),
+    -6px -6px 16px rgba(255, 255, 255, 0.85);
+}
+
+.modal-current-lesson-body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.modal-current-lesson-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--lesson-deep, #1e293b) 65%, var(--lesson-accent, #4f46e5));
+  margin-bottom: 6px;
+}
+
+.modal-current-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
+  flex-shrink: 0;
+}
+
+.modal-current-lesson-title {
+  font-size: 1.06rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--lesson-deep, #1e293b);
+}
+
+.modal-current-lesson-arrow {
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  text-decoration: none;
+  background: var(--lesson-surface, #ffffff);
+  color: var(--lesson-accent, #4f46e5);
+  font-size: 0.92rem;
+  box-shadow: 4px 4px 10px color-mix(in srgb, var(--lesson-soft, #c5bde0) 48%, transparent),
+    -4px -4px 10px rgba(255, 255, 255, 0.9);
+  transition: box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.modal-current-lesson-arrow:hover,
+.modal-current-lesson-arrow:active {
+  box-shadow: inset 3px 3px 7px color-mix(in srgb, var(--lesson-soft, #c5bde0) 58%, transparent),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.92);
+  transform: scale(0.97);
+}
+
+.modal-quarter-card {
+  flex-shrink: 0;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--lesson-surface, #ffffff) 46%, var(--lesson-bg, #eeebf8));
+  box-shadow: 5px 5px 14px color-mix(in srgb, var(--lesson-soft, #c5bde0) 45%, transparent),
+    -5px -5px 14px rgba(255, 255, 255, 0.78);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.modal-quarter-card:last-child {
+  margin-bottom: 4px;
+}
+
+.modal-quarter-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--lesson-deep, #1e293b);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.modal-quarter-card.is-locked .modal-quarter-header {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.modal-quarter-card:not(.is-locked) .modal-quarter-header:hover {
+  background: color-mix(in srgb, var(--lesson-surface, #ffffff) 35%, transparent);
+}
+
+.modal-quarter-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-quarter-name {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--lesson-deep, #1e293b);
+  white-space: nowrap;
+}
+
+.modal-quarter-topic {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--lesson-deep, #1e293b) 65%, transparent);
+  text-align: right;
+  line-height: 1.3;
+}
+
+.modal-quarter-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--lesson-accent, #4f46e5);
+  font-size: 0.82rem;
+  transition: transform 0.22s ease;
+}
+
+.modal-quarter-card.is-open .modal-quarter-icon {
+  transform: rotate(180deg);
+}
+
+.modal-quarter-body {
+  display: none;
+  padding: 0 12px 10px;
+}
+
+.modal-quarter-card.is-open .modal-quarter-body {
+  display: block;
+}
+
+.modal-quarter-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal-lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 6px;
+  text-decoration: none;
+  color: var(--lesson-deep, #1e293b);
+  border-top: 1px solid color-mix(in srgb, var(--lesson-soft, #c5bde0) 45%, transparent);
+  transition: color 0.18s ease, background 0.18s ease, padding-left 0.18s ease;
+  border-radius: 10px;
+}
+
+.modal-lesson-row:hover {
+  color: var(--lesson-accent, #4f46e5);
+  background: color-mix(in srgb, var(--lesson-surface, #ffffff) 55%, transparent);
+}
+
+.modal-lesson-num {
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--lesson-surface, #ffffff);
+  color: var(--lesson-accent, #4f46e5);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  box-shadow: 2px 2px 6px color-mix(in srgb, var(--lesson-soft, #c5bde0) 45%, transparent),
+    -2px -2px 6px rgba(255, 255, 255, 0.88);
+}
+
+.modal-lesson-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.32;
+}
+
+.modal-lesson-chevron {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--lesson-accent, #4f46e5);
+  opacity: 0.75;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.modal-lesson-row:hover .modal-lesson-chevron {
+  transform: translateX(2px);
+  opacity: 1;
+}
+
+@media (max-width: 560px) {
+  .modal-current-lesson-card {
+    padding: 14px;
+    gap: 10px;
+    border-radius: 18px;
+  }
+
+  .modal-current-lesson-title {
+    font-size: 0.96rem;
+  }
+
+  .modal-current-lesson-arrow {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .modal-quarter-card {
+    border-radius: 18px;
+  }
+
+  .modal-quarter-header {
+    padding: 13px 14px;
+    align-items: center;
+  }
+
+  .modal-quarter-head-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .modal-quarter-topic {
+    text-align: left;
+    font-size: 0.78rem;
+  }
+
+  .modal-quarter-body {
+    padding: 0 10px 8px;
+  }
+
+  .modal-lesson-row {
+    gap: 10px;
+    padding: 9px 4px;
+  }
+
+  .modal-lesson-name {
+    font-size: 0.87rem;
+  }
+}

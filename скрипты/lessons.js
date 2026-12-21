@@ -951,42 +951,131 @@
     });
   }
 
+  function formatModalLessonNum(num) {
+    const s = String(num ?? '').trim();
+    return /^\d$/.test(s) ? `0${s}` : s;
+  }
+
   function renderModalLessons(classId) {
     const listEl = document.getElementById('modal-lessons-list');
     if (!listEl) return;
     const data = LESSONS_DATABASE[classId];
     if (!data) return;
 
+    const backdrop = document.getElementById('modal-backdrop-el');
+    if (backdrop) {
+      backdrop.dataset.classTheme = classId;
+    }
+
     const currentPath = decodeURIComponent(window.location.pathname).replace(/\\/g, '/');
-    const quarterNames = data.quarters ? Object.keys(data.quarters) : [];
+    const quarterNames = data.quarters
+      ? Object.keys(data.quarters).sort((a, b) => {
+          const na = parseInt(String(a).match(/\d+/)?.[0] || '0', 10);
+          const nb = parseInt(String(b).match(/\d+/)?.[0] || '0', 10);
+          return nb - na;
+        })
+      : [];
     const hasMultipleQuarters = quarterNames.length > 1;
 
-    let html = '';
+    listEl.innerHTML = '';
+
     if (hasMultipleQuarters) {
-      quarterNames.forEach(qName => {
+      const quarterEntries = quarterNames.map(qName => {
         const qLessons = data.quarters[qName] || [];
         const visibleLessons = newestLessonsFirst(qLessons.filter(lesson => lessonIsPublic(lesson.file || lesson.path)));
-        if (visibleLessons.length === 0) return;
-
         const section = qName === '2 четверть'
           ? ({ c9: 'Логические основы компьютера', c10ogn: 'Алгоритмизация и программирование (Python)', c10emn: 'Алгоритмизация и программирование (Python)', c11: 'Алгоритмы на графах (Python)' }[classId] || '')
           : (data.title || '').split(/[•·]/).slice(1).join('·').trim();
-        html += `<div class="modal-quarter-divider"><span class="quarter-label">${qName}</span><strong class="quarter-section-title">${section}</strong></div>`;
-        visibleLessons.forEach(lesson => {
-          const filePath = lesson.file || lesson.path;
-          const isCurrent = currentPath.endsWith(filePath);
-          html += `
-            <a href="../../${filePath}" class="lesson-row-card ${isCurrent ? 'current-lesson' : ''}">
-              <div class="lesson-badge-id">${lesson.num}</div>
-              <span class="lesson-title-label">${lesson.title}</span>
-              ${isCurrent ? '<span class="lesson-current-tag">Текущий</span>' : '<i class="fa-solid fa-arrow-right lesson-arrow-icon"></i>'}
-            </a>
-          `;
-        });
+        return { qName, qLessons, visibleLessons, section };
+      }).filter(entry => entry.qLessons.length > 0);
+
+      const firstVisibleQuarter = quarterEntries.find(entry => entry.visibleLessons.length > 0);
+      const currentLesson = firstVisibleQuarter?.visibleLessons[0];
+
+      if (currentLesson) {
+        const featuredPath = currentLesson.file || currentLesson.path;
+        const featured = document.createElement('div');
+        featured.className = 'modal-current-lesson-card';
+        featured.innerHTML = `
+          <div class="modal-current-lesson-body">
+            <div class="modal-current-lesson-kicker">
+              <span class="modal-current-dot" aria-hidden="true"></span>
+              <span>Текущий урок</span>
+            </div>
+            <div class="modal-current-lesson-title">Урок ${currentLesson.num} · ${currentLesson.title}</div>
+          </div>
+          <a class="modal-current-lesson-arrow" href="../../${featuredPath}" aria-label="Перейти к уроку ${currentLesson.num}: ${currentLesson.title}">
+            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+          </a>
+        `;
+        listEl.appendChild(featured);
+      }
+
+      let openedFirst = false;
+      quarterEntries.forEach(({ qName, visibleLessons, section }) => {
+        const isLocked = visibleLessons.length === 0;
+        const hasActiveLesson = visibleLessons.some(lesson => currentPath.endsWith(lesson.file || lesson.path));
+        const isOpen = !isLocked && (!openedFirst || hasActiveLesson);
+        if (!isLocked && !openedFirst) openedFirst = true;
+
+        const card = document.createElement('div');
+        card.className = `modal-quarter-card${isOpen ? ' is-open' : ''}${isLocked ? ' is-locked' : ''}`;
+
+        const header = document.createElement(isLocked ? 'div' : 'button');
+        header.className = 'modal-quarter-header';
+        if (!isLocked) {
+          header.type = 'button';
+          header.setAttribute('aria-expanded', String(isOpen));
+        }
+        header.innerHTML = `
+          <div class="modal-quarter-head-main">
+            <span class="modal-quarter-name">${qName}</span>
+            ${section ? `<span class="modal-quarter-topic">${section}</span>` : ''}
+          </div>
+          <span class="modal-quarter-icon" aria-hidden="true">
+            ${isLocked
+              ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+              : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'}
+          </span>
+        `;
+        card.appendChild(header);
+
+        if (!isLocked) {
+          const body = document.createElement('div');
+          body.className = 'modal-quarter-body';
+          const listWrap = document.createElement('div');
+          listWrap.className = 'modal-quarter-list';
+
+          visibleLessons.forEach(lesson => {
+            const filePath = lesson.file || lesson.path;
+            const isCurrent = currentPath.endsWith(filePath);
+            const row = document.createElement('a');
+            row.className = `modal-lesson-row${isCurrent ? ' is-current-page' : ''}`;
+            row.href = `../../${filePath}`;
+            row.innerHTML = `
+              <span class="modal-lesson-num">${formatModalLessonNum(lesson.num)}</span>
+              <span class="modal-lesson-name">${lesson.title}</span>
+              <svg class="modal-lesson-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            `;
+            listWrap.appendChild(row);
+          });
+
+          body.appendChild(listWrap);
+          card.appendChild(body);
+
+          header.addEventListener('click', () => {
+            const nextOpen = !card.classList.contains('is-open');
+            card.classList.toggle('is-open', nextOpen);
+            header.setAttribute('aria-expanded', String(nextOpen));
+          });
+        }
+
+        listEl.appendChild(card);
       });
     } else {
       const lessons = data.lessons || [];
       const visibleLessons = newestLessonsFirst(lessons.filter(lesson => lessonIsPublic(lesson.file || lesson.path)));
+      let html = '';
       visibleLessons.forEach(lesson => {
         const filePath = lesson.file || lesson.path;
         const isCurrent = currentPath.endsWith(filePath);
@@ -998,9 +1087,9 @@
           </a>
         `;
       });
+      listEl.innerHTML = html;
     }
 
-    listEl.innerHTML = html;
     listEl.scrollTop = 0;
   }
 

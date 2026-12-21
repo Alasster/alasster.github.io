@@ -414,6 +414,11 @@ function showClassModal(id) {
       const scrollTop = list.scrollTop;
       list.innerHTML = '';
 
+      const formatLessonNum = (num) => {
+        const s = String(num ?? '').trim();
+        return /^\d$/.test(s) ? `0${s}` : s;
+      };
+
       const renderLessonCard = (l) => {
         const row = document.createElement('a');
         row.className = 'lesson-card-item lesson-row-card';
@@ -428,24 +433,102 @@ function showClassModal(id) {
         list.appendChild(row);
       };
 
-      const quarterNames = data.quarters ? Object.keys(data.quarters) : [];
+      const quarterNames = data.quarters
+        ? Object.keys(data.quarters).sort((a, b) => {
+            const na = parseInt(String(a).match(/\d+/)?.[0] || '0', 10);
+            const nb = parseInt(String(b).match(/\d+/)?.[0] || '0', 10);
+            return nb - na;
+          })
+        : [];
       const hasMultipleQuarters = quarterNames.length > 1;
 
       if (hasMultipleQuarters) {
-        quarterNames.forEach(qName => {
+        const quarterEntries = quarterNames.map(qName => {
           const qLessons = data.quarters[qName] || [];
           const visibleLessons = newestLessonsFirst(qLessons.filter(l => lessonIsPublic(l.path || l.file)));
-          if (visibleLessons.length === 0) return;
-
-          const qDivider = document.createElement('div');
-          qDivider.className = 'modal-quarter-divider';
           const section = qName === '2 четверть'
             ? ({ c9: 'Логические основы компьютера', c10ogn: 'Алгоритмизация и программирование (Python)', c10emn: 'Алгоритмизация и программирование (Python)', c11: 'Алгоритмы на графах (Python)' }[id] || '')
             : topic;
-          qDivider.innerHTML = `<span class="quarter-label">${qName}</span><strong class="quarter-section-title">${section}</strong>`;
-          list.appendChild(qDivider);
+          return { qName, qLessons, visibleLessons, section };
+        }).filter(entry => entry.qLessons.length > 0);
 
-          visibleLessons.forEach(renderLessonCard);
+        const firstVisibleQuarter = quarterEntries.find(entry => entry.visibleLessons.length > 0);
+        const currentLesson = firstVisibleQuarter?.visibleLessons[0];
+
+        if (currentLesson) {
+          const featured = document.createElement('div');
+          featured.className = 'modal-current-lesson-card';
+          const featuredHref = encodeURI(currentLesson.path || currentLesson.file);
+          featured.innerHTML = `
+            <div class="modal-current-lesson-body">
+              <div class="modal-current-lesson-kicker">
+                <span class="modal-current-dot" aria-hidden="true"></span>
+                <span>Текущий урок</span>
+              </div>
+              <div class="modal-current-lesson-title">Урок ${currentLesson.num} · ${currentLesson.title}</div>
+            </div>
+            <a class="modal-current-lesson-arrow" href="${featuredHref}" aria-label="Перейти к уроку ${currentLesson.num}: ${currentLesson.title}">
+              <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+            </a>
+          `;
+          list.appendChild(featured);
+        }
+
+        let openedFirst = false;
+        quarterEntries.forEach(({ qName, visibleLessons, section }) => {
+          const isLocked = visibleLessons.length === 0;
+          const isOpen = !isLocked && !openedFirst;
+          if (isOpen) openedFirst = true;
+
+          const card = document.createElement('div');
+          card.className = `modal-quarter-card${isOpen ? ' is-open' : ''}${isLocked ? ' is-locked' : ''}`;
+
+          const header = document.createElement(isLocked ? 'div' : 'button');
+          header.className = 'modal-quarter-header';
+          if (!isLocked) {
+            header.type = 'button';
+            header.setAttribute('aria-expanded', String(isOpen));
+          }
+          header.innerHTML = `
+            <div class="modal-quarter-head-main">
+              <span class="modal-quarter-name">${qName}</span>
+              ${section ? `<span class="modal-quarter-topic">${section}</span>` : ''}
+            </div>
+            <span class="modal-quarter-icon" aria-hidden="true">
+              <i class="fa-solid ${isLocked ? 'fa-lock' : 'fa-chevron-down'}"></i>
+            </span>
+          `;
+          card.appendChild(header);
+
+          if (!isLocked) {
+            const body = document.createElement('div');
+            body.className = 'modal-quarter-body';
+            const listWrap = document.createElement('div');
+            listWrap.className = 'modal-quarter-list';
+
+            visibleLessons.forEach(l => {
+              const row = document.createElement('a');
+              row.className = 'modal-lesson-row';
+              row.href = encodeURI(l.path || l.file);
+              row.innerHTML = `
+                <span class="modal-lesson-num">${formatLessonNum(l.num)}</span>
+                <span class="modal-lesson-name">${l.title}</span>
+                <i class="fa-solid fa-chevron-right modal-lesson-chevron" aria-hidden="true"></i>
+              `;
+              listWrap.appendChild(row);
+            });
+
+            body.appendChild(listWrap);
+            card.appendChild(body);
+
+            header.addEventListener('click', () => {
+              const nextOpen = !card.classList.contains('is-open');
+              card.classList.toggle('is-open', nextOpen);
+              header.setAttribute('aria-expanded', String(nextOpen));
+            });
+          }
+
+          list.appendChild(card);
         });
       } else {
         const lessons = data.lessons || [];
