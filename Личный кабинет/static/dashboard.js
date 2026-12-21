@@ -2044,7 +2044,7 @@ function renderLessonsCatalog(classes) {
         const allOn = toggles.length > 0 && toggles.every((btn) => btn.getAttribute('aria-pressed') === 'true');
         topicsToggle.setAttribute('aria-checked', String(allOn));
         topicsToggle.setAttribute('aria-pressed', String(allOn));
-        topicsLabel.textContent = allOn ? 'Все уроки показаны' : 'Все уроки скрыты';
+        topicsLabel.textContent = allOn ? 'Все уроки включены' : 'Все уроки выключены';
         topicsToggle.title = allOn ? 'Выключить все уроки в четверти' : 'Включить все уроки в четверти';
       };
 
