@@ -282,7 +282,7 @@
   }
   function build(T) {
     scene = new T.Scene();
-    camera = new T.PerspectiveCamera(26,1,1,2400);
+    camera = new T.PerspectiveCamera(26,1,400,1600);
     camera.position.z = 1000;
     body = new T.Group();
     scene.add(body);
@@ -332,8 +332,10 @@
       const geometry=new T.ShapeGeometry(shape,12);
       const {position,uv}=geometry.attributes;
       for(let i=0;i<position.count;i++) uv.setXY(i,position.getX(i)/140+.5,position.getY(i)/296+.5);
-      const screen=new T.Mesh(geometry,new T.MeshBasicMaterial({map}));
-      screen.position.z=7;
+      const screen=new T.Mesh(geometry,new T.MeshBasicMaterial({map,depthTest:false,depthWrite:false}));
+      // The display always faces the camera. Composite it last to avoid depth conflicts with the bezel.
+      screen.renderOrder=10;
+      screen.position.z=7.25;
       body.add(screen);
       stage.classList.add('textured');
     }).catch(()=>stage.classList.remove('textured'));
