@@ -651,6 +651,14 @@ def init_db() -> None:
                 created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
             );
 
+            CREATE TABLE IF NOT EXISTS provisioned_accounts (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS cabinet_assignments (
+                grade TEXT NOT NULL, letter TEXT NOT NULL, path TEXT NOT NULL,
+                changed INTEGER NOT NULL, PRIMARY KEY(grade,letter)
+            );
+
             CREATE TABLE IF NOT EXISTS lesson_visibility (
 
                 relative_path TEXT PRIMARY KEY,
@@ -2712,6 +2720,7 @@ def update_lesson_visibility(payload: LessonVisibilityRequest, request: Request)
 
         db.commit()
 
+    invalidate_lesson_caches()
     sync_public_lesson_visibility()
 
     return {"ok": True, "key": key, "is_visible": bool(payload.is_visible)}
@@ -3186,6 +3195,223 @@ def require_superadmin(request: Request) -> sqlite3.Row | JSONResponse:
 
 
 
+# Teaching dashboard. Reuse the existing database, session checks and password format.
+_LETTERS = "АБВГДЕЖЗИКЛМНОПРСТ"
+
+
+def _class_label(value):
+    compact = re.sub(r'\s+', '', str(value or '')).upper()
+    compact = compact.translate(str.maketrans("ABCEHKMOPT", "АВСЕНКМОРТ"))
+    m = re.fullmatch(r"(7|8|9|10|11)([" + _LETTERS + "])", compact)
+    if not m:
+        raise ValueError("укажите класс с буквой, например 9 А")
+    return " ".join(m.groups())
+
+
+def _read_roster(file):
+    from io import BytesIO
+    from zipfile import ZipFile
+    from openpyxl import load_workbook
+    data = file.file.read(2_000_001)
+    if len(data) > 2_000_000 or not (file.filename or "").lower().endswith(".xlsx"):
+        raise ValueError("Нужен файл .xlsx до 2 МБ.")
+    with ZipFile(BytesIO(data)) as archive:
+        if sum(i.file_size for i in archive.infolist()) > 16_000_000:
+            raise ValueError("Слишком большой файл.")
+    book = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
+    try:
+        sheet = book.worksheets[0]
+        sheet.reset_dimensions()
+        rows = []
+        for n, cells in enumerate(sheet.iter_rows(max_col=3, max_row=202, values_only=True), 1):
+            if n > 201:
+                raise ValueError("Максимум 200 учеников и строка заголовка.")
+            num, name, group = (str(x or '').strip() for x in cells)
+            if not any((num, name, group)):
+                continue
+            if n == 1 and 'фамил' in name.lower():
+                continue
+            if not num.isdecimal() or len(num)>8:
+                raise ValueError(f"Строка {n} — нужен номер в первом столбце.")
+            rows.append((num,name,group))
+        return rows
+    finally:
+        book.close()
+
+
+@app.get("/api/users/roster-template")
+def roster_template(request: Request):
+    from io import BytesIO
+    from openpyxl import Workbook
+    access=require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    book=Workbook()
+    sheet=book.active
+    sheet.title="Ученики"
+    sheet.append(["Номер","Фамилия Имя","Класс"])
+    sheet.freeze_panes="A2"
+    for col,size in zip("ABC",[12,42,16]):
+        sheet.column_dimensions[col].width=size
+    out=BytesIO()
+    book.save(out)
+    return Response(out.getvalue(),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition":"attachment; filename=ALASSTER-template.xlsx"})
+
+
+@app.post("/api/users/provision")
+def provision(request: Request, roster: UploadFile | None = File(None),
+              full_name: str = Form(""), group: str = Form(""),
+              kind: str = Form("student"), confirm: str = Form("")):
+    from io import BytesIO
+    from openpyxl import Workbook
+    access = require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    if kind not in ("student","teacher","user") or (roster and kind != "student"):
+        raise HTTPException(400,"Импорт доступен для учеников.")
+    try:
+        rows = _read_roster(roster) if roster else [("1",full_name,group)]
+    except ValueError as exc:
+        raise HTTPException(400,str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(400,"Файл не читается. Сохраните книгу в формате .xlsx без защиты.") from exc
+    if not 1 <= len(rows) <= 200:
+        raise HTTPException(400,"В первой таблице должно быть от 1 до 200 записей.")
+    entries, seen, numbers = [], set(), set()
+    for num, name, cls in rows:
+        parts = name.split()
+        if len(parts)<2 or not all(re.fullmatch(r"[^\W\d_][^\W\d_’'\-]*([’'\-][^\W\d_]+)*", p) for p in parts) or len(name)>80:
+            raise HTTPException(400,f"№ {num} — введите фамилию и имя через пробел.")
+        try:
+            label = _class_label(cls) if kind=="student" else ""
+        except ValueError as exc:
+            raise HTTPException(400,f"№ {num} — {exc}.") from exc
+        last, first = parts[0], " ".join(parts[1:])
+        key = (last.casefold(),first.casefold(),label)
+        if key in seen or num in numbers:
+            raise HTTPException(400,f"№ {num} — повтор номера или ФИО в классе.")
+        seen.add(key)
+        numbers.add(num)
+        entries.append([num,last,first,label])
+    fingerprint = hashlib.sha256(json.dumps([entries,kind]).encode()).hexdigest()
+    def check_existing(db):
+        for row in db.execute("SELECT first_name,last_name,class_name FROM users").fetchall():
+            label=row["class_name"] or ""
+            try:
+                label=_class_label(label)
+            except ValueError:
+                pass
+            key=(row["last_name"].strip().casefold(),row["first_name"].strip().casefold(),label)
+            if key in seen:
+                num=next(n for n,last,first,cl in entries if (last.casefold(),first.casefold(),cl)==key)
+                raise HTTPException(409,f"№ {num} — пользователь с таким ФИО уже есть в этой группе. Проверьте имя и класс.")
+
+    if not confirm:
+        with closing(open_db()) as db:
+            check_existing(db)
+        return JSONResponse({"preview":entries,"fingerprint":fingerprint},headers={"Cache-Control":"no-store"})
+    if confirm!=fingerprint:
+        raise HTTPException(409,"Состав изменился. Повторите проверку.")
+    role = "teacher" if kind=="teacher" else "user"
+    book=Workbook()
+    page=book.active
+    page.title="Доступ"
+    page.append(["Номер","Фамилия Имя","Класс","Логин","Начальный пароль"])
+    inserts=[]
+    for num,last,first,label in entries:
+        email="u"+secrets.token_hex(5)+"@school.invalid"
+        password="-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
+        page.append([num,last+" "+first,label,email,password])
+        inserts.append((email,hash_password(password),first+" "+last,first,last,role,label))
+    for col,w in zip("ABCDE",[10,38,12,34,24]):
+        page.column_dimensions[col].width=w
+    file_out=BytesIO()
+    book.save(file_out)
+    with closing(open_db()) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            check_existing(db)
+            db.executemany("INSERT INTO users(username,password_hash,display_name,first_name,last_name,role,class_name) VALUES(?,?,?,?,?,?,?)",inserts)
+            db.execute("INSERT INTO provisioned_accounts(user_id) SELECT id FROM users WHERE username IN (" + ",".join("?" for _ in inserts) + ")",tuple(x[0] for x in inserts))
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    return Response(file_out.getvalue(),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Cache-Control":"no-store","Content-Disposition":"attachment; filename=access.xlsx"})
+
+
+def _lesson_state(db):
+    return [dict(r) for r in db.execute("SELECT grade,letter,path FROM cabinet_assignments ORDER BY changed DESC, rowid DESC").fetchall()]
+
+
+@app.get("/api/teaching-plan")
+def teaching_plan(request: Request):
+    access=require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    with closing(open_db()) as db:
+        classes=[r["class_name"] for r in db.execute("SELECT DISTINCT class_name FROM users WHERE role='user' AND class_name<>''").fetchall()]
+        return {"assignments":_lesson_state(db),"classes":classes}
+
+
+@app.post("/api/teaching-plan")
+def set_teaching_plan(request: Request, payload: dict):
+    access=require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    grade,letter,path=(str(payload.get(k,"")).strip() for k in ("grade","letter","path"))
+    if letter and letter not in list(_LETTERS):
+        raise HTTPException(400,"Неизвестная литера")
+    lesson=next(((q,l) for g in site_lesson_catalog(include_hidden=True) if g["name"]==grade
+                 for q in g["groups"] for l in q["lessons"] if l["file_path"]==path),None)
+    if path and not lesson:
+        raise HTTPException(400,"Урок не найден")
+    with closing(open_db()) as db:
+        if path:
+            q,l=lesson
+            keys=[path,l["href"].split("alasster.site/")[-1],"__quarter__|"+grade+"|"+q["name"]]
+            if db.execute("SELECT 1 FROM lesson_visibility WHERE relative_path IN (?,?,?) AND is_visible=0",keys).fetchone():
+                raise HTTPException(409,"Включите видимость четверти и урока перед назначением.")
+            db.execute("INSERT INTO cabinet_assignments(grade,letter,path,changed) VALUES(?,?,?,?) ON CONFLICT(grade,letter) DO UPDATE SET path=excluded.path,changed=excluded.changed",
+                       (grade,letter,path,time.time_ns()//1000))
+        else:
+            db.execute("DELETE FROM cabinet_assignments WHERE grade=? AND letter=?",(grade,letter))
+        db.commit()
+        return {"assignments":_lesson_state(db)}
+
+
+@app.get("/api/my-lessons")
+def my_lessons(request: Request):
+    user=get_user_from_request(request)
+    if user is None:
+        raise HTTPException(401,"Требуется вход")
+    if user["role"]!="user":
+        return []
+    try:
+        number,letter=_class_label(user["class_name"]).split()
+    except ValueError:
+        return []
+    with closing(open_db()) as db:
+        plans={(r["grade"],r["letter"]):r["path"] for r in _lesson_state(db)}
+    result=[]
+    visibility=_visibility_rows()
+    for g in site_lesson_catalog(include_hidden=True):
+        grade=g["name"]
+        if not re.match("^"+number+r"(?!\d)",grade):
+            continue
+        path=plans.get((grade,letter),plans.get((grade,"")))
+        if not path:
+            continue
+        for q in g["groups"]:
+            for l in q["lessons"]:
+                if path==l["file_path"] and all(visibility.get(k,True) for k in
+                   [path,l["href"].split("alasster.site/")[-1],"__quarter__|"+grade+"|"+q["name"]]):
+                    result.append({"grade":grade,"title":l["title"],"href":l["href"]})
+    return result
+
+
 @app.get("/api/users")
 
 def list_users(request: Request):
@@ -3200,7 +3426,7 @@ def list_users(request: Request):
 
         rows = db.execute(
 
-            "SELECT id, first_name, last_name, username, display_name, role, class_name, created_at FROM users WHERE id != ? ORDER BY id",
+            "SELECT id, first_name, last_name, username, display_name, role, class_name, created_at, EXISTS(SELECT 1 FROM provisioned_accounts p WHERE p.user_id=users.id) AS provisioned FROM users WHERE id != ? ORDER BY id",
 
             (access["id"],),
 

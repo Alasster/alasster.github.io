@@ -269,7 +269,7 @@ function syncSidebarActive() {
   const link = document.querySelector(`.sidebar-link[href="#${section}"]`);
   document.querySelectorAll('.sidebar-link').forEach((item) => item.classList.toggle('active', item === link));
   showCabinetSection(section);
-  if (section === 'lessons') loadLessonsCatalog();
+  if (canManageUsers && (section === 'lessons' || section === 'overview')) loadLessonsCatalog();
   return link;
 }
 
@@ -309,7 +309,7 @@ function showCabinetSection(section) {
 
   let title = selectedSection === 'overview' ? currentDisplayName : sectionTitle;
 
-  if (selectedSection === 'lessons') title = lessonsSummaryText;
+  if (selectedSection === 'lessons') title = 'Управление уроками';
 
   const eyebrowNode = document.querySelector('.workspace-header .eyebrow');
 
@@ -384,6 +384,7 @@ window.addEventListener('hashchange', () => {
   allowHashChange = false;
 
   syncSidebarActive();
+  requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));
 
 });
 
@@ -491,6 +492,7 @@ async function loadCurrentUser() {
   }
 
   profileSnapshot = collectProfileChanges();
+  window.TeacherDesk?.profile(window.currentCabinetUser);
 
   profileDirty = false;
 
@@ -571,6 +573,7 @@ function applyUsersFilterAndSort() {
   const classFilter = (usersClassFilter?.value || '').trim().toLowerCase();
 
   let filtered = allUsersData.filter((u) => {
+    if (window.TeacherDesk && !TeacherDesk.matches(u)) return false;
 
     if (classFilter) {
 
@@ -748,7 +751,11 @@ function renderUsersRows(users) {
 
     nameText.textContent = user.display_name || user.username;
 
-    nameWrap.append(avatar, nameText);
+    const label = document.createElement('div');
+    const emailLine = document.createElement('small');
+    emailLine.textContent = user.username + (user.provisioned ? ' · Создан заранее' : ' · Регистрация');
+    label.append(nameText, emailLine);
+    nameWrap.append(label);
 
     nameCell.append(nameWrap);
 
@@ -801,6 +808,7 @@ function renderUsersRows(users) {
           setTimeout(() => classInput.classList.remove('is-saved'), 1500);
 
           updateClassFilterOptions();
+          applyUsersFilterAndSort();
 
         } catch (err) {
 
@@ -862,7 +870,7 @@ function renderUsersRows(users) {
 
     trigger.setAttribute('aria-label', `Роль пользователя ${user.username}`);
 
-    trigger.innerHTML = `<span class="neu-dropdown-label">${roleLabels[user.role] || user.role}</span><svg class="neu-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+    trigger.innerHTML = `<span class="neu-dropdown-label">${user.role==='user' && !user.class_name ? 'Пользователь' : roleLabels[user.role] || '—'}</span><svg class="neu-dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
 
     const menu = document.createElement('div');
 
@@ -922,6 +930,7 @@ function renderUsersRows(users) {
 
           });
 
+          applyUsersFilterAndSort();
           if (adminMessage) adminMessage.textContent = 'Роль обновлена.';
 
         } catch (error) {
@@ -1308,9 +1317,12 @@ usersClassFilter?.addEventListener('change', applyUsersFilterAndSort);
 
 usersResetFilters?.addEventListener('click', () => {
 
+  document.getElementById('desk-source').value = '';
+  document.getElementById('desk-source')._syncCustomSelect?.();
   if (usersSearchInput) usersSearchInput.value = '';
 
   if (usersClassFilter) usersClassFilter.value = '';
+  usersClassFilter?._syncCustomSelect?.();
 
   usersSortCol = 'name';
 
@@ -1633,6 +1645,7 @@ async function saveProfileChanges(changes) {
   if (!response.ok) throw new Error(result.detail || 'Не удалось сохранить профиль.');
 
   currentDisplayName = result.display_name || result.username;
+  window.currentCabinetUser = result;
 
   workspaceRole.textContent = result.role === 'superadmin' ? 'Супер-админ' : result.role;
 
@@ -1647,6 +1660,7 @@ async function saveProfileChanges(changes) {
   profilePasswordConfirm.value = '';
 
   profileSnapshot = collectProfileChanges();
+  window.TeacherDesk?.profile(window.currentCabinetUser);
 
   profileDirty = false;
 
@@ -1848,9 +1862,9 @@ async function loadSiteOverview() {
 
   summaryOnlineUsers.textContent = data.online_users == null ? '—' : formatNumber(data.online_users);
 
-  summaryClassesList.replaceChildren();
+  summaryClassesList?.replaceChildren();
 
-  data.classes.filter((item) => String(item.name || '').toLowerCase() !== 'playground').forEach((item) => appendSummaryRow(summaryClassesList, item.name, item.lessons));
+  if (summaryClassesList) data.classes.filter((item) => String(item.name || '').toLowerCase() !== 'playground').forEach((item) => appendSummaryRow(summaryClassesList, item.name, item.lessons));
 
   trafficSeries = data.traffic || { daily: [], monthly: [] };
 
@@ -2053,7 +2067,8 @@ function renderLessonsCatalog(classes) {
 
         row.className = 'lesson-topic-row';
 
-        const lessonKey = lesson.href.replace('https://alasster.site/', '');
+        const encoded = lesson.href.replace('https://alasster.site/', '');
+        const lessonKey = Object.hasOwn(lessonVisibility, encoded) ? encoded : (lesson.file_path || encoded);
         const isLessonVisible = lessonVisibility[lessonKey] !== false;
 
         const lessonToggle = document.createElement('button');
@@ -2170,13 +2185,14 @@ function renderLessonsCatalog(classes) {
 
   lessonsSummaryText = `${formatNumber(classes.length)} классов · ${formatNumber(totalLessons)} уроков`;
 
+  window.TeacherDesk?.catalog(classes);
   if (lessonCatalogStatus) lessonCatalogStatus.textContent = lessonsSummaryText;
 
   if (currentSection === 'lessons') {
 
     const titleNode = document.querySelector('.workspace-header h1');
 
-    if (titleNode) titleNode.textContent = lessonsSummaryText;
+    if (titleNode) titleNode.textContent = 'Управление уроками';
 
   }
 
@@ -2229,6 +2245,15 @@ async function loadLessonsCatalog() {
     } catch (error) {
 
       const msg = error.message || 'Не удалось загрузить уроки.';
+      if (!cachedLessonCatalogClasses) {
+        const summary = document.getElementById('desk-overview');
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'desk-btn';
+        retry.textContent = 'Повторить загрузку уроков';
+        retry.onclick = loadLessonsCatalog;
+        summary.replaceChildren(msg, retry);
+      }
 
       if (lessonCatalogStatus) lessonCatalogStatus.textContent = msg;
 
@@ -2331,6 +2356,8 @@ lessonCatalogGrid?.addEventListener('click', async (event) => {
   } finally {
 
     toggle.disabled = false;
+    toggle.setAttribute('aria-checked',toggle.getAttribute('aria-pressed'));
+    window.TeacherDesk?.refresh();
 
   }
 
