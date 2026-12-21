@@ -2513,12 +2513,39 @@ class LessonVisibilityRequest(BaseModel):
 
 
 
+def _public_current_lessons() -> dict[str, str]:
+    grade_map = {
+        "9 класс": "c9",
+        "10 ЕМН": "c10emn",
+        "10 ОГН": "c10ogn",
+        "11 класс": "c11",
+    }
+    result: dict[str, str] = {}
+    try:
+        with closing(open_db()) as db:
+            for row in _lesson_state(db):
+                if row.get("letter"):
+                    continue
+                class_id = grade_map.get(str(row.get("grade") or "").strip())
+                path = str(row.get("path") or "").replace("\\", "/").strip("/")
+                if class_id and path and class_id not in result:
+                    result[class_id] = path
+    except Exception:
+        pass
+    return result
+
+
 @app.get("/api/lesson-visibility-public")
 
 def lesson_visibility_public():
 
     return JSONResponse(
-        {"version": 1, "lessons": _visibility_rows(), "sor_embeds": _sor_embed_rows()},
+        {
+            "version": 1,
+            "lessons": _visibility_rows(),
+            "sor_embeds": _sor_embed_rows(),
+            "current_lessons": _public_current_lessons(),
+        },
         headers={"Access-Control-Allow-Origin": "*"},
     )
 

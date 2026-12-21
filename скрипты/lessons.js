@@ -344,6 +344,15 @@
   let activeTabId = detectCurrentClass();
 
   const VISIBILITY_STORAGE_KEY = 'alasster_public_visibility';
+  const CURRENT_LESSONS_STORAGE_KEY = 'alasster_public_current_lessons';
+  let publicCurrentLessons = (() => {
+    try {
+      const raw = localStorage.getItem(CURRENT_LESSONS_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  })();
 
   function loadCachedVisibility() {
     try {
@@ -713,6 +722,13 @@
       } catch (e) {}
     }
 
+    if (payload.current_lessons && typeof payload.current_lessons === 'object') {
+      publicCurrentLessons = { ...payload.current_lessons };
+      try {
+        localStorage.setItem(CURRENT_LESSONS_STORAGE_KEY, JSON.stringify(publicCurrentLessons));
+      } catch (e) {}
+    }
+
     if (payload.sor_embeds && typeof payload.sor_embeds === 'object') {
       const normalized = {};
       Object.entries(payload.sor_embeds).forEach(([key, val]) => {
@@ -990,7 +1006,13 @@
       }).filter(entry => entry.qLessons.length > 0);
 
       const firstVisibleQuarter = quarterEntries.find(entry => entry.visibleLessons.length > 0);
-      const currentLesson = firstVisibleQuarter?.visibleLessons[0];
+      const assignedPath = normalizeVisibilityKey(publicCurrentLessons[classId] || '');
+      const assignedLesson = assignedPath
+        ? quarterEntries
+            .flatMap(entry => entry.visibleLessons)
+            .find(lesson => normalizeVisibilityKey(lesson.file || lesson.path) === assignedPath)
+        : null;
+      const currentLesson = assignedLesson || firstVisibleQuarter?.visibleLessons[0];
 
       if (currentLesson) {
         const featuredPath = currentLesson.file || currentLesson.path;

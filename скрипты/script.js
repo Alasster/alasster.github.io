@@ -300,6 +300,15 @@ fetch('/скрипты/backend-config.json?t=' + Date.now(), { cache: 'no-store'
   .catch(() => {});
 
 const VISIBILITY_STORAGE_KEY = 'alasster_public_visibility';
+const CURRENT_LESSONS_STORAGE_KEY = 'alasster_public_current_lessons';
+let publicCurrentLessons = (() => {
+  try {
+    const raw = localStorage.getItem(CURRENT_LESSONS_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+})();
 
 function loadCachedVisibility() {
   try {
@@ -344,6 +353,12 @@ const applyHomeVisibility = (payload) => {
   Object.entries(payload.lessons).forEach(([key, isVisible]) => {
     publicVisibility[normalizeVisibilityKey(key)] = isVisible;
   });
+  if (payload.current_lessons && typeof payload.current_lessons === 'object') {
+    publicCurrentLessons = { ...payload.current_lessons };
+    try {
+      localStorage.setItem(CURRENT_LESSONS_STORAGE_KEY, JSON.stringify(publicCurrentLessons));
+    } catch (e) {}
+  }
   homeVisibilityLoaded = true;
   try {
     localStorage.setItem(VISIBILITY_STORAGE_KEY, JSON.stringify(publicVisibility));
@@ -453,7 +468,13 @@ function showClassModal(id) {
         }).filter(entry => entry.qLessons.length > 0);
 
         const firstVisibleQuarter = quarterEntries.find(entry => entry.visibleLessons.length > 0);
-        const currentLesson = firstVisibleQuarter?.visibleLessons[0];
+        const assignedPath = normalizeVisibilityKey(publicCurrentLessons[id] || '');
+        const assignedLesson = assignedPath
+          ? quarterEntries
+              .flatMap(entry => entry.visibleLessons)
+              .find(l => normalizeVisibilityKey(l.path || l.file) === assignedPath)
+          : null;
+        const currentLesson = assignedLesson || firstVisibleQuarter?.visibleLessons[0];
 
         if (currentLesson) {
           const featured = document.createElement('div');
