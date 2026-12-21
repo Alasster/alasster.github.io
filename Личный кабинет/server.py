@@ -627,6 +627,34 @@ def init_db() -> None:
 
         )
 
+        db.execute("CREATE TABLE IF NOT EXISTS cabinet_migrations (name TEXT PRIMARY KEY)")
+        if db.execute("INSERT OR IGNORE INTO cabinet_migrations VALUES ('week_dec_2026')").rowcount:
+            timetable = [
+                "- 9В 9Б 9И 10А 10Б 10Д",
+                "9Д - - 10Е 11Г 10В 11Б 10А-вар",
+                "9А - 9Л 11Ж 10Е 11В 10Г",
+                "9Г 9Е 9З 10Д 10Ж 10Г 9Ж",
+                "9М 9К 9Н 11Е 11А 11Д",
+            ]
+            for day, classes in enumerate(timetable, 1):
+                bells = [480, 515, 565, 610, 660, 705, 750] if day == 1 else [480, 525, 575, 620, 670, 715, 760, 805]
+                existing = [s for s in _week(db) if s["weekday"] == day]
+                for period, (name, start) in enumerate(zip(classes.split(), bells), 1):
+                    if name == "-":
+                        continue
+                    # Preserve manual entries, including changes to bell times.
+                    if any((s["period"] <= period and s["start_min"] + _duration(day, s["period"]) > start)
+                           or (s["period"] >= period and s["start_min"] < start + _duration(day, period))
+                           for s in existing):
+                        continue
+                    group = name.split("-")[0]
+                    grade = group[:-1] + " класс"
+                    if group.startswith("10"):
+                        grade = "10 ЕМН" if group[-1] in "ГДЕ" else "10 ОГН"
+                    slot_id = "variant-10a" if name.endswith("-вар") else uuid.uuid4().hex
+                    db.execute("INSERT INTO cabinet_week(id,weekday,period,start_min,grade,letter,revision) VALUES(?,?,?,?,?,?,?)",
+                               (slot_id, day, period, start, grade, group[-1], uuid.uuid4().hex))
+
         from python_progress import init_progress_schema
         init_progress_schema(db)
         from python_studio import init_studio_schema
@@ -3291,6 +3319,8 @@ def _week(db):
 
 
 def _duration(weekday, period):
+    if weekday == 2 and period == 8:
+        return 35
     return 30 if weekday == 1 and period == 1 else 40
 
 

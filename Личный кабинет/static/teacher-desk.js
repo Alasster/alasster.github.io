@@ -185,10 +185,10 @@
     return {day:['','Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday),min:60*Number(parts.hour)+Number(parts.minute)};
   }
   let week=[],day=Math.min(now().day,5)===now().day?now().day:1,followDay=true,weekLoaded=false;
-  const duration=s=>s.weekday===1 && s.period===1?30:40;
+  const duration=s=>s.weekday===1 && s.period===1?30:s.weekday===2 && s.period===8?35:40;
   const hhmm=n=>[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
   const range=s=>hhmm(s.start_min)+' – '+hhmm(s.start_min+duration(s));
-  const label=s=>s.grade.match(/^\d+/)?.[0]+s.letter;
+  const label=s=>s.grade.match(/^\d+/)?.[0]+s.letter+(s.id==='variant-10a' && s.grade.startsWith('10') && s.letter==='А'?'-вар':'');
   const active=(s,time)=>s.weekday===time.day && time.min>=s.start_min && time.min<s.start_min+duration(s);
   function upcoming(time){
     const pos=(time.day-1)*1440+time.min;
@@ -241,7 +241,7 @@
       entry.append(actions);
       weekList.append(entry);
     }
-    weekList.append(el('small','Еженедельно · 40 минут. В понедельник первый урок длится 30 минут.'));
+    weekList.append(el('small','Еженедельно · 40 минут. В понедельник первый урок — 30 минут, во вторник восьмой — 35 минут.'));
   }
   const descriptionForWeek=r=>[r.q,r.number!=null?'№ '+r.number:''].filter(Boolean).join(' · ');
   function editSlot(old){
@@ -262,11 +262,15 @@
     const free=numbers.find(n=>!week.some(s=>s.weekday===day && s.period===n));
     const period=select('Номер по звонкам',numbers.map(n=>[n,'Урок '+n]),old?.period||free||1);
     const start=field('Начало · Астана',el('input'));start.type='time';
-    const suggest=()=>hhmm(480+(Number(period.value)-1)*45+(Number(period.value)>5?5:0));
+    const suggest=()=>{
+      const n=Number(period.value);
+      const bells=+wd.value===1?[480,515,565,610,660,705,750,795]:[480,525,575,620,670,715,760,805];
+      return hhmm(bells[n-1]??bells[7]+45*(n-8));
+    };
     start.value=old?hhmm(old.start_min):suggest();
     let manual=!!old;
     start.oninput=()=>{manual=true;};
-    period.onchange=()=>{if(!manual)start.value=suggest();};
+    wd.onchange=period.onchange=()=>{if(!manual)start.value=suggest();};
     const levels=grades.filter(g=>/^\d/.test(g.name)).map(g=>[g.name,g.name]);
     const grade=select('Параллель',levels,old?.grade||selected);
     const lit=select('Литера',[['','Выберите литеру'],...choices.map(l=>[l,l])],old?.letter||letter);
