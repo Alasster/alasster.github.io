@@ -2069,34 +2069,26 @@ function renderLessonsCatalog(classes) {
         syncBulkTopicsToggle();
 
         try {
-          const results = await Promise.allSettled(targets.map(async (btn) => {
-            const key = btn.dataset.visibilityKey;
-            const response = await fetch('/api/lesson-visibility', {
-              method: 'PATCH',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ relative_path: key, is_visible: nextValue })
-            });
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.detail || 'Не удалось сохранить видимость.');
-            return btn;
-          }));
-
-          let firstError = null;
-          results.forEach((res, idx) => {
-            if (res.status === 'rejected') {
-              const btn = targets[idx];
-              const key = btn.dataset.visibilityKey;
-              btn.setAttribute('aria-pressed', String(!nextValue));
-              btn.setAttribute('aria-checked', String(!nextValue));
-              btn.title = !nextValue ? 'Урок виден' : 'Урок скрыт';
-              lessonVisibility[key] = !nextValue;
-              btn.closest('.lesson-topic-row')?.classList.toggle('is-lesson-hidden', nextValue);
-              if (!firstError) firstError = res.reason;
-            }
+          const response = await fetch('/api/lesson-visibility', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              relative_paths: targets.map((btn) => btn.dataset.visibilityKey),
+              is_visible: nextValue
+            })
           });
-          if (firstError) {
-            alert(firstError.message || 'Не удалось сохранить видимость.');
-          }
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.detail || 'Не удалось сохранить видимость.');
+        } catch (error) {
+          targets.forEach((btn) => {
+            const key = btn.dataset.visibilityKey;
+            btn.setAttribute('aria-pressed', String(!nextValue));
+            btn.setAttribute('aria-checked', String(!nextValue));
+            btn.title = !nextValue ? 'Урок виден' : 'Урок скрыт';
+            lessonVisibility[key] = !nextValue;
+            btn.closest('.lesson-topic-row')?.classList.toggle('is-lesson-hidden', nextValue);
+          });
+          alert(error.message || 'Не удалось сохранить видимость.');
         } finally {
           targets.forEach((btn) => { btn.disabled = false; });
           topicsToggle.disabled = false;

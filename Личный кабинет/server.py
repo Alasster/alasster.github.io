@@ -2501,6 +2501,8 @@ class LessonVisibilityRequest(BaseModel):
 
     relative_path: str | None = None
 
+    relative_paths: list[str] | None = None
+
     grade: str | None = None
 
     quarter: str | None = None
@@ -2647,6 +2649,26 @@ def lesson_visibility(request: Request):
 def update_lesson_visibility(payload: LessonVisibilityRequest, request: Request):
 
     _teacher_or_admin(request)
+
+    if payload.relative_paths:
+        keys = []
+        for raw_path in payload.relative_paths:
+            key = str(raw_path or "").replace("\\", "/").strip("/")
+            if not key.lower().endswith(".html") or key.startswith((".", "/")):
+                raise HTTPException(status_code=400, detail="Некорректный путь урока")
+            keys.append(key)
+        if not keys:
+            raise HTTPException(status_code=400, detail="Список уроков пуст")
+        with closing(open_db()) as db:
+            db.executemany(
+                "INSERT INTO lesson_visibility(relative_path, is_visible, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) "
+                "ON CONFLICT(relative_path) DO UPDATE SET is_visible=excluded.is_visible, updated_at=CURRENT_TIMESTAMP",
+                [(k, int(payload.is_visible)) for k in keys],
+            )
+            db.commit()
+        invalidate_lesson_caches()
+        sync_public_lesson_visibility()
+        return {"ok": True, "count": len(keys), "is_visible": payload.is_visible}
 
     if payload.relative_path:
 
