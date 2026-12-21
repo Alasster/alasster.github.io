@@ -244,6 +244,54 @@
   const icons = [...stage.querySelectorAll('.gem')];
   const canvas = document.getElementById('phone-model');
   let renderer, scene, camera, body, width, height;
+  // Project the same rounded chassis through the Three.js camera on non-WebGL devices.
+  function softwareRenderer(T) {
+    const ctx=canvas.getContext('2d');
+    const ring=(w,h,r,z)=>{
+      const points=[];
+      for(let i=0;i<4;i++) for(let j=0;j<=10;j++){
+        const a=(i+j/10)*Math.PI/2;
+        points.push(new T.Vector3((i===0||i===3?1:-1)*(w/2-r)+r*Math.cos(a),
+          (i<2?1:-1)*(h/2-r)+r*Math.sin(a),z));
+      }
+      return points;
+    };
+    const layers=[ring(154,310,26,-7),ring(158,314,28,-5),ring(158,314,28,4),ring(154,310,26,6),ring(152,308,25,6.95)];
+    const v=new T.Vector3();
+    return {
+      setPixelRatio(d){this.ratio=d},
+      setSize(w,h){
+        canvas.width=w*this.ratio;canvas.height=h*this.ratio;
+        canvas.style.width=w+'px';canvas.style.height=h+'px';
+      },
+      render(){
+        const w=canvas.width,h=canvas.height;
+        ctx.clearRect(0,0,w,h);
+        body.updateMatrixWorld();camera.updateMatrixWorld();
+        const projected=layers.map(layer=>layer.map(point=>{
+          v.copy(point).applyMatrix4(body.matrixWorld).project(camera);
+          return [(1+v.x)*w/2,(1-v.y)*h/2];
+        }));
+        const metal=ctx.createLinearGradient(0,0,w*.4,h);
+        ['#223048','#dfe9ff','#677790','#394360','#cad7ef','#435271'].forEach((c,i)=>metal.addColorStop(i/5,c));
+        projected.forEach((points,i)=>{
+          ctx.beginPath();
+          points.forEach(([x,y])=>ctx.lineTo(x,y));
+          ctx.closePath();
+          ctx.fillStyle=['#364059',metal,metal,'#b8c6df','#0c1020'][i];
+          ctx.fill();
+          if(i===1){
+            points.forEach(([x,y],j)=>{
+              const n=(j+1)%points.length;
+              ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(...points[n]);
+              ctx.lineTo(...projected[2][n]);ctx.lineTo(...projected[2][j]);ctx.closePath();
+              ctx.fill();ctx.strokeStyle=metal;ctx.stroke();
+            });
+          }
+        });
+      }
+    };
+  }
   function build(T) {
     scene = new T.Scene();
     camera = new T.PerspectiveCamera(26,1,1,2400);
@@ -272,7 +320,9 @@
       const light=new T.DirectionalLight(0xffffff,power);
       light.position.set(x,y,z); scene.add(light);
     }
-    renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true});
+    const context=canvas.getContext('webgl2',{alpha:true,antialias:true}) || canvas.getContext('webgl',{alpha:true,antialias:true});
+    renderer=context ? new T.WebGLRenderer({canvas,context,alpha:true,antialias:true}) : softwareRenderer(T);
+    canvas.dataset.renderer=context?'webgl':'projected';
     renderer.setPixelRatio(Math.min(devicePixelRatio,2));
     resize();
   }
