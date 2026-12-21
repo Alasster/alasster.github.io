@@ -242,7 +242,7 @@
     const subtitle = document.createElement('span');
     subtitle.className = 'gradient-text';
     subtitle.textContent = ['teacher','admin','superadmin'].includes(user.role)
-      ? 'Ваши уроки информатики' : 'Твои уроки информатики';
+      ? 'Ваши уроки информатики' : 'Новый день — новые знания';
     heading.replaceChildren(name ? 'С возвращением, ' + name + '!' : 'С возвращением!', subtitle);
   }
   new MutationObserver(greet).observe(authNav, {childList:true});
