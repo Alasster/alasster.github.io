@@ -5350,14 +5350,19 @@ function switchLaunchTab(tabId) {
     toggleBtn.style.display = (tabId === "tab-live-monitoring") ? "inline-flex" : "none";
   }
 
-  if (tabId !== "tab-live-results") gradingSession = null;
+  launchTab = tabId;
   if (liveEventSource || pollInterval) {
     setProgressPolling(tabId === "tab-live-monitoring");
     if (tabId === "tab-live-monitoring") refreshStudentsList();
   }
   if (tabId === "tab-live-results") {
 
-    loadGradingData();
+    // A launch owns its snapshot, including requests still in flight.
+    if (awaitingStream && !gradingSession) {
+      document.getElementById("grading-table-container").textContent = "Загрузка результатов…";
+    } else if (activeLaunch && (gradingSession?.launchId !== activeLaunch.id || gradingSession?.failed)) {
+      loadGradingData();
+    }
 
   } else if (tabId === "tab-live-settings" && activeLaunch) {
 
@@ -5532,11 +5537,13 @@ async function saveLaunchSettings() {
 async function refreshStudentsList() {
 
   if (!activeLaunch) return;
+  const launch = activeLaunch;
 
   try {
 
     const res = await fetch(`/api/launches/${activeLaunch.id}/students`);
 
+    if (activeLaunch !== launch) return;
     if (res.status === 401) {
 
       stopLiveMonitoring();
@@ -5547,12 +5554,14 @@ async function refreshStudentsList() {
 
     if (!res.ok) return;
 
-    activeLaunchStudents = await res.json();
+    const students = await res.json();
+    if (activeLaunch !== launch) return;
+    activeLaunchStudents = students;
 
     renderLiveStudentsTable();
 
     fetch(`/api/launches/${activeLaunch.id}`).then(r => r.ok ? r.json() : null).then(lnData => {
-      if (lnData && Array.isArray(lnData.server_urls)) {
+      if (activeLaunch === launch && lnData && Array.isArray(lnData.server_urls)) {
         activeLaunch.server_urls = lnData.server_urls;
         const netUrls = lnData.server_urls;
         let studentOrigin = netUrls.find(u => u.startsWith("https://")) || window.location.origin;
@@ -6558,6 +6567,8 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
 
 }
 
+let awaitingStream = false;
+let launchTab = "tab-live-monitoring";
 let gradingSession = null;
 const currentGrading = session => session === gradingSession && activeLaunch?.id === session.launchId;
 
@@ -6583,6 +6594,7 @@ async function loadGradingData() {
     if (scroll) document.querySelector("#grading-table-container .table-responsive")?.scrollTo(...scroll);
   } catch (err) {
     if (!currentGrading(session)) return;
+    session.failed = true;
     if (!keep) document.getElementById("grading-table-container").textContent = "Не удалось загрузить результаты.";
     showToast("Не удалось обновить результаты. Откройте вкладку повторно.", "error");
   } finally {
@@ -7781,19 +7793,27 @@ function setProgressPolling(enabled) {
 
 function startLiveMonitoring(launchId) {
 
-  const resumeResults = gradingSession?.launchId === launchId;
   stopLiveMonitoring();
 
-  setProgressPolling(!resumeResults);
+  setProgressPolling(launchTab === "tab-live-monitoring");
 
   try {
     liveEventSource = new EventSource(`/api/launches/${launchId}/stream`);
     const source = liveEventSource;
     const isCurrent = () => source === liveEventSource && activeLaunch?.id === launchId;
-    source.addEventListener("connected", () => {
-      // Also covers submissions between opening the tab and subscribing.
-      if (isCurrent() && (gradingSession || (resumeResults && document.querySelector('[data-subtab="tab-live-results"].active')))) loadGradingData();
-    });
+    awaitingStream = true;
+    source.onerror = () => {
+      if (!isCurrent()) return;
+      awaitingStream = false;
+      if (!gradingSession && launchTab === "tab-live-results") loadGradingData();
+    };
+    source.onopen = () => {
+      // Subscribe before taking the snapshot so concurrent submissions are queued.
+      // Reconnecting also recovers changes missed while the stream was down.
+      if (!isCurrent()) return;
+      awaitingStream = false;
+      loadGradingData();
+    };
     source.onmessage = (event) => {
       if (!isCurrent()) return;
       try {
@@ -7808,8 +7828,8 @@ function startLiveMonitoring(launchId) {
               flushGradingChanges(gradingSession);
             }
           }
-          return;
         }
+        if (launchTab !== "tab-live-monitoring") return;
         if (payload.event === "student_tab_switch") {
           const item = activeLaunchStudents.find(s => s.id === payload.data?.attempt_id);
           if (item) {
@@ -7829,7 +7849,10 @@ function startLiveMonitoring(launchId) {
 }
 
 function stopLiveMonitoring() {
+  awaitingStream = false;
   gradingSession = null;
+  gradingRawData = null;
+  document.getElementById("grading-table-container")?.replaceChildren();
 
   setProgressPolling(false);
   if (liveEventSource) {
