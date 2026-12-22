@@ -181,7 +181,7 @@
   const grid=by('lesson-catalog-grid'), overview=by('desk-overview'), controls=by('desk-controls');
   const aside=el('aside','','desk-aside');
   const choices=Array.from(by('profile-class-letter').options,o=>o.value).filter(Boolean);
-  let grades=[],plans=[],classes=[],selected='',letter='',quarter='',expanded=false,ready=false,busy=false,version=0;
+  let grades=[],plans=[],selected='',letter='',quarter='',expanded=false,ready=false,busy=false,version=0;
   const gradeBy=name=>grades.find(g=>g.name===name);
   const assigned=(g,l='')=>plans.find(p=>p.grade===g.name && p.letter===l);
   const current=(g,l='')=>g.rows.find(r=>r.path===(assigned(g,l)||assigned(g))?.path);
@@ -398,6 +398,13 @@
   function render(){
     if(!grades.length)return;
     const g=gradeBy(selected)||grades[0];selected=g.name;
+    const scheduled=/^\d/.test(g.name);
+    const letters=scheduled
+      ? [...new Set(week.filter(s=>s.grade===g.name && s.letter).map(s=>s.letter))].sort((a,b)=>a.localeCompare(b,'ru'))
+      : choices;
+    if(letter && weekLoaded && !letters.includes(letter)){
+      letter='';quarter='';
+    }
     const row=current(g,letter);
     if(!g.groups.some(q=>q.name===quarter))quarter=row?.q||g.groups[0]?.name;
     summary();drawWeek();
@@ -410,11 +417,12 @@
     const preview=studentLink(row);if(preview)head.append(preview);
     controls.replaceChildren(head);
     if(expanded){
-      const available=choices.map(l=>{
+      const available=letters.map(l=>{
         const b=button(l,()=>{letter=l;quarter='';render();},letter===l);
         if(assigned(g,l))b.classList.add('exception');
         return b;
       });
+      if(!letters.length)available.push(el('small',weekLoaded?'В расписании нет занятий для этой параллели.':'Загрузка расписания…'));
       controls.append(line(button('Все классы',()=>{letter='';quarter='';render();},!letter),...available));
     }
     const target=letter?classLabel(g,letter)+(assigned(g,letter)?' · Отдельно':' · Общий урок'):'Общий урок';
@@ -424,7 +432,6 @@
     g.groups.forEach(q=>periods.add(new Option(q.name,q.name,false,q.name===quarter)));
     periods.onchange=()=>{quarter=periods.value;render();};
     const exceptions=plans.filter(p=>p.grade===g.name && p.letter);
-    const known=classes.filter(c=>String(c).trim().match(/^\d+/)?.[0]===g.name.match(/^\d+/)?.[0]);
     const extra=box('desk-card',el('h3','Исключения · '+exceptions.length));
     if(!exceptions.length)extra.append(el('small','Отдельных назначений нет.'));
     for(const p of exceptions){
@@ -450,7 +457,7 @@
     if(row && !assigned(g,letter) && letter)actions.append(button('Закрепить за '+classLabel(g,letter),()=>assign(g,letter,row)));
     if(assigned(g,letter))actions.append(button(letter?'Вернуть к общему уроку':'Снять общее назначение',()=>assign(g,letter,null)));
     if(g.name.startsWith('10 '))actions.append(el('small','Направление 10 класса определяется по расписанию этой литеры.'));
-    if(known.length)actions.append(el('small','Классы в профилях · '+known.join(', ')));
+    if(scheduled && letters.length)actions.append(el('small','В расписании · '+letters.map(l=>classLabel(g,l)).join(', ')));
     aside.replaceChildren(extra,actions);
     for(const item of grades){
       item.card.hidden=item!==g;
@@ -473,7 +480,7 @@
     try{
       const data=await (await request('/api/teaching-plan')).json();
       if(id!==version)return;
-      plans=data.assignments;classes=data.classes;week=data.week||[];weekLoaded=true;ready=true;render();
+      plans=data.assignments;week=data.week||[];weekLoaded=true;ready=true;render();
     }catch(e){
       if(id!==version)return;
       ready=false;
