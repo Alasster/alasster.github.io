@@ -3274,6 +3274,79 @@ def roster_template(request: Request):
                     headers={"Content-Disposition":"attachment; filename=ALASSTER-template.xlsx"})
 
 
+def initial_password():
+    alphabet = "acdefghjkmnpqrtuvwxy34679"
+    return "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+class AccountExport(BaseModel):
+    ids: list[int]
+    issue_for: list[int] = []
+
+
+@app.post("/api/users/export")
+def export_accounts(request: Request, payload: AccountExport):
+    from io import BytesIO
+    from openpyxl import Workbook
+    access = require_superadmin(request)
+    if isinstance(access, JSONResponse):
+        return access
+    ids = payload.ids
+    issue = set(payload.issue_for)
+    if not ids or len(set(ids)) != len(ids) or access["id"] in ids or not issue.issubset(ids):
+        raise HTTPException(400, "Проверьте список пользователей.")
+    if len(issue) > 200:
+        raise HTTPException(400, "Выберите класс. За раз можно выдать до 200 паролей.")
+    with closing(open_db()) as db:
+        rows = {r["id"]:r for r in db.execute("""
+            SELECT u.*, p.user_id AS imported FROM users u
+            LEFT JOIN provisioned_accounts p ON p.user_id=u.id WHERE u.id != ?
+        """,(access["id"],)).fetchall()}
+    if not set(ids).issubset(rows):
+        raise HTTPException(409, "Список изменился. Обновите страницу.")
+    book = Workbook()
+    sheet = book.active
+    sheet.title = "Доступ"
+    sheet.append(["№","Фамилия Имя","Класс","Логин","Временный пароль"])
+    sheet.freeze_panes = "A2"
+    for col,width in zip("ABCDE",[8,38,15,40,25]):
+        sheet.column_dimensions[col].width = width
+    updates = []
+    for num,uid in enumerate(ids,1):
+        row = rows[uid]
+        password = ""
+        if uid in issue:
+            if not row["imported"] or row["role"] != "user" or not row["class_name"]:
+                raise HTTPException(409, "Выдача доступна только заранее созданным ученикам.")
+            password = initial_password()
+            updates.append((hash_password(password), uid, row["password_hash"], row["class_name"], row["username"]))
+        name = " ".join(filter(None,[row["last_name"],row["first_name"]])) or row["display_name"]
+        sheet.append([num,name,row["class_name"],row["username"],password])
+        for col in range(2,6):
+            sheet.cell(num+1,col).data_type = "s"
+    out = BytesIO()
+    book.save(out)
+    if updates:
+        with closing(open_db()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                cur = db.executemany("""UPDATE users SET password_hash=? WHERE id=? AND password_hash=?
+                    AND class_name=? AND username=? AND role='user'
+                    AND id IN (SELECT user_id FROM provisioned_accounts)""", updates)
+                if cur.rowcount != len(updates):
+                    raise HTTPException(409,"Данные изменились. Обновите список.")
+                db.executemany("DELETE FROM sessions WHERE user_id=?", [(uid,) for uid in issue])
+                db.commit()
+            except Exception:
+                db.rollback()
+                raise
+        for digest, (_, user) in list(_USER_SESSION_CACHE.items()):
+            if user and user["id"] in issue:
+                _USER_SESSION_CACHE.pop(digest, None)
+    return Response(out.getvalue(),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Cache-Control":"no-store","Content-Disposition":"attachment; filename=accounts.xlsx"})
+
+
 @app.post("/api/users/provision")
 def provision(request: Request, roster: UploadFile | None = File(None),
               full_name: str = Form(""), group: str = Form(""),
@@ -3336,7 +3409,7 @@ def provision(request: Request, roster: UploadFile | None = File(None),
     inserts=[]
     for num,last,first,label in entries:
         email="u"+secrets.token_hex(5)+"@school.invalid"
-        password="-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(4)) for _ in range(3))
+        password=initial_password()
         page.append([num,last+" "+first,label,email,password])
         inserts.append((email,hash_password(password),first+" "+last,first,last,role,label))
     for col,w in zip("ABCDE",[10,38,12,34,24]):

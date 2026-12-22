@@ -50,10 +50,47 @@
     drawTabs();
     applyUsersFilterAndSort();
   }
+  let exportRows=[];
+  function setExportRows(rows){ exportRows=rows.slice(); }
+  function exportAccounts(){
+    const rows=exportRows;
+    const eligible=rows.filter(u=>u.provisioned && u.role==='user' && u.class_name);
+    const dialog=el('dialog','','desk-dialog'), form=el('form');
+    const close=button('Закрыть',()=>dialog.close());
+    const note=el('p');
+    const save=button('Скачать Excel',()=>download(false),true);
+    const issue=button('Выдать новые пароли',()=>download(true));
+    form.append(el('h2','Экспорт Excel'),el('p',rows.length?
+      'По текущим фильтрам выбрано '+rows.length+'. В файле будут ФИО, класс и логин. Действующие пароли скрыты.':
+      'Нет пользователей по текущим фильтрам.'));
+    if(rows.length) form.append(save);
+    if(eligible.length) form.append(el('p','Для заранее созданных учеников ('+eligible.length+') можно добавить в файл новые временные пароли. Старые пароли перестанут работать, активные сеансы завершатся.'),issue);
+    form.append(note,close);
+    let url;
+    async function download(reset){
+      if(reset && !confirm('Заменить пароли и завершить сеансы у '+eligible.length+' учеников? В том числе будут заменены пароли, которые они меняли сами.'))return;
+      save.disabled=issue.disabled=close.disabled=true;
+      note.textContent='Подготовка файла…';
+      try{
+        const res=await request('/api/users/export',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ids:rows.map(u=>u.id),issue_for:reset?eligible.map(u=>u.id):[]})});
+        url=URL.createObjectURL(await res.blob());
+        const a=el('a','Скачать файл ещё раз','desk-btn chosen');
+        a.href=url;a.download=reset?'ALASSTER-access.xlsx':'ALASSTER-users.xlsx';
+        form.replaceChildren(el('h2','Экспорт Excel'),el('p',reset?'Пароли заменены. Сохраните файл в защищённом месте. После закрытия окна эти пароли повторно получить нельзя.':'Пароли не изменены.'),a,close);
+        a.click();
+      }catch(err){
+        note.textContent=err.message+(reset?' При обрыве связи проверьте результат перед повторной выдачей.':'');
+      }finally{save.disabled=issue.disabled=close.disabled=false;}
+    }
+    dialog.oncancel=e=>{if(close.disabled)e.preventDefault();};
+    dialog.onclose=()=>{if(url)URL.revokeObjectURL(url);dialog.remove();};
+    dialog.append(form);document.body.append(dialog);dialog.showModal();
+  }
   function drawTabs(){
     const items=[['students','Ученики'],['users','Пользователи'],['teachers','Учителя']];
     tabs.replaceChildren(...items.map(([key,label])=>button(label,()=>selectTab(key),key===tab)),
-      button('+ Добавить',()=>addAccount(false),true),button('Импорт Excel',()=>addAccount(true)));
+      button('+ Добавить',()=>addAccount(false),true),button('Импорт Excel',()=>addAccount(true)),button('Экспорт Excel',exportAccounts));
   }
   source.addEventListener('change',()=>applyUsersFilterAndSort());
   function profile(user) {
@@ -471,5 +508,5 @@
     render();reload();
   }
   window.addEventListener('focus',()=>{if(grades.length && !busy)reload();else if(!canManageUsers && currentSection==='schedule')readWeek();});
-  window.TeacherDesk={catalog,profile,matches,refresh:render,readWeek};
+  window.TeacherDesk={setExportRows,catalog,profile,matches,refresh:render,readWeek};
 })();

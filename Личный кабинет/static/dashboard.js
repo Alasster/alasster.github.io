@@ -644,6 +644,7 @@ function applyUsersFilterAndSort() {
 
   }
 
+  window.TeacherDesk?.setExportRows(filtered);
   renderUsersRows(filtered);
 
 }
