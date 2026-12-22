@@ -1525,20 +1525,11 @@ async def live_stream(launch_id: str, token: Optional[str] = Query(None), reques
             if launch_id in LIVE_STREAMS and queue in LIVE_STREAMS[launch_id]:
                 LIVE_STREAMS[launch_id].remove(queue)
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 # --- Проверка ответов и оценивание (Grading) ---
 @app.get("/api/launches/{launch_id}/grading")
-async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_current_teacher),
-                                  attempt_ids: Optional[str] = None):
-    ids = list(dict.fromkeys(filter(None, (attempt_ids or "").split(","))))
-    if attempt_ids is not None and not 1 <= len(ids) <= 50:
-        raise HTTPException(400, detail="Укажите от 1 до 50 попыток")
-    marks = ",".join("?" for _ in ids)
-    params = (launch_id, *ids)
-    by_id = f" AND id IN ({marks})" if ids else ""
-    by_attempt = f" AND sa.id IN ({marks})" if ids else ""
+async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_current_teacher)):
     async with get_db() as db:
         c = await db.execute("SELECT snapshot_tasks_json FROM launches WHERE id = ? AND teacher_id = ?", (launch_id, teacher["id"]))
         row = await c.fetchone()
@@ -1550,14 +1541,15 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
         cur_att = await db.execute("""
             SELECT * FROM student_attempts
             WHERE launch_id = ? AND status IN ('submitted', 'time_expired')
-        """ + by_id + " ORDER BY student_name ASC", params)
+            ORDER BY student_name ASC
+        """, (launch_id,))
         attempts = [dict(a) for a in await cur_att.fetchall()]
 
         cur_ans = await db.execute("""
             SELECT ans.* FROM student_answers ans
             JOIN student_attempts sa ON ans.attempt_id = sa.id
             WHERE sa.launch_id = ? AND sa.status IN ('submitted', 'time_expired')
-        """ + by_attempt, params)
+        """, (launch_id,))
         answers = [dict(a) for a in await cur_ans.fetchall()]
 
         # Teacher-owned route: expose the audit only inside the authorized review.
@@ -1567,8 +1559,8 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
             audit_rows = await (await db.execute('''
                 SELECT x.answer_id, x.old_row_json, x.new_auto_score, x.changed_at
                 FROM logic_score_audit x JOIN student_attempts sa ON sa.id=x.attempt_id
-                WHERE sa.launch_id=?
-            ''' + by_attempt + ' ORDER BY x.changed_at', params)).fetchall()
+                WHERE sa.launch_id=? ORDER BY x.changed_at
+            ''', (launch_id,))).fetchall()
         revisions = {}
         for revision in audit_rows:
             previous = json.loads(revision['old_row_json'])
@@ -1619,9 +1611,6 @@ async def get_launch_grading_data(launch_id: str, teacher: dict = Depends(get_cu
         if python_updates:
             await db.executemany('UPDATE student_answers SET auto_score=?,final_score=COALESCE(manual_score,?),is_graded=1,updated_at=? WHERE id=? AND answer_json=?', python_updates)
             await db.commit()
-
-        if ids:
-            return {"attempts": attempts, "answers_by_attempt": answers_by_attempt}
 
         cur_launch = await db.execute("""
             SELECT l.*, t.quarter, t.subject, t.grade_level, t.exam_type
