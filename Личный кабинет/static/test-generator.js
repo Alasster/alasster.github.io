@@ -5319,9 +5319,8 @@ async function openLiveMonitoring(launchId) {
 
     switchLaunchTab("tab-live-monitoring");
 
-    await refreshStudentsList();
-
     startLiveMonitoring(activeLaunch.id);
+    await refreshStudentsList();
 
   } catch (err) {
 
@@ -5351,6 +5350,11 @@ function switchLaunchTab(tabId) {
     toggleBtn.style.display = (tabId === "tab-live-monitoring") ? "inline-flex" : "none";
   }
 
+  if (tabId !== "tab-live-results") gradingSession = null;
+  if (liveEventSource || pollInterval) {
+    setProgressPolling(tabId === "tab-live-monitoring");
+    if (tabId === "tab-live-monitoring") refreshStudentsList();
+  }
   if (tabId === "tab-live-results") {
 
     loadGradingData();
@@ -6554,18 +6558,70 @@ function formatQuestionReviewHtml(t, ans, isPrint = false) {
 
 }
 
+let gradingSession = null;
+const currentGrading = session => session === gradingSession && activeLaunch?.id === session.launchId;
+
 async function loadGradingData() {
-
   if (!activeLaunch) return;
-
+  const launchId = activeLaunch.id;
+  const keep = gradingSession?.launchId === launchId && gradingRawData;
+  const session = gradingSession = {launchId, pending:new Set(), busy:true};
+  if (!keep) {
+    gradingRawData = null;
+    document.getElementById("grading-table-container").textContent = "Загрузка результатов…";
+  }
   try {
+    const res = await fetch(`/api/launches/${launchId}/grading`, {cache:"no-store"});
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (!currentGrading(session)) return;
+    const oldTable = document.querySelector("#grading-table-container .table-responsive");
+    gradingRawData = data;
+    syncGradingFilters();
+    const scroll = oldTable && [oldTable.scrollLeft, oldTable.scrollTop];
+    renderGradingView();
+    if (scroll) document.querySelector("#grading-table-container .table-responsive")?.scrollTo(...scroll);
+  } catch (err) {
+    if (!currentGrading(session)) return;
+    if (!keep) document.getElementById("grading-table-container").textContent = "Не удалось загрузить результаты.";
+    showToast("Не удалось обновить результаты. Откройте вкладку повторно.", "error");
+  } finally {
+    session.busy = false;
+    if (currentGrading(session) && session.pending.size) flushGradingChanges(session);
+  }
+}
 
-    const res = await fetch(`/api/launches/${activeLaunch.id}/grading`);
+async function flushGradingChanges(session) {
+  if (session.busy || !currentGrading(session)) return;
+  if (!gradingRawData) return loadGradingData();
+  session.busy = true;
+  try {
+    // Serialize requests and combine submissions received during the previous request.
+    while (currentGrading(session) && session.pending.size) {
+      const ids = [...session.pending].slice(0, 50);
+      ids.forEach(id => session.pending.delete(id));
+      const query = new URLSearchParams({attempt_ids: ids.join(",")});
+      const res = await fetch(`/api/launches/${session.launchId}/grading?${query}`, {cache:"no-store"});
+      if (!res.ok) throw new Error(String(res.status));
+      const delta = await res.json();
+      if (!currentGrading(session)) return;
+      const changed = new Set(ids);
+      const fresh = delta.attempts.filter(a => changed.has(a.id));
+      gradingRawData.attempts = gradingRawData.attempts.filter(a => !changed.has(a.id)).concat(fresh);
+      const answers = gradingRawData.answers_by_attempt;
+      ids.forEach(id => delete answers[id]);
+      for (const a of fresh) answers[a.id] = delta.answers_by_attempt[a.id] || {};
+      syncGradingFilters();
+      renderGradingView(changed);
+    }
+  } catch (err) {
+    if (currentGrading(session)) await loadGradingData();
+  } finally {
+    session.busy = false;
+  }
+}
 
-    if (!res.ok) return;
-
-    gradingRawData = await res.json();
-
+function syncGradingFilters() {
     const attempts = gradingRawData.attempts || [];
 
     // Заполняем фильтр по классам
@@ -6578,6 +6634,7 @@ async function loadGradingData() {
 
       const uniqueGrades = Array.from(new Set(attempts.map(a => parseClassAndLetter(a.student_class).grade).filter(Boolean))).sort();
 
+      if (prevVal && !uniqueGrades.includes(prevVal)) uniqueGrades.push(prevVal);
       classSelect.innerHTML = '<option value="">Все классы</option>' + uniqueGrades.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
 
       if (uniqueGrades.includes(prevVal)) classSelect.value = prevVal;
@@ -6594,20 +6651,12 @@ async function loadGradingData() {
 
       const uniqueLetters = Array.from(new Set(attempts.map(a => parseClassAndLetter(a.student_class).letter).filter(l => l && l !== "—"))).sort((a, b) => a.localeCompare(b, "ru"));
 
+      if (prevVal && !uniqueLetters.includes(prevVal)) uniqueLetters.push(prevVal);
       letterSelect.innerHTML = '<option value="">Все буквы</option>' + uniqueLetters.map(l => `<option value="${escapeHtml(l)}">${escapeHtml(l)}</option>`).join('');
 
       if (uniqueLetters.includes(prevVal)) letterSelect.value = prevVal;
 
     }
-
-    renderGradingView();
-  } catch (e) {
-    console.error("loadGradingData error:", e);
-    const container = document.getElementById("grading-table-container");
-    if (container) {
-      container.innerHTML = `<div style="text-align: center; padding: 2rem; color: #ef4444;">Ошибка при загрузке результатов: ${escapeHtml(e.message)}</div>`;
-    }
-  }
 
 }
 
@@ -6667,7 +6716,7 @@ function getGradingAttemptScore(att) {
 
 window.getGradingAttemptScore = getGradingAttemptScore;
 
-function renderGradingView() {
+function renderGradingView(changed) {
 
   if (!gradingRawData) return;
 
@@ -6729,7 +6778,7 @@ function renderGradingView() {
 
   }
 
-  let tableHtml = `
+  const header = `
 
     <div class="table-responsive">
 
@@ -6759,7 +6808,7 @@ function renderGradingView() {
 
   `;
 
-  attempts.forEach(att => {
+  function rowHtml(att) {
 
     const vStr = String(att.variant || "1");
 
@@ -6783,9 +6832,9 @@ function renderGradingView() {
 
     const pct = maxScore > 0 ? Math.round((studentTotal / maxScore) * 100) : 0;
 
-    tableHtml += `
+    return `
 
-      <tr>
+      <tr data-attempt="${escapeHtml(att.id)}">
 
         <td><strong>${escapeHtml(att.student_name)}</strong></td>
 
@@ -6834,12 +6883,24 @@ function renderGradingView() {
 
     `;
 
+  }
+  const tbody = container.querySelector("tbody");
+  if (!(changed instanceof Set) || !tbody) {
+    container.innerHTML = header + attempts.map(rowHtml).join("") + "</tbody></table></div>";
+    return;
+  }
+  const rows = new Map(Array.from(tbody.rows, row => [row.dataset.attempt, row]));
+  const visible = new Set(attempts.map(a => a.id));
+  for (const id of changed) {
+    if (!visible.has(id)) rows.get(id)?.remove();
+  }
+  attempts.forEach((att, index) => {
+    if (!changed.has(att.id)) return;
+    const template = document.createElement("template");
+    template.innerHTML = rowHtml(att).trim();
+    rows.get(att.id)?.remove();
+    tbody.insertBefore(template.content.firstElementChild, tbody.rows[index] || null);
   });
-
-  tableHtml += `</tbody></table></div>`;
-
-  container.innerHTML = tableHtml;
-
 }
 
 // Печать общей сводной ведомости
@@ -7713,17 +7774,42 @@ function downloadExport(type) {
 
 }
 
+function setProgressPolling(enabled) {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = enabled ? setInterval(refreshStudentsList, 3000) : null;
+}
+
 function startLiveMonitoring(launchId) {
 
+  const resumeResults = gradingSession?.launchId === launchId;
   stopLiveMonitoring();
 
-  pollInterval = setInterval(refreshStudentsList, 3000);
+  setProgressPolling(!resumeResults);
 
   try {
     liveEventSource = new EventSource(`/api/launches/${launchId}/stream`);
-    liveEventSource.onmessage = (event) => {
+    const source = liveEventSource;
+    const isCurrent = () => source === liveEventSource && activeLaunch?.id === launchId;
+    source.addEventListener("connected", () => {
+      // Also covers submissions between opening the tab and subscribing.
+      if (isCurrent() && (gradingSession || (resumeResults && document.querySelector('[data-subtab="tab-live-results"].active')))) loadGradingData();
+    });
+    source.onmessage = (event) => {
+      if (!isCurrent()) return;
       try {
         const payload = JSON.parse(event.data);
+        if (gradingSession) {
+          if (payload.event === "launch_status_changed") loadGradingData();
+          else if (["student_submitted", "student_time_expired", "student_removed",
+                    "score_updated", "student_action_applied"].includes(payload.event)) {
+            const id = payload.data?.attempt_id;
+            if (id) {
+              gradingSession.pending.add(id);
+              flushGradingChanges(gradingSession);
+            }
+          }
+          return;
+        }
         if (payload.event === "student_tab_switch") {
           const item = activeLaunchStudents.find(s => s.id === payload.data?.attempt_id);
           if (item) {
@@ -7743,8 +7829,9 @@ function startLiveMonitoring(launchId) {
 }
 
 function stopLiveMonitoring() {
+  gradingSession = null;
 
-  if (pollInterval) clearInterval(pollInterval);
+  setProgressPolling(false);
   if (liveEventSource) {
     try { liveEventSource.close(); } catch (e) {}
     liveEventSource = null;
