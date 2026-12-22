@@ -104,8 +104,9 @@
       if(!form.hidden)by('profile-first-name').focus();
     });
     toggle.setAttribute('aria-expanded',String(!form.hidden));
-    panel.replaceChildren(el('b',initials.toUpperCase(),'desk-avatar'),pair(user.display_name||user.username,user.username),toggle);
-    if(user.username.endsWith('@school.invalid')){
+    panel.replaceChildren(el('b',initials.toUpperCase(),'desk-avatar'),pair(user.display_name||user.username,user.student_login || user.username),toggle);
+    if(user.student_login){panel.append(el('small','Для входа используйте шестизначный логин.','desk-note'));}
+    else if(user.username.endsWith('@school.invalid')){
       panel.append(el('small','Это учебный логин без почтового ящика. Если вы ещё используете начальный пароль, смените его в профиле.','desk-note'));
     }
     if(user.role==='superadmin')drawTabs();

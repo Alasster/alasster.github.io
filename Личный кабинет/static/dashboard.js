@@ -588,6 +588,7 @@ function applyUsersFilterAndSort() {
 
         || (u.last_name || '').toLowerCase().includes(searchTerm)
 
+        || (u.student_login || '').includes(searchTerm)
         || (u.username || '').toLowerCase().includes(searchTerm)
 
         || (u.class_name || '').toLowerCase().includes(searchTerm);
@@ -749,7 +750,7 @@ function renderUsersRows(users) {
 
     const label = document.createElement('div');
     const emailLine = document.createElement('small');
-    emailLine.textContent = user.username + (user.provisioned ? ' · Создан заранее' : ' · Регистрация');
+    emailLine.textContent = (user.student_login || user.username) + (user.provisioned ? ' · Создан заранее' : ' · Регистрация');
     label.append(nameText, emailLine);
     nameWrap.append(label);
 
@@ -846,7 +847,7 @@ function renderUsersRows(users) {
 
     const emailCell = document.createElement('td');
 
-    emailCell.textContent = user.username;
+    emailCell.textContent = user.student_login || user.username;
 
     emailCell.style.color = 'var(--muted)';
 

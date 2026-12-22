@@ -537,6 +537,26 @@ def token_digest(token: str) -> str:
 
 
 
+def allocate_student_logins(db, count):
+    if not count:
+        return []
+    used = {row["code"] for row in db.execute("""
+        SELECT student_login AS code FROM users WHERE student_login IS NOT NULL
+        UNION SELECT username AS code FROM users WHERE length(username)=6
+    """).fetchall()}
+    result = []
+    for _ in range(count):
+        for _ in range(100):
+            code = str(100000 + secrets.randbelow(900000))
+            if code not in used:
+                used.add(code)
+                result.append(code)
+                break
+        else:
+            raise RuntimeError("Не удалось выделить свободный логин")
+    return result
+
+
 def init_db() -> None:
 
     with closing(open_db()) as db:
@@ -673,6 +693,18 @@ def init_db() -> None:
             if column not in columns:
 
                 db.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
+
+        if "student_login" not in columns:
+            db.execute("ALTER TABLE users ADD COLUMN student_login TEXT")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_student_login ON users(student_login)")
+        missing = db.execute("""
+            SELECT u.id FROM users u JOIN provisioned_accounts p ON p.user_id=u.id
+            WHERE u.role='user' AND u.class_name<>'' AND u.student_login IS NULL
+        """).fetchall()
+        if missing:
+            codes = allocate_student_logins(db, len(missing))
+            db.executemany("UPDATE users SET student_login=? WHERE id=? AND student_login IS NULL",
+                           [(code,row["id"]) for code,row in zip(codes,missing)])
 
         db.execute("UPDATE users SET role = 'superadmin' WHERE lower(username) = ?", (SUPERADMIN_EMAIL,))
 
@@ -899,7 +931,7 @@ def get_user_from_request(request: Request) -> sqlite3.Row | None:
     with closing(open_db()) as db:
         row = db.execute(
             """
-            SELECT users.id, users.username, users.display_name, users.first_name, users.last_name, users.role, users.class_name
+            SELECT users.id, users.username, users.student_login, users.display_name, users.first_name, users.last_name, users.role, users.class_name
             FROM sessions
             JOIN users ON users.id = sessions.user_id
             WHERE sessions.token_hash = ? AND CAST(sessions.expires_at AS INTEGER) > CAST(strftime('%s', 'now') AS INTEGER)
@@ -2754,9 +2786,8 @@ def login(payload: LoginRequest, request: Request, response: Response):
 
         user = db.execute(
 
-            "SELECT id, username, display_name, first_name, last_name, password_hash, role, class_name FROM users WHERE username = ?",
-
-            (email,),
+            "SELECT id, username, display_name, first_name, last_name, password_hash, role, class_name FROM users WHERE username = ? OR (student_login = ? AND role = 'user') ORDER BY username = ? DESC LIMIT 1",
+            (email, email, email),
 
         ).fetchone()
 
@@ -3321,7 +3352,7 @@ def export_accounts(request: Request, payload: AccountExport):
             password = initial_password()
             updates.append((hash_password(password), uid, row["password_hash"], row["class_name"], row["username"]))
         name = " ".join(filter(None,[row["last_name"],row["first_name"]])) or row["display_name"]
-        sheet.append([num,name,row["class_name"],row["username"],password])
+        sheet.append([num,name,row["class_name"],(row["student_login"] if row["role"]=="user" else None) or row["username"],password])
         for col in range(2,6):
             sheet.cell(num+1,col).data_type = "s"
     out = BytesIO()
@@ -3407,11 +3438,13 @@ def provision(request: Request, roster: UploadFile | None = File(None),
     page.title="Доступ"
     page.append(["Номер","Фамилия Имя","Класс","Логин","Начальный пароль"])
     inserts=[]
-    for num,last,first,label in entries:
+    with closing(open_db()) as db:
+        codes = allocate_student_logins(db,len(entries)) if kind=="student" else [None]*len(entries)
+    for (num,last,first,label),code in zip(entries,codes):
         email="u"+secrets.token_hex(5)+"@school.invalid"
         password=initial_password()
-        page.append([num,last+" "+first,label,email,password])
-        inserts.append((email,hash_password(password),first+" "+last,first,last,role,label))
+        page.append([num,last+" "+first,label,code or email,password])
+        inserts.append((email,hash_password(password),first+" "+last,first,last,role,label,code))
     for col,w in zip("ABCDE",[10,38,12,34,24]):
         page.column_dimensions[col].width=w
     file_out=BytesIO()
@@ -3420,7 +3453,7 @@ def provision(request: Request, roster: UploadFile | None = File(None),
         db.execute("BEGIN IMMEDIATE")
         try:
             check_existing(db)
-            db.executemany("INSERT INTO users(username,password_hash,display_name,first_name,last_name,role,class_name) VALUES(?,?,?,?,?,?,?)",inserts)
+            db.executemany("INSERT INTO users(username,password_hash,display_name,first_name,last_name,role,class_name,student_login) VALUES(?,?,?,?,?,?,?,?)",inserts)
             db.execute("INSERT INTO provisioned_accounts(user_id) SELECT id FROM users WHERE username IN (" + ",".join("?" for _ in inserts) + ")",tuple(x[0] for x in inserts))
             db.commit()
         except Exception:
@@ -3614,7 +3647,7 @@ def list_users(request: Request):
 
         rows = db.execute(
 
-            "SELECT id, first_name, last_name, username, display_name, role, class_name, created_at, EXISTS(SELECT 1 FROM provisioned_accounts p WHERE p.user_id=users.id) AS provisioned FROM users WHERE id != ? ORDER BY id",
+            "SELECT id, first_name, last_name, username, display_name, role, class_name, CASE WHEN role='user' THEN student_login END AS student_login, created_at, EXISTS(SELECT 1 FROM provisioned_accounts p WHERE p.user_id=users.id) AS provisioned FROM users WHERE id != ? ORDER BY id",
 
             (access["id"],),
 
