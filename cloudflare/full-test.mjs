@@ -1,4 +1,4 @@
-import app from './full-preview.mjs'
+import app,{PasswordRoom,LaunchRoom} from './full-preview.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 const s=new DatabaseSync(':memory:')
@@ -7,8 +7,10 @@ const db={prepare(sql){
  function bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>stmt.run(...args)}}
  return {...bind(),bind}
 },batch(ops){s.exec('BEGIN');try{const r=ops.map(x=>x.all());s.exec('COMMIT');return r}catch(e){s.exec('ROLLBACK');throw e}}}
+const ns=Class=>{const pool=new Map();return {idFromName:x=>x,get(id){if(!pool.has(id))pool.set(id,new Class());return pool.get(id)}}}
+const bindings={LOADTEST:db,PASSWORDS:ns(PasswordRoom),ROOMS:ns(LaunchRoom)}
 const post=async(action,id=crypto.randomUUID(),i,token)=>{
- const r=await app.fetch(new Request('https://localhost/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})}),{LOADTEST:db})
+ const r=await app.fetch(new Request('https://localhost/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})}),bindings)
  const data=await r.json()
  assert.equal(r.status,200,data.error)
  assert.equal(r.headers.get('X-Fixture-Worker'),'alasster-v3')
