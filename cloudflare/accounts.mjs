@@ -10,7 +10,7 @@ const digest=t=>createHash('sha256').update(t).digest('hex')
 function derive(p,salt){
  return new Promise((resolve,reject)=>pbkdf2(p,salt,310000,32,'sha256',(e,v)=>e?reject(e):resolve(v)))
 }
-async function encode(p){
+export async function encode(p){
  const salt=randomBytes(16)
  return salt.toString('hex')+':'+(await derive(p,salt)).toString('hex')
 }

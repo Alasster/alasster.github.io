@@ -18,6 +18,6 @@ export default {
    return handler(req,env.GENERATOR,await env.authenticateTeacher?.(req),rooms)
   }
   if(u.pathname==='/api/health')return Response.json({ok:true})
-  return cabinet(req,env.CABINET,env.catalog)
+  return cabinet(req,env.CABINET,env.catalog,env.sendReset)
  }
 }

@@ -624,10 +624,10 @@ async function student(request,db,notify=async()=>{},rooms){
 return {student}})()
 const setup=["CREATE TABLE IF NOT EXISTS teachers ( id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS tests ( id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, title TEXT NOT NULL, exam_type TEXT NOT NULL, subject TEXT NOT NULL, grade_level TEXT NOT NULL, quarter INTEGER NOT NULL, section TEXT, instructions TEXT, learning_objectives TEXT, assessment_criteria TEXT, is_archived INTEGER DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, class_letters_json TEXT, variant TEXT DEFAULT '1', bg_color TEXT DEFAULT '#f8fafc', bg_color_v1 TEXT DEFAULT '#fce8e6', bg_color_v2 TEXT DEFAULT '#e6f4ea', has_variants INTEGER DEFAULT 1, shuffle_options INTEGER DEFAULT 0, duration_minutes INTEGER DEFAULT 45, FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS tasks ( id TEXT PRIMARY KEY, test_id TEXT NOT NULL, order_index INTEGER NOT NULL, question_text TEXT NOT NULL, question_type TEXT NOT NULL, options_json TEXT, max_score REAL NOT NULL DEFAULT 1.0, descriptor TEXT, check_method TEXT DEFAULT 'exact', tolerance REAL DEFAULT 0.0, answer_key_json TEXT, comment_explanation TEXT, image_url TEXT, created_at TEXT NOT NULL, image_size TEXT DEFAULT '100%', image_align TEXT DEFAULT 'center', categories_json TEXT, variant TEXT DEFAULT '1', FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS launches ( id TEXT PRIMARY KEY, test_id TEXT NOT NULL, teacher_id TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', allowed_classes_json TEXT NOT NULL, manual_approval INTEGER DEFAULT 0, duration_minutes INTEGER DEFAULT 45, scheduled_start TEXT, scheduled_end TEXT, timezone TEXT DEFAULT 'Asia/Qyzylorda', shuffle_questions INTEGER DEFAULT 0, shuffle_options INTEGER DEFAULT 0, allow_back_nav INTEGER DEFAULT 1, show_all_at_once INTEGER DEFAULT 1, publish_scores INTEGER DEFAULT 0, publish_answers INTEGER DEFAULT 0, publish_comments INTEGER DEFAULT 0, snapshot_tasks_json TEXT NOT NULL, created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT, bg_color TEXT DEFAULT '#f8fafc', bg_color_v1 TEXT DEFAULT '#fce8e6', bg_color_v2 TEXT DEFAULT '#e6f4ea', is_archived INTEGER DEFAULT 0, FOREIGN KEY (test_id) REFERENCES tests(id), FOREIGN KEY (teacher_id) REFERENCES teachers(id) )", "CREATE TABLE IF NOT EXISTS student_attempts ( id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, student_name TEXT NOT NULL, student_class TEXT NOT NULL, attempt_token TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'in_waiting', started_at TEXT, submitted_at TEXT, server_deadline TEXT, extra_time_minutes INTEGER DEFAULT 0, allow_extra_attempt INTEGER DEFAULT 0, ip_address TEXT, user_agent TEXT, is_duplicate_flag INTEGER DEFAULT 0, last_heartbeat TEXT, last_saved_at TEXT, confirmation_code TEXT, created_at TEXT NOT NULL, device_name TEXT, variant TEXT DEFAULT '1', publish_results_override INTEGER DEFAULT NULL, hidden_from_live INTEGER DEFAULT 0, tab_switches_count INTEGER DEFAULT 0, is_away INTEGER DEFAULT 0, device_token TEXT, FOREIGN KEY (launch_id) REFERENCES launches(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS student_answers ( id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL, task_id TEXT NOT NULL, answer_json TEXT, version INTEGER DEFAULT 1, auto_score REAL, manual_score REAL, final_score REAL, teacher_comment TEXT, is_graded INTEGER DEFAULT 0, updated_at TEXT NOT NULL, FOREIGN KEY (attempt_id) REFERENCES student_attempts(id) ON DELETE CASCADE, UNIQUE(attempt_id, task_id) )", "CREATE TABLE IF NOT EXISTS legacy_unlinked_answers( id TEXT, attempt_id TEXT, task_id TEXT, answer_json TEXT, version INT, auto_score REAL, manual_score REAL, final_score REAL, teacher_comment TEXT, is_graded INT, updated_at TEXT )", "CREATE TABLE IF NOT EXISTS audit_logs ( id TEXT PRIMARY KEY, launch_id TEXT, action TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS class_rosters ( id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, class_name TEXT NOT NULL, student_name TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS launches_registry ( launch_id TEXT PRIMARY KEY, db_path TEXT NOT NULL, teacher_id TEXT, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS assessment_material_backups (id TEXT PRIMARY KEY, test_id TEXT NOT NULL, tasks_json TEXT NOT NULL, created_at TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS assessment_material_copies (source_test_id TEXT PRIMARY KEY, target_test_id TEXT NOT NULL, created_at TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS logic_attempt_tasks (attempt_id TEXT PRIMARY KEY, tasks_json TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS logic_material_versions (test_id TEXT PRIMARY KEY, version INTEGER NOT NULL)", "CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))", "CREATE TABLE IF NOT EXISTS logic_score_audit ( version TEXT NOT NULL, answer_id TEXT NOT NULL, attempt_id TEXT NOT NULL, old_row_json TEXT NOT NULL, new_auto_score REAL NOT NULL, changed_at TEXT NOT NULL, PRIMARY KEY(version, answer_id))", "CREATE INDEX IF NOT EXISTS idx_tasks_test_id ON tasks(test_id)", "CREATE INDEX IF NOT EXISTS idx_launches_teacher_id ON launches(teacher_id)", "CREATE INDEX IF NOT EXISTS idx_launches_status ON launches(status)", "CREATE INDEX IF NOT EXISTS idx_attempts_launch_id ON student_attempts(launch_id)", "CREATE INDEX IF NOT EXISTS idx_attempts_token ON student_attempts(attempt_token)", "CREATE INDEX IF NOT EXISTS idx_answers_attempt_id ON student_answers(attempt_id)", "CREATE INDEX IF NOT EXISTS idx_rosters_teacher_class ON class_rosters(teacher_id, class_name)", "CREATE INDEX IF NOT EXISTS idx_attempts_status_deadline ON student_attempts(status, server_deadline)", "CREATE INDEX IF NOT EXISTS idx_tests_teacher ON tests(teacher_id, is_archived)", "CREATE INDEX IF NOT EXISTS idx_attempts_device_token ON student_attempts(launch_id, device_token)", "INSERT OR IGNORE INTO teachers VALUES('T','test','unused','Test','now')", "INSERT OR IGNORE INTO tests(id,teacher_id,title,exam_type,subject,grade_level,quarter,created_at,updated_at) VALUES('X','T','Test','exam','CS','9',2,'now','now')", "INSERT OR IGNORE INTO launches(id,test_id,teacher_id,title,status,allowed_classes_json,snapshot_tasks_json,created_at)\nVALUES('L','X','T','Test','active','[]','[{\"id\":\"a\",\"variant\":\"1\",\"answer_key\":\"PRIVATE\"},{\"id\":\"b\",\"variant\":\"all\"},{\"id\":\"c\",\"variant\":\"2\"}]','now')"]
 // Never deploy this preview. Use a dedicated blank D1 only.
-const html=`<button>1</button><button>30</button><button>60</button><pre id="log"></pre><script>
+const html=`<button>1</button><button>30</button><button>60</button><button>90</button><pre id="log"></pre><script>
 const log=document.querySelector('pre')
-async function post(path){
- const r=await fetch('/'+path,{method:'POST',headers:{'X-Fixture':'loadtest'}})
+async function post(path,token=""){
+ const r=await fetch('/'+path,{method:'POST',headers:{'X-Fixture':'loadtest','X-Attempt-Token':token}})
  if(!r.ok)throw Error(r.status+' '+(await r.text()).slice(0,110))
  return r.json()
 }
@@ -642,7 +642,12 @@ for(const b of document.querySelectorAll('button'))b.onclick=async()=>{
  log.textContent='running '+n
  const a=await Promise.allSettled(Array.from({length:n},async(_,i)=>{
  const s=performance.now()
- await post('run/'+id+'/'+i)
+ const suffix='/'+id+'/'+i
+ const {attempt_token}=await post('join'+suffix)
+ if(!attempt_token)throw Error('join')
+ await post('start'+suffix,attempt_token)
+ await post('save'+suffix,attempt_token)
+ await post('submit'+suffix,attempt_token)
  return Math.round(performance.now()-s)
  }))
  const times=a.filter(x=>x.status==='fulfilled').map(x=>x.value).sort((x,y)=>x-y)
@@ -660,7 +665,7 @@ export default {async fetch(r,env){
  await db.batch(setup.map(x=>db.prepare(x)))
  return Response.json(true)
  }
- const match=path.match(/^\/(run|verify)\/([a-f0-9-]{36})(?:\/(\d{1,2}))?$/)
+ const match=path.match(/^\/(join|start|save|submit|verify)\/([a-f0-9-]{36})(?:\/(\d{1,2}))?$/)
  if(!match)return new Response(null,{status:404})
  const [,mode,id,i]=match
  if(mode==='verify')return Response.json(await db.prepare(`SELECT count(distinct a.id) attempts,count(distinct a.confirmation_code) receipts,sum(case when b.task_id='a' and b.answer_json='"PRIVATE"' then 1 else 0 end) answers,count(a.ip_address) ips FROM student_attempts a LEFT JOIN student_answers b ON b.attempt_id=a.id WHERE a.student_name LIKE ? AND a.status='submitted'`).bind('Demo '+id+' %').first())
@@ -670,12 +675,17 @@ export default {async fetch(r,env){
  if(!res.ok)throw Error(action+' '+res.status)
  return res.json()
  }
- const join=await call('join/L',{student_name:'Demo '+id+' '+i,student_class:'9 А',variant:'1'})
- headers['X-Attempt-Token']=join.attempt_token
- await call('start',{})
- const saved=await call('save',{task_id:'a',answer:'PRIVATE',version:0})
- const done=await call('submit',{answers:{a:{answer:'PRIVATE',version:1}}})
- if(saved.version!==1||done.total_score!==1||!done.confirmation_code)throw Error('validation')
+ if(mode==='join'){
+  const {attempt_token}=await call('join/L',{student_name:'Demo '+id+' '+i,student_class:'9 А',variant:'1'})
+  return Response.json({attempt_token})
+ }
+ headers['X-Attempt-Token']=r.headers.get('X-Attempt-Token')
+ if(mode==='start'&&(await call('start',{})).status!=='in_progress')throw Error('start')
+ if(mode==='save'&&(await call('save',{task_id:'a',answer:'PRIVATE',version:0})).version!==1)throw Error('save')
+ if(mode==='submit'){
+  const done=await call('submit',{answers:{a:{answer:'PRIVATE',version:1}}})
+  if(done.total_score!==1||!done.confirmation_code)throw Error('validation')
+ }
  return Response.json(true)
  }catch(e){return new Response(e.message,{status:500})}
 }}

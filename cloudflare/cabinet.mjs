@@ -1,3 +1,5 @@
+import {plan} from './schedule.mjs'
+import {manage,recovery} from './management.mjs'
 import {accounts} from './accounts.mjs'
 import {studio} from './studio.mjs'
 // Isolated handlers for staging. Never accept a user ID from the client as identity.
@@ -51,11 +53,15 @@ function weekFor(user,slots,plans,visible,catalog){
    return {...s,lesson:lessons.get(plan?.path)??null}
  })
 }
-export async function cabinet(request,db,catalog){
+export async function cabinet(request,db,catalog,send){
  const path=new URL(request.url).pathname
  if(path==='/api/lesson-visibility-public'&&request.method==='GET')
    return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
+ if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send)
  const user=await session(request,db)
+ if((path==='/api/my-lessons'&&request.method==='GET')||(path==='/api/lesson-visibility'&&request.method==='PATCH')||(['/api/teaching-plan','/api/teaching-plan/slot'].includes(path)&&request.method==='POST'))return plan(request,db,user,catalog,{week,assignments,visibility})
+ const admin=/^\/api\/users\/(\d+)(?:\/(name|class|password|role))?$/.exec(path)
+ if(admin)return manage(request,db,user,Number(admin[1]),admin[2])
  if((request.method==='POST'&&['/api/login','/api/logout','/api/register'].includes(path))||
    (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user)
  const project=/^\/api\/python-studio(?:\/([^/]+)(?:\/(history)(?:\/([^/]+))?)?)?$/.exec(path)
