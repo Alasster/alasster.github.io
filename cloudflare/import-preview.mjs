@@ -26,7 +26,11 @@ async function compareCounts(kind,db,token){
  const names=tables[kind]
  const query=names.map(t=>'SELECT count(*) n FROM '+t).join(' UNION ALL ')
  const [src]=await source(kind,token,[query])
- const dst=(await db.prepare(query).raw()).flat()
+ const dst=[]
+ for(let j=0;j<names.length;j+=4){
+ const part=names.slice(j,j+4).map(t=>'SELECT count(*) n FROM '+t).join(' UNION ALL ')
+ dst.push(...(await db.prepare(part).raw()).flat())
+ }
  const original=src.flat()
  return {original,dst,equal:JSON.stringify(dst)===JSON.stringify(original)}
 }

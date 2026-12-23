@@ -10,7 +10,7 @@ function number(x) {
   return /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(s) ? Number(s) : NaN
 }
 // Round the exact binary value to cents, ties to even.
-function cents(x) {
+export function cents(x) {
   if (!Number.isFinite(x) || x<0) throw RangeError('score')
   if (!x) return 0
   const v=new DataView(new ArrayBuffer(8))

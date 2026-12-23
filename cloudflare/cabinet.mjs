@@ -1,3 +1,4 @@
+import {accounts} from './accounts.mjs'
 import {studio} from './studio.mjs'
 // Isolated handlers for staging. Never accept a user ID from the client as identity.
 import {progress} from './progress.mjs'
@@ -55,6 +56,8 @@ export async function cabinet(request,db,catalog){
  if(path==='/api/lesson-visibility-public'&&request.method==='GET')
    return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
  const user=await session(request,db)
+ if((request.method==='POST'&&['/api/login','/api/logout','/api/register'].includes(path))||
+   (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user)
  const project=/^\/api\/python-studio(?:\/([^/]+)(?:\/(history)(?:\/([^/]+))?)?)?$/.exec(path)
  if(project)return studio(request,db,user,...project.slice(1))
  const draft=/^\/api\/python-progress\/(\d+)(?:\/([^/]+))?$/.exec(path)
@@ -66,6 +69,10 @@ export async function cabinet(request,db,catalog){
  case '/api/lesson-visibility':
    if(!['teacher','admin','superadmin'].includes(user?.role))return forbidden()
    return response(path.endsWith('sor_embeds')?{embeds:await embeds(db)}:{lessons:await visibility(db)})
+ case '/api/users':
+   if(!user)return login()
+   if(user.role!=='superadmin')return forbidden()
+   return response({users:(await db.prepare("SELECT id,first_name,last_name,username,display_name,role,class_name,CASE WHEN role='user' THEN student_login END AS student_login,created_at,EXISTS(SELECT 1 FROM provisioned_accounts p WHERE p.user_id=users.id) AS provisioned FROM users WHERE id!=? ORDER BY id").bind(user.id).all()).results})
  case '/api/teaching-plan':
    if(!user)return login()
    if(user.role!=='superadmin')return forbidden()
