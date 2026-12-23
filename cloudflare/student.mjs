@@ -26,15 +26,15 @@ async function check(db,id){
  return reply({...info,...colors(row),allowed_classes:JSON.parse(allowed_classes_json),class_letters:JSON.parse(row.class_letters_json||'[]'),
   task_count:tasks.length,total_max_score:sum(tasks),has_distinct_variants:info.has_v1&&info.has_v2})
 }
-export async function student(request,db,notify=async()=>{}){
+export async function student(request,db,notify=async()=>{},rooms){
  const url=new URL(request.url)
  const launch=/^\/api\/student\/check\/([^/]+)$/.exec(url.pathname)
  if(launch&&request.method==='GET')return check(db,launch[1])
  const entry=/^\/api\/student\/join\/([^/]+)$/.exec(url.pathname)
  if(entry&&request.method==='POST')return join(request,db,entry[1],notify)
- const action=/^\/api\/student\/(save|batch_save|heartbeat|tab-event|start|change-variant|attempt|submit|results)$/.exec(url.pathname)?.[1]
+ const action=/^\/api\/student\/(stream|save|batch_save|heartbeat|tab-event|start|change-variant|attempt|submit|results)$/.exec(url.pathname)?.[1]
  if(!action)return fail(404,'Not Found')
- if(request.method!==(['attempt','results'].includes(action)?'GET':'POST'))return fail(405,'Method Not Allowed')
+ if(request.method!==(['stream','attempt','results'].includes(action)?'GET':'POST'))return fail(405,'Method Not Allowed')
  const token=request.headers.get('X-Attempt-Token')||request.headers.get('Cookie')?.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)?.[1]||url.searchParams.get('token')
  if(!token)return fail(401,'Сессия ученика не найдена. Пожалуйста, войдите в работу снова.')
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
@@ -43,6 +43,7 @@ export async function student(request,db,notify=async()=>{}){
  WHERE s.attempt_token=? AND s.status!='removed'`,token).first()
  if(!a)return fail(401,'Сессия недействительна')
  const now=Date.now(),iso=new Date(now).toISOString().replace('Z','000+00:00'),deadline=instant(a.server_deadline)
+ if(action==='stream')return rooms?rooms(a.launch_id).subscribe(a.id,{status:a.status,launch_status:a.launch_status,server_deadline:a.server_deadline},request.signal):fail(503,'Stream unavailable')
  if(action==='attempt')return attemptView(db,a,iso)
  if(action==='results')return results(db,a)
  if(action==='submit')return submit(db,a,token,await request.json().catch(()=>null),iso,deadline,notify)
