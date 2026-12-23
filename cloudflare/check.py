@@ -7,6 +7,7 @@ matrix={r:[0,1,0,1] for r in 'ABCD'}
 for m in [1,2,2.675,4.5,5,10]:
  for mode in ['exact','case_sensitive','all_or_nothing']:
   for t,k,values in [
+    ("truth_table",matrix,[{},matrix,{"A":[1,1,0,1],**{r:matrix[r] for r in "BCD"}},{"A":[]}]),
     ('dropdown','A',['A','б',' ']),
     ('matching',{'a':'Е','b':'Ж'},[{}, {'a':'е'}, {'a':'Е','b':'ж'}]),
     ('group_classification',{'a':'1','b':'2'},[{}, {'1':['a']},{'a':'1','b':'2'}]),

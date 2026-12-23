@@ -26,6 +26,18 @@ export function grade(type,a,k,max,method='exact',tol=0) {
   if(a==null||a==='') return result(false)
   const strict=method==='all_or_nothing'
   switch(type) {
+    case 'truth_table': {
+      if(!k || typeof k!=='object' || Array.isArray(k) || !Object.keys(k).length ||
+         typeof a!=='object' || Array.isArray(a)) return result(false)
+      const rows=Object.entries(k), width=rows[0][1].length
+      if(!width) throw Error('Invalid truth table')
+      let correct=0
+      for(let i=0;i<width;i++){
+        if(rows.every(([r,expected])=>Array.isArray(a[r]) && a[r].length>i &&
+          String(a[r][i])===String(expected[i]))) correct++
+      }
+      return [cents(max*correct/width),true]
+    }
     case 'dropdown': return result(lower(a)!=='' && lower(a)===lower(k))
     case 'matching':
     case 'group_classification':
