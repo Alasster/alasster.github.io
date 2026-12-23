@@ -29,6 +29,13 @@ async function ui(withBackoff,retryDelay){
   try{
    if(Date.now()<paused)throw Error('Cooling down')
    paused=0
+   if(b.textContent==='cabinet x4'){
+    const start=performance.now()
+    const results=await Promise.allSettled(Array.from({length:4},()=>post('cabinet',crypto.randomUUID())))
+    const ok=results.filter(x=>x.value?.project===1&&x.value?.draft===1&&x.value?.session===true&&x.value?.revoked===true).length
+    show({ok,ms:Math.round(performance.now()-start),log,error:results.find(x=>x.reason)?.reason.message})
+    return
+   }
    if(!n){show(await post(b.textContent,id));return}
    const {launch}=await post('prepare',id)
    const start=performance.now(),times=[],errors=[]
@@ -56,7 +63,7 @@ async function ui(withBackoff,retryDelay){
   finally{buttons.forEach(x=>x.disabled=false)}
  }
 }
-const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v4</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
+const html='<button>schema</button><button>functional</button><button>cabinet</button><button>cabinet x4</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v5</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
 export const PasswordRoom=m_password_room.PasswordRoom
 export const LaunchRoom=m_rooms.LaunchRoom
 export default {async fetch(r,bindings){
@@ -83,6 +90,7 @@ export default {async fetch(r,bindings){
    return response.json()
   }
   if(action==='cabinet'){
+   if(!bindings.PASSWORDS)return send({error:'Missing private PASSWORDS binding'},503)
    const email=id+'@example.invalid',password=crypto.randomUUID()
    await call('register',{email,password,first_name:'Demo',last_name:'Test'})
    const login=await call('login',{username:email,password},'POST',true)
@@ -93,7 +101,9 @@ export default {async fetch(r,bindings){
    await call('class-week')
    await call('site-overview')
    await call('logout',{},'POST',true)
-   return send({draft:draft.task.version,project:studio.project.version,session:true})
+   const revoked=await backend.fetch(new Request('https://localhost/api/me',{headers}),env)
+   if(revoked.status!==401)throw Error('logout')
+   return send({draft:draft.task.version,project:studio.project.version,session:true,revoked:true})
   }
   const q=(sql,...args)=>db.prepare(sql).bind(...args)
   const teacher='fixture-v3'

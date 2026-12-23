@@ -19,7 +19,10 @@ const post=async(action,id=crypto.randomUUID(),i,token)=>{
 await post('schema')
 await post('schema')
 console.log(await post('functional'))
-console.log(await post('cabinet'))
+const sessions=await Promise.all(Array.from({length:4},()=>post('cabinet')))
+for(const result of sessions)assert.deepEqual(result,{draft:1,project:1,session:true,revoked:true})
+assert.equal(s.prepare('SELECT count(*) n FROM sessions').get().n,0)
+console.log('4 isolated registrations, logins, drafts, projects and logouts OK')
 const {launch}=await post('prepare')
 await Promise.all(Array.from({length:90},async(_,i)=>{
  const {token}=await post('join',launch,i)
