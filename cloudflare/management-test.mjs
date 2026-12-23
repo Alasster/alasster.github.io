@@ -94,3 +94,23 @@ assert.equal((await call(2,'site/sor_embeds',undefined,200,'GET')).embeds['demo.
 await call(2,'site/remove_sor',{relative_path:'demo.html'})
 assert.equal((await call(2,'lessons-catalog',undefined,200,'GET')).classes.length,1)
 assert.equal((await call(2,'site-overview',undefined,200,'GET')).lessons,3)
+import worker from './backend.mjs'
+s.exec(readFileSync(new URL('ksp.sql',import.meta.url),'utf8'))
+const jobs=[]
+const env={LOCAL_FIXTURES:'yes',CABINET:db,catalog,KSP_QUEUE:{send:async msg=>jobs.push({body:msg})}}
+const invoke=(suffix='',b,i=2)=>worker.fetch(new Request('http://localhost/api/ksp'+suffix,{headers:{Cookie:'personal_cabinet_session=fixture'+i},method:b?'POST':'GET',body:JSON.stringify(b)}),env)
+assert.equal((await invoke('',undefined,0)).status,401)
+s.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,1,unixepoch()+300)').run(createHash('sha256').update('fixture0').digest('hex'))
+assert.equal((await invoke('',undefined,0)).status,403)
+const job={lesson_path:'demo.html'}
+const result=await (await invoke('',job)).json()
+assert.equal((await (await invoke('',job)).json()).id,result.id)
+assert.equal(jobs.length,1)
+env.KSP_PROVIDER={generate:async()=>({header:{section:'1',lesson_goals:'2',values:'3',functional_literacy:'4',ai_tools:'5'},stages:[1,2,3,4,5]}),validate:async()=>true,save:async()=>'synthetic'}
+await worker.queue({messages:jobs.splice(0)},env)
+assert.equal((await (await invoke()).json()).lessons['demo.html'].status,'ready')
+const forced=await (await invoke('',{...job,force:true})).json()
+env.KSP_PROVIDER.generate=async()=>null
+await worker.queue({messages:jobs.splice(0)},env)
+assert.equal((await invoke('/'+forced.id+'/document')).headers.get('location'),'https://docs.google.com/document/d/synthetic/export?format=docx')
+console.log('KSP queue, deduplication, authorization and preserving ready document on failure OK')

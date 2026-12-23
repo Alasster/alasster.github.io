@@ -8,7 +8,7 @@ import {progress} from './progress.mjs'
 const response=(body,status=200,extra={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...extra}})
 const forbidden=()=>response({detail:'Недостаточно прав'},403)
 const login=()=>response({detail:'Требуется авторизация'},401)
-async function session(request,db){
+export async function session(request,db){
  const cookie=request.headers.get('Cookie')?.match(/(?:^|;\s*)personal_cabinet_session=([^;]+)/)?.[1]
  const token=cookie||new URL(request.url).searchParams.get('session_token')
  if(!token)return null

@@ -87,3 +87,27 @@ assert.equal((await run('python/run',{task_id:a.id,answer:code})).status,404)
 assert.equal((await run('python/run',{task_id:pyId,answer:code})).status,200)
 assert.equal((await (await run('submit',{answers:{[pyId]:{answer:code,version:1}}})).json()).total_score,2)
 assert.equal((await run('python/run',{task_id:pyId,answer:code})).status,403)
+s.exec(readFileSync(new URL('content.sql',import.meta.url),'utf8'))
+env.GENERATED_LESSONS='yes'
+const lesson={grade_folder:'9',quarter_folder:'2',lesson_number:'5',launch_id:lid,lesson_title:'<test>'}
+const page=await call('site/create_lesson','POST',lesson)
+await call('site/create_lesson','POST',lesson,409)
+await call('site/create_lesson','POST',{...lesson,grade_folder:'..'},400)
+const link='http://localhost/'+page.relative_path
+assert.match(await (await backend.fetch(new Request(link),env)).text(),/&lt;test&gt;/)
+await call('site/delete_lesson','POST',lesson,404,{...env,authenticateTeacher:()=>({id:'other'})})
+await call('site/delete_lesson','POST',lesson)
+assert.equal((await backend.fetch(new Request(link),env)).status,404)
+const images=new Map()
+env.IMAGES={put:(k,body)=>images.set(k,{body}),get:k=>images.get(k)}
+const upload=async data=>{
+ const body=new FormData()
+ body.set('file',new File([data],'fixture.svg'))
+ return backend.fetch(new Request('http://localhost/api/upload/image',{method:'POST',body}),env)
+}
+assert.equal((await upload('unrecognized')).status,400)
+const image=await (await upload('<svg xmlns="http://www.w3.org/2000/svg"></svg>')).json()
+const photo=await backend.fetch(new Request('http://localhost'+image.url),env)
+assert.equal(photo.status,200)
+assert.match(photo.headers.get('Content-Security-Policy'),/sandbox/)
+console.log('Isolated generated lesson and image storage checks passed')
