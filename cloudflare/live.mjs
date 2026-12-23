@@ -30,6 +30,7 @@ export class Room {
   },{highWaterMark:64})
   return new Response(stream,{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-store, no-transform'}})
  }
+ close(){for(const p of this.peers)p.close()}
  disconnect(id){for(const p of this.peers)if(p.id===id)p.close()}
  publish(event,data){
   const packet='data: '+JSON.stringify({event,data,timestamp:new Date().toISOString()})+'\n\n'

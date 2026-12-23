@@ -355,11 +355,11 @@ async function results(db,a){
  return reply({...base,published:true,publish_scores,publish_answers,publish_comments,total_score:publish_scores?score:null,
   max_total,percent:publish_scores?(max_total?Math.round(score/max_total*1000)/10:0):null,tasks})
 }
-async function submit(db,a,token,body,iso,deadline,notify){
+async function submit(db,a,token,body,iso,deadline,notify,closing=false){
  if(!body||typeof body!=='object'||Array.isArray(body))return fail(422,'Invalid input')
  if(!done(a)&&a.status!=='in_progress')return fail(403,'Данная попытка не может быть сдана')
  if(!done(a)&&body.auto_expired&&!(Date.now()>deadline))return reply({status:'in_progress',server_now:iso,server_deadline:a.server_deadline})
- if(!done(a)&&Date.now()>deadline+10000)return fail(403,'Время на выполнение работы истекло')
+ if(!closing&&!done(a)&&Date.now()>deadline+10000)return fail(403,'Время на выполнение работы истекло')
  const full=await personalized(db,a.id,a.snapshot_tasks_json)
  const tasks=forVariant(full,a.variant)
  const receipt=async current=>reply({ok:true,status:'submitted',submitted_at:current.submitted_at,confirmation_code:current.confirmation_code,
@@ -374,10 +374,10 @@ async function submit(db,a,token,body,iso,deadline,notify){
  const versions=JSON.stringify([...rows.values()].map(r=>[r.task_id,r.version]))
  const ops=[q(`UPDATE student_attempts SET status='submitted',submitted_at=?,confirmation_code=?
  WHERE id=? AND attempt_token=? AND status='in_progress' AND server_deadline IS ? AND variant IS ?
- AND (server_deadline IS NULL OR julianday('now')<=julianday(server_deadline)+10.0/86400)
+ AND (?=1 OR server_deadline IS NULL OR julianday('now')<=julianday(server_deadline)+10.0/86400)
  AND (SELECT count(*) FROM student_answers WHERE attempt_id=?)=?
  AND NOT EXISTS(SELECT 1 FROM json_each(?) j LEFT JOIN student_answers s ON s.attempt_id=? AND s.task_id=json_extract(j.value,'$[0]')
- WHERE s.version IS NOT json_extract(j.value,'$[1]')) RETURNING id`,iso,confirmation,a.id,token,a.server_deadline,a.variant,a.id,rows.size,versions,a.id)]
+ WHERE s.version IS NOT json_extract(j.value,'$[1]')) RETURNING id`,iso,confirmation,a.id,token,a.server_deadline,a.variant,+closing,a.id,rows.size,versions,a.id)]
  for(const t of tasks){
   const prior=rows.get(t.id),provided=Object.hasOwn(sent,t.id),value=sent[t.id]
   const wrapped=value&&typeof value==='object'&&Object.hasOwn(value,'answer')
