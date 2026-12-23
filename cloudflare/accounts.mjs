@@ -1,4 +1,5 @@
-import {randomBytes,pbkdf2,timingSafeEqual,createHash} from 'node:crypto'
+import {derive} from './password.mjs'
+import {randomBytes,timingSafeEqual,createHash} from 'node:crypto'
 import {Buffer} from 'node:buffer'
 const lifetime=604800
 const cookie='personal_cabinet_session'
@@ -7,9 +8,6 @@ const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'C
 const fail=(detail,status=400)=>reply({detail},status)
 const dup=()=>fail('Пользователь с таким email уже зарегистрирован',409)
 const digest=t=>createHash('sha256').update(t).digest('hex')
-function derive(p,salt){
- return new Promise((resolve,reject)=>pbkdf2(p,salt,310000,32,'sha256',(e,v)=>e?reject(e):resolve(v)))
-}
 export async function encode(p){
  const salt=randomBytes(16)
  return salt.toString('hex')+':'+(await derive(p,salt)).toString('hex')

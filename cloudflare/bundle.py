@@ -27,6 +27,7 @@ def visit(n):
     s=re.sub(r'^export ','',s,flags=re.M)
     modules[n]='const '+mod(n)+'=(()=>{\n'+s+'\nreturn {'+','.join(fields)+'}})()\n'
 visit('backend')
+visit('retry')
 src=''.join("import * as lib_"+k+" from 'node:"+k+"'\n" for k in sorted(native))+''.join(modules.values())
 schemas=[]
 for name in ('generator','teacher-auth','content','cabinet','ksp'):

@@ -3,12 +3,13 @@ const backend=m_backend.default
 const mark='alasster-v3'
 const sha=s=>lib_crypto.createHash('sha256').update(s).digest('hex')
 const send=(obj,status=200)=>Response.json(obj,{status,headers:{'X-Fixture-Worker':mark,'Cache-Control':'no-store'}})
-async function ui(){
+async function ui(withBackoff,retryDelay){
  const show=x=>document.querySelector('pre').textContent=JSON.stringify(x,null,2)
  const wait=ms=>new Promise(r=>setTimeout(r,ms))
  const log={};let paused=0
  async function post(action,id,i,token){
-  const resp=await fetch('/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})})
+  const launch=()=>fetch('/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})})
+  const resp=action==='submit'?await withBackoff(launch,{onLimit:e=>{log.limits=(log.limits||0)+1}}):await launch()
   const marked=resp.headers.get('X-Fixture-Worker')==='alasster-v3'
   const key=action+' '+resp.status+' '+(marked?'worker':'external')
   log[key]=(log[key]||0)+1
@@ -24,9 +25,10 @@ async function ui(){
  for(const b of buttons)b.onclick=async()=>{
   buttons.forEach(x=>x.disabled=true)
   for(const k in log)delete log[k]
-  const id=crypto.randomUUID(),n=Number(b.textContent)
+  const id=crypto.randomUUID(),n=parseInt(b.textContent,10),limit=b.textContent.endsWith('burst')?90:12
   try{
    if(Date.now()<paused)throw Error('Cooling down')
+   paused=0
    if(!n){show(await post(b.textContent,id));return}
    const {launch}=await post('prepare',id)
    const start=performance.now(),times=[],errors=[]
@@ -45,16 +47,16 @@ async function ui(){
      show({n,finished,log,error:errors[0]})
     }
    }
-   await Promise.all(Array.from({length:Math.min(12,n)},worker))
+   await Promise.all(Array.from({length:Math.min(limit,n)},worker))
    times.sort((a,b)=>a-b)
-   const out={n,finished,ok:times.length,ms:Math.round(performance.now()-start),p95:times[Math.ceil(.95*times.length)-1],log,error:errors[0]}
+   const out={n,limit,finished,ok:times.length,ms:Math.round(performance.now()-start),p95:times[Math.ceil(.95*times.length)-1],log,error:errors[0]}
    show(out)
    if(!paused)show({...out,db:await post('verify',launch)})
   }catch(e){show({log,error:String(e)})}
   finally{buttons.forEach(x=>x.disabled=false)}
  }
 }
-const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><pre>Ready v3</pre><script>('+ui.toString()+')()</script>'
+const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v4</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
 export default {async fetch(r,bindings){
  const db=bindings.LOADTEST,action=new URL(r.url).pathname.slice(1)
  if(!db||bindings.CABINET||bindings.GENERATOR)return send({error:'binding'},403)

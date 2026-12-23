@@ -1577,8 +1577,40 @@ async function launches(req,db,user,rooms){
 }
 
 return {launches}})()
+const m_password=(()=>{
+const {createHmac,pbkdf2}=lib_crypto
+const {Buffer}=lib_buffer
+// Existing cabinet format: RFC 8018 PBKDF2-HMAC-SHA256, one 32-byte block.
+// Keep the original iteration count on runtimes with limited native PBKDF2.
+const rounds=310000
+function compatibleKey(password,salt){
+ const key=Buffer.from(password,'utf8')
+ let u
+ try{
+  u=createHmac('sha256',key).update(salt).update(Buffer.from([0,0,0,1])).digest()
+  const block=Buffer.from(u)
+  for(let i=1;i<rounds;i++){
+   const next=createHmac('sha256',key).update(u).digest()
+   u.fill(0)
+   u=next
+   for(let j=0;j<32;j++)block[j]^=u[j]
+  }
+  return block
+ }finally{key.fill(0);u?.fill(0)}
+}
+async function derive(password,salt){
+ try{
+  return await new Promise((resolve,reject)=>pbkdf2(password,salt,rounds,32,'sha256',(e,v)=>e?reject(e):resolve(v)))
+ }catch(e){
+  if(!/iteration counts above 100000 are not supported/i.test(e.message))throw e
+  return compatibleKey(password,salt)
+ }
+}
+
+return {compatibleKey,derive}})()
 const m_accounts=(()=>{
-const {randomBytes,pbkdf2,timingSafeEqual,createHash}=lib_crypto
+const {derive}=m_password
+const {randomBytes,timingSafeEqual,createHash}=lib_crypto
 const {Buffer}=lib_buffer
 const lifetime=604800
 const cookie='personal_cabinet_session'
@@ -1587,9 +1619,6 @@ const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'C
 const fail=(detail,status=400)=>reply({detail},status)
 const dup=()=>fail('Пользователь с таким email уже зарегистрирован',409)
 const digest=t=>createHash('sha256').update(t).digest('hex')
-function derive(p,salt){
- return new Promise((resolve,reject)=>pbkdf2(p,salt,310000,32,'sha256',(e,v)=>e?reject(e):resolve(v)))
-}
 async function encode(p){
  const salt=randomBytes(16)
  return salt.toString('hex')+':'+(await derive(p,salt)).toString('hex')
@@ -2745,18 +2774,52 @@ const entry={
 }
 
 return {default:entry}})()
+const m_retry=(()=>{
+// For an idempotent submit with the same token, or read-only requests only.
+// Never retry interactive checks, login, registration or a versioned write.
+function retryDelay(value,now,attempt,random=Math.random){
+ const n=value?.trim()
+ const ms=n&&/^\d+$/.test(n)?Number(n)*1000:n?Date.parse(n)-now:0
+ const floor=Number.isFinite(ms)?Math.max(0,ms):0
+ return Math.max(floor,1000*2**attempt)+Math.floor(random()*750)
+}
+async function withBackoff(send,{wait=ms=>new Promise(r=>setTimeout(r,ms)),maxWait=30000,signal,onLimit=()=>{}}={}){
+ let budget=maxWait
+ for(let n=0;;n++){
+  signal?.throwIfAborted()
+  const response=await send()
+  if(response.status!==429)return response
+  const delay=retryDelay(response.headers.get('retry-after'),Date.now(),n)
+  const challenge=response.headers.get('cf-mitigated')==='challenge'||/text\/html/i.test(response.headers.get('content-type')||'')
+  const retry=!challenge&&delay<=budget&&n<3
+  onLimit({delay,retry,challenge})
+  if(!retry)return response
+  await response.body?.cancel()
+  budget-=delay
+  await wait(delay)
+ }
+}
+async function submitAttempt(url,token,answers,options={}){
+ const body=JSON.stringify({answers})
+ const endpoint=new URL(url)
+ if(endpoint.protocol!=='https:'||!endpoint.pathname.endsWith('/api/student/submit')||!token)throw Error('Invalid submission endpoint')
+ return withBackoff(()=>fetch(endpoint,{method:'POST',redirect:'error',signal:options.signal,headers:{'Content-Type':'application/json','X-Attempt-Token':token},body}),options)
+}
+
+return {retryDelay,withBackoff,submitAttempt}})()
 const schemas=[["CREATE TABLE IF NOT EXISTS teachers ( id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS tests ( id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, title TEXT NOT NULL, exam_type TEXT NOT NULL, subject TEXT NOT NULL, grade_level TEXT NOT NULL, quarter INTEGER NOT NULL, section TEXT, instructions TEXT, learning_objectives TEXT, assessment_criteria TEXT, is_archived INTEGER DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, class_letters_json TEXT, variant TEXT DEFAULT '1', bg_color TEXT DEFAULT '#f8fafc', bg_color_v1 TEXT DEFAULT '#fce8e6', bg_color_v2 TEXT DEFAULT '#e6f4ea', has_variants INTEGER DEFAULT 1, shuffle_options INTEGER DEFAULT 0, duration_minutes INTEGER DEFAULT 45, FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS tasks ( id TEXT PRIMARY KEY, test_id TEXT NOT NULL, order_index INTEGER NOT NULL, question_text TEXT NOT NULL, question_type TEXT NOT NULL, options_json TEXT, max_score REAL NOT NULL DEFAULT 1.0, descriptor TEXT, check_method TEXT DEFAULT 'exact', tolerance REAL DEFAULT 0.0, answer_key_json TEXT, comment_explanation TEXT, image_url TEXT, created_at TEXT NOT NULL, image_size TEXT DEFAULT '100%', image_align TEXT DEFAULT 'center', categories_json TEXT, variant TEXT DEFAULT '1', FOREIGN KEY (test_id) REFERENCES tests(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS launches ( id TEXT PRIMARY KEY, test_id TEXT NOT NULL, teacher_id TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', allowed_classes_json TEXT NOT NULL, manual_approval INTEGER DEFAULT 0, duration_minutes INTEGER DEFAULT 45, scheduled_start TEXT, scheduled_end TEXT, timezone TEXT DEFAULT 'Asia/Qyzylorda', shuffle_questions INTEGER DEFAULT 0, shuffle_options INTEGER DEFAULT 0, allow_back_nav INTEGER DEFAULT 1, show_all_at_once INTEGER DEFAULT 1, publish_scores INTEGER DEFAULT 0, publish_answers INTEGER DEFAULT 0, publish_comments INTEGER DEFAULT 0, snapshot_tasks_json TEXT NOT NULL, created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT, bg_color TEXT DEFAULT '#f8fafc', bg_color_v1 TEXT DEFAULT '#fce8e6', bg_color_v2 TEXT DEFAULT '#e6f4ea', is_archived INTEGER DEFAULT 0, FOREIGN KEY (test_id) REFERENCES tests(id), FOREIGN KEY (teacher_id) REFERENCES teachers(id) )", "CREATE TABLE IF NOT EXISTS student_attempts ( id TEXT PRIMARY KEY, launch_id TEXT NOT NULL, student_name TEXT NOT NULL, student_class TEXT NOT NULL, attempt_token TEXT UNIQUE NOT NULL, status TEXT NOT NULL DEFAULT 'in_waiting', started_at TEXT, submitted_at TEXT, server_deadline TEXT, extra_time_minutes INTEGER DEFAULT 0, allow_extra_attempt INTEGER DEFAULT 0, ip_address TEXT, user_agent TEXT, is_duplicate_flag INTEGER DEFAULT 0, last_heartbeat TEXT, last_saved_at TEXT, confirmation_code TEXT, created_at TEXT NOT NULL, device_name TEXT, variant TEXT DEFAULT '1', publish_results_override INTEGER DEFAULT NULL, hidden_from_live INTEGER DEFAULT 0, tab_switches_count INTEGER DEFAULT 0, is_away INTEGER DEFAULT 0, device_token TEXT, FOREIGN KEY (launch_id) REFERENCES launches(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS student_answers ( id TEXT PRIMARY KEY, attempt_id TEXT NOT NULL, task_id TEXT NOT NULL, answer_json TEXT, version INTEGER DEFAULT 1, auto_score REAL, manual_score REAL, final_score REAL, teacher_comment TEXT, is_graded INTEGER DEFAULT 0, updated_at TEXT NOT NULL, FOREIGN KEY (attempt_id) REFERENCES student_attempts(id) ON DELETE CASCADE, UNIQUE(attempt_id, task_id) )", "CREATE TABLE IF NOT EXISTS legacy_unlinked_answers( id TEXT, attempt_id TEXT, task_id TEXT, answer_json TEXT, version INT, auto_score REAL, manual_score REAL, final_score REAL, teacher_comment TEXT, is_graded INT, updated_at TEXT )", "CREATE TABLE IF NOT EXISTS audit_logs ( id TEXT PRIMARY KEY, launch_id TEXT, action TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS class_rosters ( id TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, class_name TEXT NOT NULL, student_name TEXT NOT NULL, created_at TEXT NOT NULL, FOREIGN KEY (teacher_id) REFERENCES teachers(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS launches_registry ( launch_id TEXT PRIMARY KEY, db_path TEXT NOT NULL, teacher_id TEXT, created_at TEXT NOT NULL )", "CREATE TABLE IF NOT EXISTS assessment_material_backups (id TEXT PRIMARY KEY, test_id TEXT NOT NULL, tasks_json TEXT NOT NULL, created_at TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS assessment_material_copies (source_test_id TEXT PRIMARY KEY, target_test_id TEXT NOT NULL, created_at TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS logic_attempt_tasks (attempt_id TEXT PRIMARY KEY, tasks_json TEXT NOT NULL)", "CREATE TABLE IF NOT EXISTS logic_material_versions (test_id TEXT PRIMARY KEY, version INTEGER NOT NULL)", "CREATE TABLE IF NOT EXISTS authored_material_imports (name TEXT NOT NULL, teacher_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (name, teacher_id))", "CREATE TABLE IF NOT EXISTS logic_score_audit ( version TEXT NOT NULL, answer_id TEXT NOT NULL, attempt_id TEXT NOT NULL, old_row_json TEXT NOT NULL, new_auto_score REAL NOT NULL, changed_at TEXT NOT NULL, PRIMARY KEY(version, answer_id))", "CREATE INDEX IF NOT EXISTS idx_tasks_test_id ON tasks(test_id)", "CREATE INDEX IF NOT EXISTS idx_launches_teacher_id ON launches(teacher_id)", "CREATE INDEX IF NOT EXISTS idx_launches_status ON launches(status)", "CREATE INDEX IF NOT EXISTS idx_attempts_launch_id ON student_attempts(launch_id)", "CREATE INDEX IF NOT EXISTS idx_attempts_token ON student_attempts(attempt_token)", "CREATE INDEX IF NOT EXISTS idx_answers_attempt_id ON student_answers(attempt_id)", "CREATE INDEX IF NOT EXISTS idx_rosters_teacher_class ON class_rosters(teacher_id, class_name)", "CREATE INDEX IF NOT EXISTS idx_attempts_status_deadline ON student_attempts(status, server_deadline)", "CREATE INDEX IF NOT EXISTS idx_tests_teacher ON tests(teacher_id, is_archived)", "CREATE INDEX IF NOT EXISTS idx_attempts_device_token ON student_attempts(launch_id, device_token)"], ["CREATE TABLE IF NOT EXISTS teacher_sessions (\n token_hash TEXT PRIMARY KEY,\n teacher_id TEXT NOT NULL REFERENCES teachers(id) ON DELETE CASCADE,\n expires_at INTEGER NOT NULL\n)", "CREATE INDEX IF NOT EXISTS teacher_sessions_expiry ON teacher_sessions(expires_at)"], ["CREATE TABLE IF NOT EXISTS generated_lessons (\n path TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, launch_id TEXT NOT NULL,\n title TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP,\n FOREIGN KEY (launch_id) REFERENCES launches(id) ON DELETE CASCADE\n)"], ["CREATE TABLE IF NOT EXISTS users ( id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE COLLATE NOCASE, password_hash TEXT NOT NULL, display_name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP , first_name TEXT NOT NULL DEFAULT '', last_name TEXT NOT NULL DEFAULT '', role TEXT NOT NULL DEFAULT 'user', class_name TEXT NOT NULL DEFAULT '', student_login TEXT)", "CREATE TABLE IF NOT EXISTS sessions ( token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL , last_seen INTEGER NOT NULL DEFAULT 0)", "CREATE TABLE IF NOT EXISTS materials_folders ( id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, description TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )", "CREATE TABLE IF NOT EXISTS materials ( id TEXT PRIMARY KEY, title TEXT NOT NULL, media_type TEXT NOT NULL DEFAULT 'image', folder_name TEXT NOT NULL DEFAULT '\u041e\u0431\u0449\u0438\u0435', file_name TEXT, file_path TEXT, file_size INTEGER DEFAULT 0, mime_type TEXT DEFAULT '', source_url TEXT DEFAULT '', youtube_id TEXT DEFAULT '', youtube_thumbnail TEXT DEFAULT '', google_drive_id TEXT DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )", "CREATE TABLE IF NOT EXISTS lesson_visibility ( relative_path TEXT PRIMARY KEY, is_visible INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )", "CREATE TABLE IF NOT EXISTS password_resets ( id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL COLLATE NOCASE, code_hash TEXT NOT NULL, attempts_left INTEGER NOT NULL DEFAULT 5, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')) )", "CREATE TABLE IF NOT EXISTS python_task_progress ( user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, lesson_id INTEGER NOT NULL, task_id TEXT NOT NULL, code TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL, PRIMARY KEY (user_id, lesson_id, task_id) )", "CREATE TABLE IF NOT EXISTS python_studio_projects ( user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id TEXT NOT NULL, payload TEXT NOT NULL, version INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(user_id, project_id))", "CREATE TABLE IF NOT EXISTS python_studio_history ( user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, project_id TEXT NOT NULL, day TEXT NOT NULL, payload TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY(user_id, project_id, day))", "CREATE TABLE IF NOT EXISTS lesson_sor_embeds ( relative_path TEXT PRIMARY KEY, launch_id TEXT NOT NULL, exam_url TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP )", "CREATE TABLE IF NOT EXISTS provisioned_accounts ( user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE )", "CREATE TABLE IF NOT EXISTS cabinet_assignments ( grade TEXT NOT NULL, letter TEXT NOT NULL, path TEXT NOT NULL, changed INTEGER NOT NULL, PRIMARY KEY(grade,letter) )", "CREATE TABLE IF NOT EXISTS cabinet_week ( id TEXT PRIMARY KEY, weekday INTEGER NOT NULL, period INTEGER NOT NULL, start_min INTEGER NOT NULL, grade TEXT NOT NULL, letter TEXT NOT NULL, revision TEXT NOT NULL, UNIQUE(weekday,period) )", "CREATE TABLE IF NOT EXISTS cabinet_migrations (name TEXT PRIMARY KEY)", "CREATE UNIQUE INDEX IF NOT EXISTS users_student_login ON users(student_login)"], ["CREATE TABLE IF NOT EXISTS ksp_jobs (\n lesson TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, status TEXT NOT NULL,\n message TEXT NOT NULL, document TEXT, previous_document TEXT,\n updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"]]
 // Closed dashboard preview. All routes are fixed scenarios, no arbitrary SQL or proxy.
 const backend=m_backend.default
 const mark='alasster-v3'
 const sha=s=>lib_crypto.createHash('sha256').update(s).digest('hex')
 const send=(obj,status=200)=>Response.json(obj,{status,headers:{'X-Fixture-Worker':mark,'Cache-Control':'no-store'}})
-async function ui(){
+async function ui(withBackoff,retryDelay){
  const show=x=>document.querySelector('pre').textContent=JSON.stringify(x,null,2)
  const wait=ms=>new Promise(r=>setTimeout(r,ms))
  const log={};let paused=0
  async function post(action,id,i,token){
-  const resp=await fetch('/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})})
+  const launch=()=>fetch('/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})})
+  const resp=action==='submit'?await withBackoff(launch,{onLimit:e=>{log.limits=(log.limits||0)+1}}):await launch()
   const marked=resp.headers.get('X-Fixture-Worker')==='alasster-v3'
   const key=action+' '+resp.status+' '+(marked?'worker':'external')
   log[key]=(log[key]||0)+1
@@ -2772,9 +2835,10 @@ async function ui(){
  for(const b of buttons)b.onclick=async()=>{
   buttons.forEach(x=>x.disabled=true)
   for(const k in log)delete log[k]
-  const id=crypto.randomUUID(),n=Number(b.textContent)
+  const id=crypto.randomUUID(),n=parseInt(b.textContent,10),limit=b.textContent.endsWith('burst')?90:12
   try{
    if(Date.now()<paused)throw Error('Cooling down')
+   paused=0
    if(!n){show(await post(b.textContent,id));return}
    const {launch}=await post('prepare',id)
    const start=performance.now(),times=[],errors=[]
@@ -2793,16 +2857,16 @@ async function ui(){
      show({n,finished,log,error:errors[0]})
     }
    }
-   await Promise.all(Array.from({length:Math.min(12,n)},worker))
+   await Promise.all(Array.from({length:Math.min(limit,n)},worker))
    times.sort((a,b)=>a-b)
-   const out={n,finished,ok:times.length,ms:Math.round(performance.now()-start),p95:times[Math.ceil(.95*times.length)-1],log,error:errors[0]}
+   const out={n,limit,finished,ok:times.length,ms:Math.round(performance.now()-start),p95:times[Math.ceil(.95*times.length)-1],log,error:errors[0]}
    show(out)
    if(!paused)show({...out,db:await post('verify',launch)})
   }catch(e){show({log,error:String(e)})}
   finally{buttons.forEach(x=>x.disabled=false)}
  }
 }
-const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><pre>Ready v3</pre><script>('+ui.toString()+')()</script>'
+const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v4</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
 export default {async fetch(r,bindings){
  const db=bindings.LOADTEST,action=new URL(r.url).pathname.slice(1)
  if(!db||bindings.CABINET||bindings.GENERATOR)return send({error:'binding'},403)
