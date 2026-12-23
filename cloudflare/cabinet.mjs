@@ -1,3 +1,4 @@
+import {studio} from './studio.mjs'
 // Isolated handlers for staging. Never accept a user ID from the client as identity.
 import {progress} from './progress.mjs'
 const response=(body,status=200,extra={})=>Response.json(body,{status,headers:{'Cache-Control':'no-store',...extra}})
@@ -54,6 +55,8 @@ export async function cabinet(request,db,catalog){
  if(path==='/api/lesson-visibility-public'&&request.method==='GET')
    return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
  const user=await session(request,db)
+ const project=/^\/api\/python-studio(?:\/([^/]+)(?:\/(history)(?:\/([^/]+))?)?)?$/.exec(path)
+ if(project)return studio(request,db,user,...project.slice(1))
  const draft=/^\/api\/python-progress\/(\d+)(?:\/([^/]+))?$/.exec(path)
  if(draft&&request.method===(draft[2]?'PATCH':'GET'))return progress(request,db,user?.id,Number(draft[1]),draft[2])
  if(request.method!=='GET')return response({detail:'Method Not Allowed'},405)
