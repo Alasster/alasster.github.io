@@ -63,7 +63,7 @@ async function ui(withBackoff,retryDelay){
   finally{buttons.forEach(x=>x.disabled=false)}
  }
 }
-const html='<button>schema</button><button>functional</button><button>cabinet</button><button>cabinet x4</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v5</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
+const html='<button>schema</button><button>functional</button><button>events</button><button>cabinet</button><button>cabinet x4</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v5</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
 export const PasswordRoom=m_password_room.PasswordRoom
 export const LaunchRoom=m_rooms.LaunchRoom
 export default {async fetch(r,bindings){
@@ -88,6 +88,38 @@ export default {async fetch(r,bindings){
    if(!response.ok)throw Error('http '+response.status)
    if(binary)return response
    return response.json()
+  }
+  if(action==='events'){
+   if(!bindings.ROOMS)return send({error:'Missing private ROOMS binding'},503)
+   const a=m_rooms.distributedRooms(bindings.ROOMS)(id)
+   const b=m_rooms.distributedRooms(bindings.ROOMS)(id)
+   const streams=[]
+   let timer
+   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('event timeout')),8000)})
+   const check=async(reader,needle)=>{
+    const value=await Promise.race([reader.read(),timeout])
+    if(value.done||!new TextDecoder().decode(value.value).includes(needle))throw Error('Incorrect event delivery')
+   }
+   try{
+    for(const peer of [null,'first','second']){
+     const stream=await a.subscribe(peer,{status:'connected'})
+     const reader=stream.body.getReader()
+     streams.push(reader)
+     await check(reader,'connected')
+    }
+    if((await b.onlineIds()).size!==2)throw Error('Peer count')
+    await b.publish('student_action_applied',{attempt_id:'first',action:'admit'})
+    await check(streams[0],'admit')
+    await check(streams[1],'admit')
+    await b.publish('launch_status_changed',{status:'active'})
+    for(const reader of streams)await check(reader,'launch_status_changed')
+    await b.close()
+    if((await b.onlineIds()).size!==0)throw Error('Cleanup')
+    return send({teacher:true,students:2,privateDelivery:true,cleanup:true})
+   }finally{
+    clearTimeout(timer)
+    await Promise.allSettled(streams.map(r=>r.cancel()))
+   }
   }
   if(action==='cabinet'){
    if(!bindings.PASSWORDS)return send({error:'Missing private PASSWORDS binding'},503)

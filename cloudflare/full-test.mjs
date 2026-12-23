@@ -19,6 +19,7 @@ const post=async(action,id=crypto.randomUUID(),i,token)=>{
 await post('schema')
 await post('schema')
 console.log(await post('functional'))
+assert.deepEqual(await post('events'),{teacher:true,students:2,privateDelivery:true,cleanup:true})
 const sessions=await Promise.all(Array.from({length:4},()=>post('cabinet')))
 for(const result of sessions)assert.deepEqual(result,{draft:1,project:1,session:true,revoked:true})
 assert.equal(s.prepare('SELECT count(*) n FROM sessions').get().n,0)
