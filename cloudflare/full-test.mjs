@@ -1,0 +1,27 @@
+import app from './full-preview.mjs'
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+const s=new DatabaseSync(':memory:')
+const db={prepare(sql){
+ const stmt={get:(...a)=>s.prepare(sql).get(...a),all:(...a)=>s.prepare(sql).all(...a),run:(...a)=>s.prepare(sql).run(...a)}
+ function bind(...args){return {first:()=>stmt.get(...args),all:()=>({results:stmt.all(...args)}),run:()=>stmt.run(...args)}}
+ return {...bind(),bind}
+},batch(ops){s.exec('BEGIN');try{const r=ops.map(x=>x.all());s.exec('COMMIT');return r}catch(e){s.exec('ROLLBACK');throw e}}}
+const post=async(action,id=crypto.randomUUID(),i,token)=>{
+ const r=await app.fetch(new Request('https://localhost/'+action,{method:'POST',headers:{'X-Test':'alasster-v3'},body:JSON.stringify({id,i,token})}),{LOADTEST:db})
+ const data=await r.json()
+ assert.equal(r.status,200,data.error)
+ assert.equal(r.headers.get('X-Fixture-Worker'),'alasster-v3')
+ return data
+}
+await post('schema')
+await post('schema')
+console.log(await post('functional'))
+console.log(await post('cabinet'))
+const {launch}=await post('prepare')
+await Promise.all(Array.from({length:90},async(_,i)=>{
+ const {token}=await post('join',launch,i)
+ for(const act of ['start','save','submit'])await post(act,launch,i,token)
+}))
+assert.deepEqual(await post('verify',launch),{joined:90,submitted:90,correct:90,receipts:90,ips:0})
+console.log('90 full synthetic submissions OK')
