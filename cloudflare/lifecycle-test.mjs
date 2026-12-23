@@ -68,3 +68,10 @@ assert s['B2'].value=='=Test' and s['B2'].data_type=='s' and s['F2'].value==1.5`
 await call(l2,'DELETE')
 assert.equal(s.prepare('pragma foreign_key_check').all().length,0)
 console.log('Authoring, snapshots, closing, manual grading, CSV and XLSX verified')
+const sor=await call('tests','POST',{...test,exam_type:'СОР'})
+const material='tests/'+sor.id+'/materials/sor9-q2'
+const copy=await call(material,'POST')
+assert.equal(copy.added,6)
+assert.equal((await call(material,'POST')).added,0)
+assert.equal((await call('tests/'+sor.id)).tasks.length,0)
+assert.equal((await call('tests/'+copy.id)).tasks.length,6)

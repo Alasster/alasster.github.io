@@ -32,7 +32,7 @@ export async function student(request,db,notify=async()=>{},rooms){
  if(launch&&request.method==='GET')return check(db,launch[1])
  const entry=/^\/api\/student\/join\/([^/]+)$/.exec(url.pathname)
  if(entry&&request.method==='POST')return join(request,db,entry[1],notify)
- const action=/^\/api\/student\/(stream|save|batch_save|heartbeat|tab-event|start|change-variant|attempt|submit|results)$/.exec(url.pathname)?.[1]
+ const action=/^\/api\/student\/(python\/run|stream|save|batch_save|heartbeat|tab-event|start|change-variant|attempt|submit|results)$/.exec(url.pathname)?.[1]
  if(!action)return fail(404,'Not Found')
  if(request.method!==(['stream','attempt','results'].includes(action)?'GET':'POST'))return fail(405,'Method Not Allowed')
  const token=request.headers.get('X-Attempt-Token')||request.headers.get('Cookie')?.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)?.[1]||url.searchParams.get('token')
@@ -75,6 +75,12 @@ export async function student(request,db,notify=async()=>{},rooms){
    duration_minutes:a.duration_minutes,bg_color_v1,bg_color_v2,bg_color:a.variant==='2'?bg_color_v2:bg_color_v1,content_hash})
  }
  const body=await request.json().catch(()=>null)
+ if(action==='python/run'){
+  if(a.status!=='in_progress'||now>deadline)return fail(403,'Запуск доступен только во время выполнения работы')
+  if(typeof body?.answer!=='string'||[...body.answer].length>12000)return fail(400,'Проверьте длину кода')
+  const found=JSON.parse(a.snapshot_tasks_json).some(t=>t.id===body.task_id&&variant(t,a.variant||'1')&&t.question_type==='python_code')
+  return found?reply({ok:true,engine:'python-studio'}):fail(404,'Задание не найдено')
+ }
  if(action==='change-variant'){
   if(!body)return fail(422,'Invalid input')
   const v=String(body.variant)==='2'?'2':'1'

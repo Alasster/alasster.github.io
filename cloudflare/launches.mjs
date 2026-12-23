@@ -1,7 +1,7 @@
 import {download} from './reports.mjs'
 import {randomUUID} from 'node:crypto'
 import {queries,snapshot,deadlines} from './author.mjs'
-import {submit} from './attempt.mjs'
+import {finishSaved} from './finalize.mjs'
 import {cents} from './grade.mjs'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(detail='Проверьте параметры',status=400)=>reply({detail},status)
@@ -82,14 +82,7 @@ export async function launches(req,db,user,rooms){
   if(!['draft','waiting','active','closed_entry','finished'].includes(status))return fail('Недопустимый статус проведения')
   let unfinished_fixed=0
   const ops=[]
-  if(status==='finished'){
-   const pending=await all("SELECT * FROM student_attempts WHERE launch_id=? AND status='in_progress'",id)
-   for(const a of pending){
-    const res=await submit(db,{...a,snapshot_tasks_json:l.snapshot_tasks_json},a.attempt_token,{},now,Infinity,async()=>{},true)
-    if(!res.ok)return fail('Обновите список попыток и повторите завершение',409)
-    unfinished_fixed++
-   }
-  }
+  if(status==='finished')unfinished_fixed=(await finishSaved(db,l)).length
   if(status==='active'&&!l.manual_approval)ops.push(q("UPDATE student_attempts SET status='approved' WHERE launch_id=? AND status='in_waiting'",id))
   if(status==='waiting')ops.push(q("UPDATE student_attempts SET status='in_waiting' WHERE launch_id=? AND status='approved'",id))
   ops.push(q(`UPDATE launches SET status=?,started_at=?,finished_at=? WHERE id=? AND teacher_id=? AND status=?

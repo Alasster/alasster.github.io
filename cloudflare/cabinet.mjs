@@ -1,3 +1,4 @@
+import {roster} from './roster.mjs'
 import {plan} from './schedule.mjs'
 import {manage,recovery} from './management.mjs'
 import {accounts} from './accounts.mjs'
@@ -60,6 +61,38 @@ export async function cabinet(request,db,catalog,send){
  if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send)
  const user=await session(request,db)
  if((path==='/api/my-lessons'&&request.method==='GET')||(path==='/api/lesson-visibility'&&request.method==='PATCH')||(['/api/teaching-plan','/api/teaching-plan/slot'].includes(path)&&request.method==='POST'))return plan(request,db,user,catalog,{week,assignments,visibility})
+ if(request.method==='GET'&&path==='/api/lessons-catalog'){
+  if(!['teacher','admin','superadmin'].includes(user?.role))return forbidden()
+  if(!Array.isArray(catalog))return response({detail:'Каталог недоступен'},503)
+  return response({classes:catalog,visibility:await visibility(db)})
+ }
+ if(request.method==='GET'&&path==='/api/site-overview'){
+  if(!user)return login()
+  if(!Array.isArray(catalog))return response({detail:'Каталог недоступен'},503)
+  const classes=catalog.map(g=>({name:g.name,lessons:g.groups.reduce((n,q)=>n+q.lessons.length,0)}))
+  const counts=await db.prepare("SELECT (SELECT count(*) FROM users) users,count(distinct user_id) cabinet_online_users FROM sessions WHERE expires_at>unixepoch() AND last_seen>=unixepoch()-300").bind().first()
+  return response({site:'alasster.site',lessons:classes.reduce((n,g)=>n+g.lessons,0),classes,...counts,
+   online_users:null,analytics_available:false,traffic:{daily:[],monthly:[]},mobile_connect:{lan_ip:null,lan_url:null,internet_url:null}})
+ }
+ if(request.method==='POST'&&['/api/site/embed_sor','/api/site/remove_sor'].includes(path)){
+  if(!['teacher','admin','superadmin'].includes(user?.role))return forbidden()
+  const b=await request.json().catch(()=>null)
+  if(typeof b?.relative_path!=='string')return response({detail:'Укажите урок'},400)
+  const relative_path=b.relative_path.replaceAll('\\','/').replace(/^\/+|\/+$/g,'')
+  if(!relative_path||relative_path.includes('..'))return response({detail:'Проверьте путь'},400)
+  if(path.endsWith('remove_sor')){
+   await db.prepare('DELETE FROM lesson_sor_embeds WHERE relative_path=?').bind(relative_path).run()
+   return response({ok:true,relative_path})
+  }
+  if(!Array.isArray(catalog)||!catalog.some(g=>g.groups.some(q=>q.lessons.some(l=>l.file_path===relative_path))))return response({detail:'Урок не найден'},404)
+  const launch_id=typeof b.launch_id==='string'?b.launch_id.trim():'',title=typeof b.title==='string'?b.title.trim():''
+  if(!/^[a-zA-Z0-9_-]+$/.test(launch_id)||!relative_path.toLowerCase().endsWith('.html'))return response({detail:'Проверьте запуск'},400)
+  const exam_url='/generator/exam/'+launch_id
+  await db.prepare('INSERT INTO lesson_sor_embeds(relative_path,launch_id,exam_url,title) VALUES(?,?,?,?) ON CONFLICT(relative_path) DO UPDATE SET launch_id=excluded.launch_id,exam_url=excluded.exam_url,title=excluded.title,updated_at=CURRENT_TIMESTAMP').bind(relative_path,launch_id,exam_url,title).run()
+  return response({ok:true,relative_path,launch_id,exam_url,title})
+ }
+ const rosterOp=/^\/api\/users\/(provision|export|roster-template)$/.exec(path)
+ if(rosterOp)return roster(request,db,user,rosterOp[1])
  const admin=/^\/api\/users\/(\d+)(?:\/(name|class|password|role))?$/.exec(path)
  if(admin)return manage(request,db,user,Number(admin[1]),admin[2])
  if((request.method==='POST'&&['/api/login','/api/logout','/api/register'].includes(path))||

@@ -2,13 +2,13 @@ import {orderRandom,graphFor} from './shuffle.mjs'
 import {bank,descriptors} from './logic-bank.mjs'
 import {randomInt} from 'node:crypto'
 export const forVariant=(tasks,v)=>tasks.filter(t=>[String(v||'1'),'all','1,2'].includes(String(t.variant||'1')))
-export async function personalized(db,id,snapshot,create=false){
+export async function personalized(db,id,snapshot,create=false,preloaded){
  const tasks=JSON.parse(snapshot)
  for(const t of tasks)if(t.question_type==='adjacency_matrix')Object.assign(t,graphFor(id+':'+t.id))
  const pair=tasks.filter(t=>['truth_table','logic_circuit'].includes(t.question_type))
  if(!pair.length)return tasks
  const read=()=>db.prepare('SELECT tasks_json FROM logic_attempt_tasks WHERE attempt_id=?').bind(id).first()
- let row=await read()
+ let row=preloaded===undefined?await read():preloaded?{tasks_json:preloaded}:null
  if(!row&&create){
    const {results}=await db.prepare('SELECT task_id FROM student_answers WHERE attempt_id=? AND answer_json IS NOT NULL').bind(id).all()
    const started=results.some(r=>pair.some(t=>t.id===r.task_id))

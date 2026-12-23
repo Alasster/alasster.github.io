@@ -1,3 +1,4 @@
+import {sor9} from './sor9.mjs'
 import {randomUUID} from 'node:crypto'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const missing=()=>reply({detail:'Работа или задание не найдены'},404)
@@ -21,7 +22,7 @@ export function queries(db){
 export async function author(req,db,user,rooms){
  if(!user?.id)return reply({detail:'Требуется вход'},401)
  const {q,all,insert,update}=queries(db),u=new URL(req.url),p=u.searchParams,method=req.method
- const m=/^\/api\/(tests|tasks)(?:\/([^/]+)(?:\/(restore|permanent|duplicate|tasks|tasks\/reorder))?)?$/.exec(u.pathname)
+ const m=/^\/api\/(tests|tasks)(?:\/([^/]+)(?:\/(materials\/sor9-q2|restore|permanent|duplicate|tasks|tasks\/reorder))?)?$/.exec(u.pathname)
  if(!m)return missing()
  const [,group,key,sub]=m,owner=user.id,now=new Date().toISOString()
  const b=['POST','PUT'].includes(method)?await req.json().catch(()=>null):null
@@ -63,7 +64,10 @@ export async function author(req,db,user,rooms){
    await db.batch([update('tests',{is_archived:1,updated_at:now},'id=? AND teacher_id=?',id,owner)])
    return reply({archived:true})
   }
-  await db.batch([q('DELETE FROM launches WHERE test_id=? AND teacher_id=?',id,owner),q('DELETE FROM tests WHERE id=? AND teacher_id=?',id,owner)])
+  await db.batch([q('DELETE FROM audit_logs WHERE launch_id IN (SELECT id FROM launches WHERE test_id=? AND teacher_id=?)',id,owner),
+   q('DELETE FROM logic_attempt_tasks WHERE attempt_id IN (SELECT a.id FROM student_attempts a JOIN launches l ON a.launch_id=l.id WHERE l.test_id=? AND l.teacher_id=?)',id,owner),
+   q('DELETE FROM assessment_material_copies WHERE source_test_id=? OR target_test_id=?',id,id),q('DELETE FROM logic_material_versions WHERE test_id=?',id),
+   q('DELETE FROM launches WHERE test_id=? AND teacher_id=?',id,owner),q('DELETE FROM tests WHERE id=? AND teacher_id=?',id,owner)])
   return reply({deleted:true,permanent:true})
  }
  if(sub==='restore'&&method==='POST'){
@@ -72,6 +76,20 @@ export async function author(req,db,user,rooms){
  }
  let rows=await all('SELECT * FROM tasks WHERE test_id=? ORDER BY order_index,id',id)
  if(group==='tests'&&!sub&&method==='GET')return reply({...view(test),tasks:rows.map(decode)})
+ if(sub==='materials/sor9-q2'&&method==='POST'){
+  if(test.grade_level.split(' ')[0]!=='9'||test.exam_type!=='СОР')return reply({detail:'Банк предназначен для СОР 9 класса'},400)
+  const linked=await q('SELECT t.id FROM assessment_material_copies c JOIN tests t ON t.id=c.target_test_id WHERE (c.source_test_id=? OR c.target_test_id=?) AND t.teacher_id=?',id,id,owner).first()
+  if(linked)return reply({added:0,id:linked.id,quarter:test.quarter})
+  const uuid=randomUUID()
+  await db.batch([insert('tests',{...test,id:uuid,created_at:now,updated_at:now}),
+   q('DELETE FROM assessment_material_copies WHERE source_test_id=? AND NOT EXISTS(SELECT 1 FROM tests WHERE id=target_test_id)',id),
+   insert('assessment_material_copies',{source_test_id:id,target_test_id:uuid,created_at:now}),
+   ...sor9.map((t,i)=>insert('tasks',{id:randomUUID(),test_id:uuid,order_index:i+1,question_text:t.question_text,question_type:t.question_type,
+    options_json:JSON.stringify(t.options),max_score:t.max_score,descriptor:t.descriptor??null,check_method:t.check_method,tolerance:t.tolerance??0,
+    answer_key_json:JSON.stringify(t.answer_key),comment_explanation:t.comment_explanation??null,categories_json:JSON.stringify(t.categories),variant:'1',created_at:now})),
+   insert('logic_material_versions',{test_id:uuid,version:3})])
+  return reply({added:sor9.length,id:uuid,source_id:id,quarter:test.quarter})
+ }
  if(sub==='duplicate'&&method==='POST'){
   const uuid=randomUUID()
   await db.batch([insert('tests',{...test,id:uuid,title:test.title+' (Копия)',is_archived:0,created_at:now,updated_at:now}),

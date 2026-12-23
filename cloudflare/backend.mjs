@@ -1,3 +1,4 @@
+import {expireNext} from './finalize.mjs'
 import {teacherAuth,principal} from './teacher-auth.mjs'
 import {author} from './author.mjs'
 import {launches} from './launches.mjs'
@@ -9,6 +10,9 @@ import {teacher} from './teacher.mjs'
 import {localRooms} from './live.mjs'
 const rooms=localRooms()
 export default {
+ async scheduled(event,env){
+  if(env.LOCAL_FIXTURES==='yes')return expireNext(env.GENERATOR,rooms)
+ },
  async fetch(req,env){
   const u=new URL(req.url)
   if(env.LOCAL_FIXTURES!=='yes'||!['localhost','127.0.0.1'].includes(u.hostname))return new Response(null,{status:404})
