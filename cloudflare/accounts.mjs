@@ -1,3 +1,4 @@
+import {roomKey} from './password-room.mjs'
 import {derive} from './password.mjs'
 import {randomBytes,timingSafeEqual,createHash} from 'node:crypto'
 import {Buffer} from 'node:buffer'
@@ -8,17 +9,18 @@ const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'C
 const fail=(detail,status=400)=>reply({detail},status)
 const dup=()=>fail('Пользователь с таким email уже зарегистрирован',409)
 const digest=t=>createHash('sha256').update(t).digest('hex')
-export async function encode(p){
+const key=(service,password,salt)=>service?roomKey(service,password,salt):derive(password,salt)
+export async function encode(p,service){
  const salt=randomBytes(16)
- return salt.toString('hex')+':'+(await derive(p,salt)).toString('hex')
+ return salt.toString('hex')+':'+(await key(service,p,salt)).toString('hex')
 }
-async function valid(p,stored){
+async function valid(p,stored,service){
  const ok=typeof stored==='string'&&/^[a-f0-9]{32}:[a-f0-9]{64}$/i.test(stored)
  const [salt,expected]=ok?stored.split(':'):['00'.repeat(16),'00'.repeat(32)]
- const match=timingSafeEqual(await derive(p,Buffer.from(salt,'hex')),Buffer.from(expected,'hex'))
+ const match=timingSafeEqual(await key(service,p,Buffer.from(salt,'hex')),Buffer.from(expected,'hex'))
  return ok&&match
 }
-export async function accounts(request,db,user){
+export async function accounts(request,db,user,service){
  const url=new URL(request.url),path=url.pathname
  const query=(sql,...args)=>db.prepare(sql).bind(...args)
  const flags='; Path=/; HttpOnly; SameSite=Lax'+(url.protocol==='https:'?'; Secure':'')
@@ -41,7 +43,7 @@ export async function accounts(request,db,user){
    if(typeof b?.username!=='string'||typeof b?.password!=='string')return fail('Invalid input',422)
    const name=b.username.trim().toLowerCase()
    const row=await query(`SELECT ${fields},password_hash FROM users WHERE username=? OR (student_login=? AND role='user') ORDER BY username=? DESC LIMIT 1`,name,name,name).first()
-   if(!await valid(b.password,row?.password_hash))return fail('Неверное имя пользователя или пароль',401)
+   if(!await valid(b.password,row?.password_hash,service))return fail('Неверное имя пользователя или пароль',401)
    const {password_hash,...publicUser}=row
    const token=randomBytes(32).toString('base64url')
    await query("INSERT INTO sessions(token_hash,user_id,expires_at,last_seen) VALUES(?,?,unixepoch()+?,unixepoch())",digest(token),row.id,lifetime).run()
@@ -62,10 +64,10 @@ export async function accounts(request,db,user){
  try{
    if(register){
      // Existing admin roles come from the database. Public registration cannot grant privileges.
-     const created=await query("INSERT INTO users(username,display_name,first_name,last_name,password_hash,role) VALUES(?,?,?,?,?,'user') ON CONFLICT(username) DO NOTHING RETURNING id",...values,await encode(password)).first()
+     const created=await query("INSERT INTO users(username,display_name,first_name,last_name,password_hash,role) VALUES(?,?,?,?,?,'user') ON CONFLICT(username) DO NOTHING RETURNING id",...values,await encode(password,service)).first()
      return created?reply({ok:true}):dup()
    }
-   const hash=password?await encode(password):null
+   const hash=password?await encode(password,service):null
    const updated=await query(`UPDATE users SET username=?,display_name=?,first_name=?,last_name=?,class_name=?,password_hash=coalesce(?,password_hash) WHERE id=? RETURNING ${fields}`,...values,(b.class_name??'').trim(),hash,user.id).first()
    return updated?reply(updated):fail('Требуется авторизация',401)
  }catch(e){

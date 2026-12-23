@@ -51,7 +51,7 @@ async function read(file){
  }
  return rows
 }
-export async function roster(req,db,user,op){
+export async function roster(req,db,user,op,service){
  if(user?.role!=='superadmin')return bad('Нет прав',user?403:401)
  if(req.method!==(op==='roster-template'?'GET':'POST'))return bad('Method Not Allowed',405)
  const q=(s,...args)=>db.prepare(s).bind(...args)
@@ -68,7 +68,7 @@ export async function roster(req,db,user,op){
    const r=rows.find(x=>x.id===id),pw=issue.includes(id)?password():''
    if(pw){
     if(!r.imported||r.role!=='user'||!r.class_name)return conflict()
-    changes.push({id,old:r.password_hash,hash:await encode(pw),group:r.class_name,name:r.username})
+    changes.push({id,old:r.password_hash,hash:await encode(pw,service),group:r.class_name,name:r.username})
    }
    table.push([table.length,(r.last_name+' '+r.first_name).trim()||r.display_name,r.class_name,r.role==='user'&&r.student_login||r.username,pw])
   }
@@ -118,7 +118,7 @@ export async function roster(req,db,user,op){
   }
   const email='u'+randomBytes(5).toString('hex')+'@school.invalid',pw=password()
   table.push([n,last+' '+first,group,code||email,pw])
-  records.push([email,await encode(pw),first+' '+last,first,last,kind==='teacher'?'teacher':'user',group,code])
+  records.push([email,await encode(pw,service),first+' '+last,first,last,kind==='teacher'?'teacher':'user',group,code])
  }
  const output=download(table,'accounts','xlsx'),data=JSON.stringify(records)
  const [saved]=await db.batch([

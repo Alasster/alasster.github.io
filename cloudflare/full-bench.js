@@ -14,7 +14,7 @@ async function ui(withBackoff,retryDelay){
   const key=action+' '+resp.status+' '+(marked?'worker':'external')
   log[key]=(log[key]||0)+1
   if(!marked||!resp.ok){
-   const detail=marked?(await resp.json()).error:resp.headers.get('content-type')
+   const detail=marked?(await resp.json()).error:[resp.headers.get('content-type'),(await resp.text()).match(/<title>[^<]{0,115}|Error [0-9]{3,5}|Worker exceeded resource limits|CPU time limit exceeded/gi)?.join(' ')].join(' ')
    const retry=resp.headers.get('retry-after')
    if(resp.status===429)paused=Date.now()+Math.max(60000,Number(retry||0)*1000)
    throw Error([key,detail,retry,resp.headers.get('cf-mitigated')].join(' '))
@@ -57,6 +57,8 @@ async function ui(withBackoff,retryDelay){
  }
 }
 const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v4</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
+export const PasswordRoom=m_password_room.PasswordRoom
+export const LaunchRoom=m_rooms.LaunchRoom
 export default {async fetch(r,bindings){
  const db=bindings.LOADTEST,action=new URL(r.url).pathname.slice(1)
  if(!db||bindings.CABINET||bindings.GENERATOR)return send({error:'binding'},403)
@@ -71,7 +73,7 @@ export default {async fetch(r,bindings){
    await db.prepare(m_storage.schema).run()
    return send({ready:true})
   }
-  const env={LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,catalog:[],GENERATED_LESSONS:'yes'}
+  const env={PASSWORDS:bindings.PASSWORDS,ROOMS:bindings.ROOMS,LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,catalog:[],GENERATED_LESSONS:'yes'}
   const headers={}
   const call=async(path,data,method=data?'POST':'GET',binary=false)=>{
    stage=path.replace(/[a-f0-9-]{36}/g,'id')

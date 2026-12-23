@@ -54,11 +54,11 @@ function weekFor(user,slots,plans,visible,catalog){
    return {...s,lesson:lessons.get(plan?.path)??null}
  })
 }
-export async function cabinet(request,db,catalog,send){
+export async function cabinet(request,db,catalog,send,service){
  const path=new URL(request.url).pathname
  if(path==='/api/lesson-visibility-public'&&request.method==='GET')
    return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
- if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send)
+ if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send,service)
  const user=await session(request,db)
  if((path==='/api/my-lessons'&&request.method==='GET')||(path==='/api/lesson-visibility'&&request.method==='PATCH')||(['/api/teaching-plan','/api/teaching-plan/slot'].includes(path)&&request.method==='POST'))return plan(request,db,user,catalog,{week,assignments,visibility})
  if(request.method==='GET'&&path==='/api/lessons-catalog'){
@@ -92,11 +92,11 @@ export async function cabinet(request,db,catalog,send){
   return response({ok:true,relative_path,launch_id,exam_url,title})
  }
  const rosterOp=/^\/api\/users\/(provision|export|roster-template)$/.exec(path)
- if(rosterOp)return roster(request,db,user,rosterOp[1])
+ if(rosterOp)return roster(request,db,user,rosterOp[1],service)
  const admin=/^\/api\/users\/(\d+)(?:\/(name|class|password|role))?$/.exec(path)
- if(admin)return manage(request,db,user,Number(admin[1]),admin[2])
+ if(admin)return manage(request,db,user,Number(admin[1]),admin[2],service)
  if((request.method==='POST'&&['/api/login','/api/logout','/api/register'].includes(path))||
-   (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user)
+   (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user,service)
  const project=/^\/api\/python-studio(?:\/([^/]+)(?:\/(history)(?:\/([^/]+))?)?)?$/.exec(path)
  if(project)return studio(request,db,user,...project.slice(1))
  const draft=/^\/api\/python-progress\/(\d+)(?:\/([^/]+))?$/.exec(path)

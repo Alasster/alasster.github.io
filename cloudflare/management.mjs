@@ -3,7 +3,7 @@ import {randomInt,createHash} from 'node:crypto'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(detail='Проверьте данные',status=400)=>reply({detail},status)
 const hash=(email,code)=>createHash('sha256').update(email+':'+code).digest('hex')
-export async function recovery(req,db,send){
+export async function recovery(req,db,send,service){
  const path=new URL(req.url).pathname
  const b=await req.json().catch(()=>null)
  if(typeof b?.email!=='string')return fail()
@@ -38,14 +38,14 @@ export async function recovery(req,db,send){
  if(!verified||verified.code_hash!==digest)return fail('Код неверен или устарел')
  if(path==='/api/verify-reset-code')return reply({ok:true,message:'Код подтверждён'})
  if(typeof b.password!=='string'||[...b.password].length<8||b.password!==b.password_confirm)return fail()
- const password=await encode(b.password)
+ const password=await encode(b.password,service)
  const [result]=await db.batch([
   q(`UPDATE users SET password_hash=? WHERE username=? AND EXISTS(SELECT 1 FROM password_resets WHERE id=? AND email=? AND code_hash=? AND attempts_left>0 AND expires_at>unixepoch()) RETURNING id`,password,email,verified.id,email,digest),
   q('DELETE FROM sessions WHERE changes()=1 AND user_id=(SELECT id FROM users WHERE username=?)',email),
   q('DELETE FROM password_resets WHERE id=?',verified.id)])
  return result.results.length?reply({ok:true,message:'Пароль успешно изменён'}):fail('Код устарел')
 }
-export async function manage(req,db,user,id,action){
+export async function manage(req,db,user,id,action,service){
  if(user?.role!=='superadmin')return fail('Недостаточно прав',user?403:401)
  if(req.method!==(action==='password'?'POST':action?'PATCH':'DELETE'))return fail('Method Not Allowed',405)
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
@@ -68,7 +68,7 @@ export async function manage(req,db,user,id,action){
  }
  if(action==='password'){
   if(typeof b.new_password!=='string'||[...b.new_password].length<8||b.new_password!==b.new_password_confirm)return fail()
-  ops.push(q('UPDATE users SET password_hash=? WHERE id=? RETURNING id',await encode(b.new_password),id))
+  ops.push(q('UPDATE users SET password_hash=? WHERE id=? RETURNING id',await encode(b.new_password,service),id))
  }
  if(Object.keys(data).length)ops.push(q('UPDATE users SET '+Object.keys(data).map(k=>k+'=?')+' WHERE id=? RETURNING id',...Object.values(data),id))
  if(action==='password'||action==='role')ops.push(q('DELETE FROM sessions WHERE user_id=?',id))

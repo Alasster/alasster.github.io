@@ -19,3 +19,10 @@ for(const pw of ['fixture-Ә','длинный пароль'.repeat(7)]){
  assert.deepEqual(compatibleKey(pw,salt),pbkdf2Sync(pw,salt,310000,32,'sha256'))
 }
 console.log('Retry-After, challenge stop, retry budget and 310000-round password compatibility OK')
+import {PasswordRoom,roomKey} from './password-room.mjs'
+const instance=new PasswordRoom()
+const passwords={idFromName:id=>id,get:()=>instance}
+const salt=Buffer.alloc(16,9)
+assert.deepEqual(await roomKey(passwords,'example-123',salt),pbkdf2Sync('example-123',salt,310000,32,'sha256'))
+assert.equal((await instance.fetch(new Request('https://internal/derive'))).status,404)
+console.log('Private password binding matches native PBKDF2')

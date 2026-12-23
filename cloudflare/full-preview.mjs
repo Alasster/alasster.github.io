@@ -1608,7 +1608,31 @@ async function derive(password,salt){
 }
 
 return {compatibleKey,derive}})()
+const m_password_room=(()=>{
+const {Buffer}=lib_buffer
+const {compatibleKey}=m_password
+// Internal Durable Object binding only. No durable writes, logs, or public route.
+class PasswordRoom {
+ async fetch(req){
+  if(req.method!=='POST'||new URL(req.url).pathname!=='/derive')return new Response(null,{status:404})
+  const data=await req.json().catch(()=>null)
+  if(typeof data?.password!=='string'||data.password.length>4096||typeof data.salt!=='string'||!/^[0-9a-f]{32}$/.test(data.salt))return new Response(null,{status:400})
+  const key=compatibleKey(data.password,Buffer.from(data.salt,'hex'))
+  try{return new Response(key,{headers:{'Cache-Control':'no-store'}})}finally{key.fill(0)}
+ }
+}
+async function roomKey(namespace,password,salt){
+ const stub=namespace.get(namespace.idFromName('derive-'+salt.toString('hex').slice(0,2)))
+ const result=await stub.fetch(new Request('https://internal/derive',{method:'POST',body:JSON.stringify({password,salt:salt.toString('hex')})}))
+ if(!result.ok)throw Error('Password service unavailable')
+ const key=Buffer.from(await result.arrayBuffer())
+ if(key.length!==32)throw Error('Invalid password response')
+ return key
+}
+
+return {PasswordRoom,roomKey}})()
 const m_accounts=(()=>{
+const {roomKey}=m_password_room
 const {derive}=m_password
 const {randomBytes,timingSafeEqual,createHash}=lib_crypto
 const {Buffer}=lib_buffer
@@ -1619,17 +1643,18 @@ const reply=(data,status=200,headers={})=>Response.json(data,{status,headers:{'C
 const fail=(detail,status=400)=>reply({detail},status)
 const dup=()=>fail('Пользователь с таким email уже зарегистрирован',409)
 const digest=t=>createHash('sha256').update(t).digest('hex')
-async function encode(p){
+const key=(service,password,salt)=>service?roomKey(service,password,salt):derive(password,salt)
+async function encode(p,service){
  const salt=randomBytes(16)
- return salt.toString('hex')+':'+(await derive(p,salt)).toString('hex')
+ return salt.toString('hex')+':'+(await key(service,p,salt)).toString('hex')
 }
-async function valid(p,stored){
+async function valid(p,stored,service){
  const ok=typeof stored==='string'&&/^[a-f0-9]{32}:[a-f0-9]{64}$/i.test(stored)
  const [salt,expected]=ok?stored.split(':'):['00'.repeat(16),'00'.repeat(32)]
- const match=timingSafeEqual(await derive(p,Buffer.from(salt,'hex')),Buffer.from(expected,'hex'))
+ const match=timingSafeEqual(await key(service,p,Buffer.from(salt,'hex')),Buffer.from(expected,'hex'))
  return ok&&match
 }
-async function accounts(request,db,user){
+async function accounts(request,db,user,service){
  const url=new URL(request.url),path=url.pathname
  const query=(sql,...args)=>db.prepare(sql).bind(...args)
  const flags='; Path=/; HttpOnly; SameSite=Lax'+(url.protocol==='https:'?'; Secure':'')
@@ -1652,7 +1677,7 @@ async function accounts(request,db,user){
    if(typeof b?.username!=='string'||typeof b?.password!=='string')return fail('Invalid input',422)
    const name=b.username.trim().toLowerCase()
    const row=await query(`SELECT ${fields},password_hash FROM users WHERE username=? OR (student_login=? AND role='user') ORDER BY username=? DESC LIMIT 1`,name,name,name).first()
-   if(!await valid(b.password,row?.password_hash))return fail('Неверное имя пользователя или пароль',401)
+   if(!await valid(b.password,row?.password_hash,service))return fail('Неверное имя пользователя или пароль',401)
    const {password_hash,...publicUser}=row
    const token=randomBytes(32).toString('base64url')
    await query("INSERT INTO sessions(token_hash,user_id,expires_at,last_seen) VALUES(?,?,unixepoch()+?,unixepoch())",digest(token),row.id,lifetime).run()
@@ -1673,10 +1698,10 @@ async function accounts(request,db,user){
  try{
    if(register){
      // Existing admin roles come from the database. Public registration cannot grant privileges.
-     const created=await query("INSERT INTO users(username,display_name,first_name,last_name,password_hash,role) VALUES(?,?,?,?,?,'user') ON CONFLICT(username) DO NOTHING RETURNING id",...values,await encode(password)).first()
+     const created=await query("INSERT INTO users(username,display_name,first_name,last_name,password_hash,role) VALUES(?,?,?,?,?,'user') ON CONFLICT(username) DO NOTHING RETURNING id",...values,await encode(password,service)).first()
      return created?reply({ok:true}):dup()
    }
-   const hash=password?await encode(password):null
+   const hash=password?await encode(password,service):null
    const updated=await query(`UPDATE users SET username=?,display_name=?,first_name=?,last_name=?,class_name=?,password_hash=coalesce(?,password_hash) WHERE id=? RETURNING ${fields}`,...values,(b.class_name??'').trim(),hash,user.id).first()
    return updated?reply(updated):fail('Требуется авторизация',401)
  }catch(e){
@@ -1740,7 +1765,7 @@ async function read(file){
  }
  return rows
 }
-async function roster(req,db,user,op){
+async function roster(req,db,user,op,service){
  if(user?.role!=='superadmin')return bad('Нет прав',user?403:401)
  if(req.method!==(op==='roster-template'?'GET':'POST'))return bad('Method Not Allowed',405)
  const q=(s,...args)=>db.prepare(s).bind(...args)
@@ -1757,7 +1782,7 @@ async function roster(req,db,user,op){
    const r=rows.find(x=>x.id===id),pw=issue.includes(id)?password():''
    if(pw){
     if(!r.imported||r.role!=='user'||!r.class_name)return conflict()
-    changes.push({id,old:r.password_hash,hash:await encode(pw),group:r.class_name,name:r.username})
+    changes.push({id,old:r.password_hash,hash:await encode(pw,service),group:r.class_name,name:r.username})
    }
    table.push([table.length,(r.last_name+' '+r.first_name).trim()||r.display_name,r.class_name,r.role==='user'&&r.student_login||r.username,pw])
   }
@@ -1807,7 +1832,7 @@ async function roster(req,db,user,op){
   }
   const email='u'+randomBytes(5).toString('hex')+'@school.invalid',pw=password()
   table.push([n,last+' '+first,group,code||email,pw])
-  records.push([email,await encode(pw),first+' '+last,first,last,kind==='teacher'?'teacher':'user',group,code])
+  records.push([email,await encode(pw,service),first+' '+last,first,last,kind==='teacher'?'teacher':'user',group,code])
  }
  const output=download(table,'accounts','xlsx'),data=JSON.stringify(records)
  const [saved]=await db.batch([
@@ -1904,7 +1929,7 @@ const {randomInt,createHash}=lib_crypto
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(detail='Проверьте данные',status=400)=>reply({detail},status)
 const hash=(email,code)=>createHash('sha256').update(email+':'+code).digest('hex')
-async function recovery(req,db,send){
+async function recovery(req,db,send,service){
  const path=new URL(req.url).pathname
  const b=await req.json().catch(()=>null)
  if(typeof b?.email!=='string')return fail()
@@ -1939,14 +1964,14 @@ async function recovery(req,db,send){
  if(!verified||verified.code_hash!==digest)return fail('Код неверен или устарел')
  if(path==='/api/verify-reset-code')return reply({ok:true,message:'Код подтверждён'})
  if(typeof b.password!=='string'||[...b.password].length<8||b.password!==b.password_confirm)return fail()
- const password=await encode(b.password)
+ const password=await encode(b.password,service)
  const [result]=await db.batch([
   q(`UPDATE users SET password_hash=? WHERE username=? AND EXISTS(SELECT 1 FROM password_resets WHERE id=? AND email=? AND code_hash=? AND attempts_left>0 AND expires_at>unixepoch()) RETURNING id`,password,email,verified.id,email,digest),
   q('DELETE FROM sessions WHERE changes()=1 AND user_id=(SELECT id FROM users WHERE username=?)',email),
   q('DELETE FROM password_resets WHERE id=?',verified.id)])
  return result.results.length?reply({ok:true,message:'Пароль успешно изменён'}):fail('Код устарел')
 }
-async function manage(req,db,user,id,action){
+async function manage(req,db,user,id,action,service){
  if(user?.role!=='superadmin')return fail('Недостаточно прав',user?403:401)
  if(req.method!==(action==='password'?'POST':action?'PATCH':'DELETE'))return fail('Method Not Allowed',405)
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
@@ -1969,7 +1994,7 @@ async function manage(req,db,user,id,action){
  }
  if(action==='password'){
   if(typeof b.new_password!=='string'||[...b.new_password].length<8||b.new_password!==b.new_password_confirm)return fail()
-  ops.push(q('UPDATE users SET password_hash=? WHERE id=? RETURNING id',await encode(b.new_password),id))
+  ops.push(q('UPDATE users SET password_hash=? WHERE id=? RETURNING id',await encode(b.new_password,service),id))
  }
  if(Object.keys(data).length)ops.push(q('UPDATE users SET '+Object.keys(data).map(k=>k+'=?')+' WHERE id=? RETURNING id',...Object.values(data),id))
  if(action==='password'||action==='role')ops.push(q('DELETE FROM sessions WHERE user_id=?',id))
@@ -2200,11 +2225,11 @@ function weekFor(user,slots,plans,visible,catalog){
    return {...s,lesson:lessons.get(plan?.path)??null}
  })
 }
-async function cabinet(request,db,catalog,send){
+async function cabinet(request,db,catalog,send,service){
  const path=new URL(request.url).pathname
  if(path==='/api/lesson-visibility-public'&&request.method==='GET')
    return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
- if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send)
+ if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send,service)
  const user=await session(request,db)
  if((path==='/api/my-lessons'&&request.method==='GET')||(path==='/api/lesson-visibility'&&request.method==='PATCH')||(['/api/teaching-plan','/api/teaching-plan/slot'].includes(path)&&request.method==='POST'))return plan(request,db,user,catalog,{week,assignments,visibility})
  if(request.method==='GET'&&path==='/api/lessons-catalog'){
@@ -2238,11 +2263,11 @@ async function cabinet(request,db,catalog,send){
   return response({ok:true,relative_path,launch_id,exam_url,title})
  }
  const rosterOp=/^\/api\/users\/(provision|export|roster-template)$/.exec(path)
- if(rosterOp)return roster(request,db,user,rosterOp[1])
+ if(rosterOp)return roster(request,db,user,rosterOp[1],service)
  const admin=/^\/api\/users\/(\d+)(?:\/(name|class|password|role))?$/.exec(path)
- if(admin)return manage(request,db,user,Number(admin[1]),admin[2])
+ if(admin)return manage(request,db,user,Number(admin[1]),admin[2],service)
  if((request.method==='POST'&&['/api/login','/api/logout','/api/register'].includes(path))||
-   (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user)
+   (request.method==='GET'&&path==='/logout')||(request.method==='PATCH'&&path==='/api/me'))return accounts(request,db,user,service)
  const project=/^\/api\/python-studio(?:\/([^/]+)(?:\/(history)(?:\/([^/]+))?)?)?$/.exec(path)
  if(project)return studio(request,db,user,...project.slice(1))
  const draft=/^\/api\/python-progress\/(\d+)(?:\/([^/]+))?$/.exec(path)
@@ -2717,6 +2742,7 @@ async function teacher(req,db,principal,rooms){
 
 return {teacher}})()
 const m_backend=(()=>{
+
 const {content,lessonPage}=m_content
 const {ksp,processJob}=m_ksp
 const {backup}=m_backup
@@ -2769,7 +2795,7 @@ const entry={
    return handler(req,env.GENERATOR,await (env.authenticateTeacher?env.authenticateTeacher(req):principal(req,env.GENERATOR)),rooms)
   }
   if(u.pathname==='/api/health')return Response.json({ok:true})
-  return cabinet(req,env.CABINET,env.catalog,env.sendReset)
+  return cabinet(req,env.CABINET,env.catalog,env.sendReset,env.PASSWORDS)
  }
 }
 
@@ -2824,7 +2850,7 @@ async function ui(withBackoff,retryDelay){
   const key=action+' '+resp.status+' '+(marked?'worker':'external')
   log[key]=(log[key]||0)+1
   if(!marked||!resp.ok){
-   const detail=marked?(await resp.json()).error:resp.headers.get('content-type')
+   const detail=marked?(await resp.json()).error:[resp.headers.get('content-type'),(await resp.text()).match(/<title>[^<]{0,115}|Error [0-9]{3,5}|Worker exceeded resource limits|CPU time limit exceeded/gi)?.join(' ')].join(' ')
    const retry=resp.headers.get('retry-after')
    if(resp.status===429)paused=Date.now()+Math.max(60000,Number(retry||0)*1000)
    throw Error([key,detail,retry,resp.headers.get('cf-mitigated')].join(' '))
@@ -2867,6 +2893,8 @@ async function ui(withBackoff,retryDelay){
  }
 }
 const html='<button>schema</button><button>functional</button><button>cabinet</button><button>1</button><button>30</button><button>90</button><button>90 burst</button><pre>Ready v4</pre><script>('+ui.toString()+')('+m_retry.withBackoff.toString().replace('retryDelay(', '('+m_retry.retryDelay.toString()+')(')+','+m_retry.retryDelay.toString()+')</script>'
+export const PasswordRoom=m_password_room.PasswordRoom
+export const LaunchRoom=m_rooms.LaunchRoom
 export default {async fetch(r,bindings){
  const db=bindings.LOADTEST,action=new URL(r.url).pathname.slice(1)
  if(!db||bindings.CABINET||bindings.GENERATOR)return send({error:'binding'},403)
@@ -2881,7 +2909,7 @@ export default {async fetch(r,bindings){
    await db.prepare(m_storage.schema).run()
    return send({ready:true})
   }
-  const env={LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,catalog:[],GENERATED_LESSONS:'yes'}
+  const env={PASSWORDS:bindings.PASSWORDS,ROOMS:bindings.ROOMS,LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,catalog:[],GENERATED_LESSONS:'yes'}
   const headers={}
   const call=async(path,data,method=data?'POST':'GET',binary=false)=>{
    stage=path.replace(/[a-f0-9-]{36}/g,'id')

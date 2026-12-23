@@ -1,3 +1,4 @@
+export {PasswordRoom} from './password-room.mjs'
 import {content,lessonPage} from './content.mjs'
 import {ksp,processJob} from './ksp.mjs'
 import {backup} from './backup.mjs'
@@ -50,6 +51,6 @@ export default {
    return handler(req,env.GENERATOR,await (env.authenticateTeacher?env.authenticateTeacher(req):principal(req,env.GENERATOR)),rooms)
   }
   if(u.pathname==='/api/health')return Response.json({ok:true})
-  return cabinet(req,env.CABINET,env.catalog,env.sendReset)
+  return cabinet(req,env.CABINET,env.catalog,env.sendReset,env.PASSWORDS)
  }
 }
