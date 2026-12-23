@@ -1,5 +1,5 @@
 // Never deploy this preview. Use a dedicated blank D1 only.
-const html=`<button>1</button><button>30</button><button>60</button><button>90</button><pre id="log"></pre><script>
+const html=`<button>1</button><button>30</button><button>60</button><button>90</button><button>Recover</button><pre id="log"></pre><script>
 const log=document.querySelector('pre')
 async function post(path,token=""){
  const r=await fetch('/'+path,{method:'POST',headers:{'X-Fixture':'loadtest','X-Attempt-Token':token}})
@@ -10,6 +10,19 @@ for(const b of document.querySelectorAll('button'))b.onclick=async()=>{
  const buttons=document.querySelectorAll('button')
  buttons.forEach(x=>x.disabled=true)
  try{
+ if(b.textContent==='Recover'){
+  const before=await post('pending')
+  let restored=0
+  for(let i=0;i<Math.ceil(before.pending/3);i++){
+   log.textContent='Recovered '+restored
+   const r=await post('recover')
+   restored+=r.count
+   if(!r.count)break
+   await new Promise(resolve=>setTimeout(resolve,500))
+  }
+  log.textContent=JSON.stringify({before,restored,after:await post('pending')},null,2)
+  return
+ }
  const id=crypto.randomUUID(),n=+b.textContent
  log.textContent='setup'
  await post('setup')
@@ -39,6 +52,19 @@ export default {async fetch(r,env){
  if(path==='/setup'){
  await db.batch(setup.map(x=>db.prepare(x)))
  return Response.json(true)
+ }
+ if(path==='/recover'||path==='/pending'){
+  const where=` FROM student_attempts a JOIN student_answers b ON a.id=b.attempt_id AND b.task_id='a'
+    WHERE a.launch_id='L' AND a.student_name LIKE 'Demo %' AND b.answer_json='"PRIVATE"'`
+  if(path==='/pending')return Response.json(await db.prepare(`SELECT count(*) correct,sum(a.status='in_progress') pending,count(distinct a.confirmation_code) receipts,count(a.ip_address) ips`+where).first())
+  const {results}=await db.prepare('SELECT a.*'+where+" AND a.status='in_progress' LIMIT 3").all()
+  const launch=await db.prepare("SELECT snapshot_tasks_json FROM launches WHERE id='L' AND title='Test'").first()
+  if(!launch)throw Error('fixture missing')
+  for(const row of results){
+   const result=await mattempt.submit(db,{...row,...launch},row.attempt_token,{},new Date().toISOString(),Infinity,async()=>{},true)
+   if(!result.ok||(await result.json()).total_score!==1)throw Error('fixture recovery')
+  }
+  return Response.json({count:results.length})
  }
  const match=path.match(/^\/(join|start|save|submit|verify)\/([a-f0-9-]{36})(?:\/(\d{1,2}))?$/)
  if(!match)return new Response(null,{status:404})
