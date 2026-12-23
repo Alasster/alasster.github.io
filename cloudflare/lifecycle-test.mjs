@@ -75,3 +75,15 @@ assert.equal(copy.added,6)
 assert.equal((await call(material,'POST')).added,0)
 assert.equal((await call('tests/'+sor.id)).tasks.length,0)
 assert.equal((await call('tests/'+copy.id)).tasks.length,6)
+const py={question_type:'python_code',answer_key:{algorithm:'bubble'},max_score:4,question_text:'Sort'}
+const code='for i in range(len(a)-1):\n    pass'
+assert.deepEqual(await call('teacher/python/check','POST',{task:py,code}),{score:2,is_graded:true})
+const pyId=(await call(path+'/tasks','POST',py)).id
+const pyLaunch=await launch()
+await call(pyLaunch+'/status','PUT',{status:'active'})
+s.prepare("INSERT INTO student_attempts(id,launch_id,student_name,student_class,attempt_token,status,started_at,created_at) VALUES('PY',?,'Example','9','py-fixture','in_progress','2025-01-01T00:00:00Z','now')").run(pyLaunch.slice(9))
+const run=async(action,data)=>student(new Request('https://example.invalid/api/student/'+action,{method:'POST',headers:{'X-Attempt-Token':'py-fixture'},body:JSON.stringify(data)}),db)
+assert.equal((await run('python/run',{task_id:a.id,answer:code})).status,404)
+assert.equal((await run('python/run',{task_id:pyId,answer:code})).status,200)
+assert.equal((await (await run('submit',{answers:{[pyId]:{answer:code,version:1}}})).json()).total_score,2)
+assert.equal((await run('python/run',{task_id:pyId,answer:code})).status,403)

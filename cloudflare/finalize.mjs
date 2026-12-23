@@ -24,7 +24,7 @@ export async function finishSaved(db,launch,expired=false){
     let value
     try{value=JSON.parse(raw)}catch{value=raw}
     const method=launch.quarter===2&&['multi_choice','ordering'].includes(t.question_type)?'partial':t.check_method
-    const [points,graded]=t.question_type==='python_code'&&value?[0,false]:grade(t.question_type||'single_choice',value,t.answer_key,t.max_score??1,method,t.tolerance)
+    const [points,graded]=grade(t.question_type||'single_choice',value,t.answer_key,t.max_score??1,method,t.tolerance)
     scores.push([randomUUID(),a.id,t.id,points,+graded,receipt])
    }
   }

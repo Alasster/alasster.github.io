@@ -8,29 +8,32 @@ const tasks=(l,v)=>JSON.parse(l.snapshot_tasks_json||'[]').filter(t=>[v,'all','1
 // principal must come from server-side authentication.
 export async function teacher(req,db,principal,rooms){
  if(!principal?.id)return fail(401,'Требуется вход')
- const m=/^\/api\/launches\/([^/]+)\/(stream|students)(?:\/([^/]+)\/(action|results-visibility))?$/.exec(new URL(req.url).pathname)
+ const m=/^\/api\/launches\/([^/]+)\/(stream|students)(?:\/([^/]+)(?:\/(action|results-visibility))?)?$/.exec(new URL(req.url).pathname)
  if(!m||m[2]==='stream'&&m[3])return fail(404,'Not Found')
  const [,lid,route,id,op]=m
- if(req.method!==(op==='action'?'POST':op?'PUT':'GET'))return fail(405,'Method Not Allowed')
+ const removing=route==='students'&&id&&!op&&req.method==='DELETE'
+ if(id&&!op&&!removing)return fail(405,'Method Not Allowed')
+ if(!removing&&req.method!==(op==='action'?'POST':op?'PUT':'GET'))return fail(405,'Method Not Allowed')
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
  const launch=await q('SELECT * FROM launches WHERE id=? AND teacher_id=?',lid,principal.id).first()
  if(!launch)return fail(404,'Запуск не найден')
  const room=rooms(lid)
  if(route==='stream')return room.subscribe(null,{status:'connected'},req.signal)
- if(!op){
+ if(!op&&!removing){
   const rows=(await q(`SELECT s.*,count(CASE WHEN b.answer_json NOT IN ('""','null') THEN 1 END) answered_count,
    sum(coalesce(b.final_score,0)) total_score FROM student_attempts s LEFT JOIN student_answers b ON b.attempt_id=s.id
    WHERE s.launch_id=? AND s.status!='removed' AND coalesce(s.hidden_from_live,0)=0 GROUP BY s.id ORDER BY s.created_at DESC`,lid).all()).results
+  const online=room.onlineIds?await room.onlineIds():null
   return reply(rows.map(({attempt_token,device_token,ip_address,user_agent,...a})=>{
    const variant=String(a.variant||'1'),n=tasks(launch,variant).length
    return {...a,variant,task_count:n,total_score:cents(a.total_score||0),is_away:!!a.is_away,
-    is_online:room.online(a.id)||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=25000),
+    is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=25000),
     progress_pct:n?Math.round(a.answered_count*1000/n)/10:0,
     launch_publish_scores:launch.publish_scores,launch_publish_answers:launch.publish_answers,launch_publish_comments:launch.publish_comments,
     results_published:!!(a.publish_results_override??(launch.publish_scores||launch.publish_answers||launch.publish_comments))}
   }))
  }
- const body=await req.json().catch(()=>null)
+ const body=removing?{action:'remove'}:await req.json().catch(()=>null)
  if(!body)return fail(422,'Нет параметров')
  const a=await q('SELECT * FROM student_attempts WHERE id=? AND launch_id=?',id,lid).first()
  if(!a)return fail(404,'Попытка не найдена')
@@ -46,6 +49,15 @@ export async function teacher(req,db,principal,rooms){
  }
  const {action}=body,info={attempt_id:id,action},out={ok:true},now=new Date().toISOString()
  let change
+ if(removing&&['true','1'].includes(new URL(req.url).searchParams.get('permanent'))){
+  const result=await db.batch([q('DELETE FROM student_attempts'+where,id,lid,a.status,a.server_deadline,a.variant,a.attempt_token,lid,principal.id),
+   q("INSERT INTO audit_logs(id,launch_id,action,details_json,created_at) SELECT ?,?,'student_retake_allowed',?,? WHERE changes()=1",randomUUID(),lid,JSON.stringify({attempt_id:id,identity:[norm(a.student_name),norm(a.student_class)]}),now),
+   q('DELETE FROM logic_attempt_tasks WHERE attempt_id=? AND NOT EXISTS(SELECT 1 FROM student_attempts WHERE id=?)',id,id)])
+  if(!result[0].results.length)return fail(409,'Обновите данные')
+  await room.publish('student_removed',{attempt_id:id})
+  await room.disconnect(id)
+  return reply({ok:true})
+ }
  if(a.status==='removed'||a.hidden_from_live)return fail(409,'Попытка скрыта')
  switch(action){
  case 'admit':case 'block':case 'unblock':{
@@ -83,7 +95,8 @@ export async function teacher(req,db,principal,rooms){
  if(action==='remove')ops.push(audit('student_retake_allowed',{attempt_id:id,identity:[norm(a.student_name),norm(a.student_class)]}))
  const [result]=await db.batch(ops)
  if(!result.results.length)return fail(409,'Обновите данные')
- if(action!=='reset_session')await room.publish('student_action_applied',info)
- if(action==="reset_session"||action==="remove")room.disconnect(id)
+ if(removing)await room.publish('student_removed',{attempt_id:id})
+ else if(action!=='reset_session')await room.publish('student_action_applied',info)
+ if(action==="reset_session"||action==="remove")await room.disconnect(id)
  return reply(out)
 }

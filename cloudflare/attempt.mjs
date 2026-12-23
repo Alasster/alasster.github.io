@@ -94,9 +94,7 @@ export async function submit(db,a,token,body,iso,deadline,notify,closing=false){
   const raw=provided?JSON.stringify(wrapped?value.answer:value):prior?.answer_json??null
   const version=prior?prior.version+Number(provided):wrapped&&Number.isSafeInteger(value.version)?value.version:1
   const method=a.quarter===2&&['multi_choice','ordering'].includes(t.question_type)?'partial':t.check_method
-  // Preserve code for manual review until the full AST grader passes compatibility tests.
-  const [points,graded]=t.question_type==='python_code'&&raw&&raw!=='null'&&raw!=='""'?[0,false]:
-    grade(t.question_type||'single_choice',parse(raw),t.answer_key,t.max_score??1,method,t.tolerance)
+  const [points,graded]=grade(t.question_type||'single_choice',parse(raw),t.answer_key,t.max_score??1,method,t.tolerance)
   ops.push(q(`INSERT INTO student_answers(id,attempt_id,task_id,answer_json,version,auto_score,final_score,is_graded,updated_at)
     SELECT ?,id,?,?,?,?,?,?,? FROM student_attempts WHERE id=? AND confirmation_code=? AND submitted_at=?
     ON CONFLICT(attempt_id,task_id) DO UPDATE SET answer_json=excluded.answer_json,version=excluded.version,

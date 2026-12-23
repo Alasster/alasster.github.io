@@ -23,9 +23,6 @@ async def main():
                 skipped['outside_variant']+=1
                 continue
             kind=t['question_type']
-            if kind=='python_code':
-                skipped[kind]+=1
-                continue
             try: answer=json.loads(raw) if raw else None
             except ValueError:answer=raw
             method='partial' if row['quarter']==2 and kind in ('multi_choice','ordering') else t.get('check_method','exact')

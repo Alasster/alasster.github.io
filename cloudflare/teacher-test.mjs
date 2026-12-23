@@ -61,3 +61,7 @@ assert(!JSON.stringify(s.prepare('select * from audit_logs').all()).includes(res
 for(const r of readers)await r.cancel()
 assert.equal(rooms('L').peers.size,0)
 console.log('Teacher controls, token rotation, classroom SSE isolation and cleanup OK')
+const remove=async suffix=>teacher(new Request(url+'launches/L/students/late'+suffix,{method:'DELETE'}),db,{id:'T'},rooms)
+assert.equal((await remove('')).status,200)
+assert.equal((await remove('?permanent=true')).status,200)
+assert.equal(s.prepare("select count(*) n from student_attempts where id='late'").get().n,0)

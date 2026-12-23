@@ -51,8 +51,8 @@ export async function launches(req,db,user,rooms){
  const tasks=JSON.parse(l.snapshot_tasks_json),room=rooms(id)
  if(!op&&method==='GET')return reply({...info(l),tasks,server_urls:[u.origin]})
  if(!op&&method==='DELETE'){
-  await db.batch([q('DELETE FROM audit_logs WHERE launch_id=?',id),q('DELETE FROM launches WHERE teacher_id=? AND id=?',owner,id)])
-  room.close()
+  await db.batch([q('DELETE FROM logic_attempt_tasks WHERE attempt_id IN (SELECT id FROM student_attempts WHERE launch_id=?)',id),q('DELETE FROM audit_logs WHERE launch_id=?',id),q('DELETE FROM launches WHERE teacher_id=? AND id=?',owner,id)])
+  await room.close()
   return reply({deleted:true})
  }
  if(op==='settings'&&method==='PUT'){

@@ -1,3 +1,4 @@
+import {fragments} from './fragments.mjs'
 import {correctGates} from './circuit.mjs'
 const norm = x => String(x === true ? 'True' : x === false ? 'False' : x === null ? 'None' : x).replace(/[\p{White_Space}\x1c-\x1f]+/gu,' ').replace(/^ | $/g,'')
 const lower = x => norm(x).toLowerCase()
@@ -27,6 +28,10 @@ export function grade(type,a,k,max,method='exact',tol=0) {
   if(a==null||a==='') return result(false)
   const strict=method==='all_or_nothing'
   switch(type) {
+    case 'python_code':{
+      const [points,graded]=fragments(a,k)
+      return [cents(Math.min(points,max)),graded]
+    }
     case 'logic_circuit': return [cents(max*correctGates(a,k)/4),true]
     case 'truth_table': {
       if(!k || typeof k!=='object' || Array.isArray(k) || !Object.keys(k).length ||

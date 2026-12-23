@@ -10,7 +10,7 @@ const randomBytes=n=>({toString:format=>{
 const unsupported=()=>{throw Error('Outside fixed benchmark')}
 const randomInt=unsupported,createHash=unsupported,mshuffle={orderRandom:unsupported,graphFor:unsupported}
 """
-for name in ['logic-bank','circuit','grade','tasks','attempt','join','student']:
+for name in ['logic-bank','circuit','python-defaults','fragments','grade','tasks','attempt','join','student']:
  s=(p/(name+'.mjs')).read_text()
  names=re.findall(r'^export (?:async )?(?:function|const) (\w+)',s,re.M)
  s=re.sub(r"^import (.*?) from '(.*?)'$",lambda m:'' if m[2].startswith('node:') else 'const '+m[1]+'=m'+m[2][2:-4].replace('-',''),s,flags=re.M)
