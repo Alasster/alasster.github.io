@@ -1,3 +1,4 @@
+import {attemptView,results,submit} from './attempt.mjs'
 import {join} from './join.mjs'
 // Private staging handlers. The legacy content hash is only a change detector.
 import {createHash,randomUUID} from 'node:crypto'
@@ -31,17 +32,20 @@ export async function student(request,db,notify=async()=>{}){
  if(launch&&request.method==='GET')return check(db,launch[1])
  const entry=/^\/api\/student\/join\/([^/]+)$/.exec(url.pathname)
  if(entry&&request.method==='POST')return join(request,db,entry[1],notify)
- const action=/^\/api\/student\/(save|batch_save|heartbeat|tab-event|start|change-variant)$/.exec(url.pathname)?.[1]
+ const action=/^\/api\/student\/(save|batch_save|heartbeat|tab-event|start|change-variant|attempt|submit|results)$/.exec(url.pathname)?.[1]
  if(!action)return fail(404,'Not Found')
- if(request.method!=='POST')return fail(405,'Method Not Allowed')
+ if(request.method!==(['attempt','results'].includes(action)?'GET':'POST'))return fail(405,'Method Not Allowed')
  const token=request.headers.get('X-Attempt-Token')||request.headers.get('Cookie')?.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)?.[1]||url.searchParams.get('token')
  if(!token)return fail(401,'Сессия ученика не найдена. Пожалуйста, войдите в работу снова.')
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
- const a=await q(`SELECT s.id,s.student_name,s.launch_id,s.variant,s.status,s.server_deadline,s.extra_time_minutes,l.status AS launch_status,
- l.duration_minutes,l.bg_color_v1,l.bg_color_v2,l.snapshot_tasks_json FROM student_attempts s JOIN launches l ON l.id=s.launch_id
+ const a=await q(`SELECT s.id,s.student_name,s.student_class,s.started_at,s.submitted_at,s.confirmation_code,s.publish_results_override,s.launch_id,s.variant,s.status,s.server_deadline,s.extra_time_minutes,l.status AS launch_status,
+ l.duration_minutes,l.allow_back_nav,l.show_all_at_once,l.publish_scores,l.publish_answers,l.publish_comments,l.shuffle_options,l.shuffle_questions,(SELECT quarter FROM tests WHERE id=l.test_id) AS quarter,l.bg_color_v1,l.bg_color_v2,l.snapshot_tasks_json FROM student_attempts s JOIN launches l ON l.id=s.launch_id
  WHERE s.attempt_token=? AND s.status!='removed'`,token).first()
  if(!a)return fail(401,'Сессия недействительна')
  const now=Date.now(),iso=new Date(now).toISOString().replace('Z','000+00:00'),deadline=instant(a.server_deadline)
+ if(action==='attempt')return attemptView(db,a,iso)
+ if(action==='results')return results(db,a)
+ if(action==='submit')return submit(db,a,token,await request.json().catch(()=>null),iso,deadline,notify)
  if(action==='start'){
   if(a.status==='in_progress')return reply({ok:true,status:'in_progress'})
   if(!['approved','in_waiting'].includes(a.status))return fail(403,'Вы пока не можете начать работу. Дождитесь разрешения учителя.')
