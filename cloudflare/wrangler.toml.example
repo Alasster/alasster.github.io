@@ -1,0 +1,12 @@
+name = "alasster-staging"
+main = "worker.mjs"
+workers_dev = false
+preview_urls = false
+[[d1_databases]]
+binding = "CABINET"
+database_name = "alasster-cabinet-staging"
+database_id = "REPLACE_CABINET_ID"
+[[d1_databases]]
+binding = "GENERATOR"
+database_name = "alasster-generator-staging"
+database_id = "REPLACE_GENERATOR_ID"
