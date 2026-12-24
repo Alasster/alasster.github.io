@@ -1,3 +1,4 @@
+from ksp_ui import ksp_client
 from pathlib import Path
 import sys,re,base64,json,gzip
 root=Path(__file__).resolve().parent
@@ -10,6 +11,7 @@ html=re.sub(r'<link [^>]*href="https://[^>]+>','',html)
 assets={}
 for path in re.findall(r'(?:src|href)="(/[^"?]+\.(?:css|js))',html):
     data=get(path[1:])
+    if path=='/static/ksp.js':data=ksp_client(data)
     if path=='/static/test-generator.js':
         marker=b'document.addEventListener("DOMContentLoaded", async () => {'
         assert data.count(marker)==1

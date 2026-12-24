@@ -30,7 +30,7 @@ function html(plan){
  row(columns)+plan.stages.map(s=>row(stage.map(k=>s[k]))).join('')+'</table></body></html>'
 }
 export function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,lesson},http=fetch){
- if(!GEMINI_API_KEY||!/^[-.\w]+$/.test(GEMINI_MODEL||'')||!/^[-\w]+$/.test(folder||'')||!accessToken||!lesson)return
+ if(!GEMINI_API_KEY||!/^[-.\w]+$/.test(GEMINI_MODEL||'')||!lesson)return
  const count=t=>t==='СОЧ'?3:t==='СОР'?4:5
  return {
   async generate(key){
@@ -48,7 +48,7 @@ export function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,les
    return valid(p.header,header)&&Array.isArray(p.stages)&&p.stages.length===count(p.type)&&p.stages.every(s=>valid(s,stage))&&validateAssessment(p)&&
     !/(?:^|[^а-яё])(?:ООП|ЗПР)(?![а-яё])|особым[и]? образовательн/i.test(JSON.stringify(p))
   },
-  async save(plan,id){
+  save:!/^[-\w]+$/.test(folder||'')||typeof accessToken!=='function'?undefined:async(plan,id)=>{
    const token=await accessToken()
    if(!token)throw Error('Missing Drive authorization')
    const boundary='ksp_'+crypto.randomUUID()
