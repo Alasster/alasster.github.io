@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>11. Списки</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 11</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+<div class="snake-mascot">📋</div>
+<div class="lesson-num">Модуль 1</div>
+<h1 class="lesson-title"><span>Списки</span> (Lists)</h1>
+<p class="lesson-desc">Представь, что тебе нужно записать имена 100 друзей. Вместо 100 переменных лучше использовать одну — <b>список</b>. Это как длинный стеллаж с пронумерованными полками.</p>
+</div>
+
+<!-- SECTION 1 -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div class="section-icon blue"><i class="pb-icon" data-flaticon="magic-wand"></i></div>
+      <div class="section-meta">
+        <div class="section-title">Создание списка</div>
+      </div>
+    </div>
+    <div class="card highlight">
+      <p>Список создается с помощью квадратных скобок <span class="ic">[ ]</span>. Элементы перечисляются через запятую.</p>
+      <p>В списке могут лежать числа, строки и даже другие списки.</p>
+    </div>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">Python</span></div>
+      <pre id="code1">numbers = [<span class="cn">10</span>, <span class="cn">20</span>, <span class="cn">30</span>, <span class="cn">40</span>]
+fruits = [<span class="cs">"яблоко"</span>, <span class="cs">"банан"</span>, <span class="cs">"вишня"</span>]
+empty = [] <span class="cc"># Пустой список</span></pre>
+</div>
+</div>
+
+<div class="section-divider"></div>
+
+  <!-- SECTION 2 -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div class="section-icon orange"><i class="pb-icon" data-flaticon="target"></i></div>
+      <div class="section-meta">
+        <div class="section-title">Доступ к элементам</div>
+      </div>
+    </div>
+    <div class="card">
+      <p>У каждого элемента есть свой номер — <strong>индекс</strong>. В программировании отсчет всегда начинается с <strong>0</strong>.</p>
+      <p>Чтобы достать элемент, напиши имя списка и индекс в квадратных скобках.</p>
+    </div>
+    <div class="code-block">
+      <div class="code-block-header"><span class="code-block-lang">Python</span></div>
+      <pre id="code2">names = [<span class="cs">"Аня"</span>, <span class="cs">"Боря"</span>, <span class="cs">"Вера"</span>, <span class="cs">"Глеб"</span>]
+<span class="cf">print</span>(names[<span class="cn">0</span>])    <span class="cc"># Аня (первый элемент, индекс 0)</span>
+<span class="cf">print</span>(names[-<span class="cn">1</span>])   <span class="cc"># Глеб (последний элемент, индекс -1)</span>
+
+<span class="cc"># Срез списка: список[старт:стоп] (стоп не включается!)</span>
+numbers = [<span class="cn">10</span>, <span class="cn">20</span>, <span class="cn">30</span>, <span class="cn">40</span>, <span class="cn">50</span>]
+<span class="cf">print</span>(numbers[<span class="cn">1</span>:<span class="cn">4</span>]) <span class="cc"># [20, 30, 40] (элементы с индекса 1 по 3)</span>
+<span class="cf">print</span>(numbers[::-<span class="cn">1</span>]) <span class="cc"># [50, 40, 30, 20, 10] (список наоборот)</span></pre>
+</div>
+<div class="quiz-card">
+<div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Какой индекс у второго элемента в списке?</div>
+<div class="quiz-opts">
+<button class="quiz-opt" onclick="quiz(this,'wrong','q1')">2</button>
+<button class="quiz-opt" onclick="quiz(this,'correct','q1')">1 (потому что первый — это 0)</button>
+<button class="quiz-opt" onclick="quiz(this,'wrong','q1')">0</button>
+</div>
+<div class="quiz-feedback" id="q1-feedback"></div>
+</div>
+</div>
+
+<div class="section-divider"></div>
+
+  <!-- SECTION 3 -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div class="section-icon green"><i class="pb-icon" data-flaticon="edit"></i></div>
+      <div class="section-meta">
+        <div class="section-title">Изменение элементов</div>
+      </div>
+    </div>
+    <div class="card">
+      <p>Списки в Python — <strong>изменяемые</strong>. Можно легко заменить любое значение на новое, обратившись к нему по индексу.</p>
+    </div>
+    <div class="code-block">
+      <pre id="code3">cars = [<span class="cs">"BMW"</span>, <span class="cs">"Lada"</span>, <span class="cs">"Tesla"</span>]
+cars[<span class="cn">1</span>] = <span class="cs">"Audi"</span> <span class="cc"># Заменяем Lada на Audi</span>
+<span class="cf">print</span>(cars) <span class="cc"># ['BMW', 'Audi', 'Tesla']</span></pre>
+</div>
+</div>
+
+<div class="section-divider"></div>
+
+  <!-- SECTION 4 -->
+  <div class="section" id="s4">
+    <div class="section-header">
+      <div class="section-icon red"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+      <div class="section-meta">
+        <div class="section-title">Длина списка len()</div>
+      </div>
+    </div>
+    <div class="card highlight">
+      <p>Функция <span class="ic">len()</span> (от англ. length — длина) показывает, сколько элементов в списке.</p>
+    </div>
+    <div class="code-block">
+      <pre id="code4">bag = [<span class="cs">"ключи"</span>, <span class="cs">"телефон"</span>, <span class="cs">"кошелек"</span>]
+count = <span class="bi">len</span>(bag)
+<span class="cf">print</span>(<span class="cs">"Предметов в сумке:"</span>, count) <span class="cc"># Выведет 3</span></pre>
+</div>
+<div class="quiz-card" style="margin-bottom:16px">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что вернёт обращение по индексу names[-1]?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">Ошибку IndexError</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q2')">Самый последний элемент списка</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">Первый элемент списка</button>
+      </div>
+      <div class="quiz-feedback" id="q2-feedback"></div>
+    </div>
+    <button class="try-card" onclick="loadLogicExample()">
+<span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+<div>
+<div class="try-text-title">Загрузить пример со списками</div>
+<div style="font-size: 12px; opacity: 0.8">Посмотри, как меняются элементы в реальном времени →</div>
+</div>
+</button>
+</div>
+
+<!-- SECTION: LISTS PRACTICE -->
+      <div class="section" id="lists-practice">
+        <div class="section-header">
+          <div class="section-icon blue"><i class="pb-icon" data-flaticon="book-alt"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Списки</div>
+            <div class="section-title">Задания: работа с коллекциями</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Список — это упорядоченный набор данных. Ты можешь добавлять, удалять и менять элементы внутри него. Попробуй сам!</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Создание списка:</strong> Создай список <span class="ic">my_data</span>, в котором первым элементом будет строка, вторым — целое число, а третьим — дробное. Выведи весь список на экран.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Первый и последний по индексу:</strong> Дан список <span class="ic">cities = ["Алматы", "Астана", "Шымкент", "Актобе"]</span>. Выведи его первый элемент (<span class="ic">cities[0]</span>) и последний элемент (<span class="ic">cities[-1]</span>) в f-строке.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Длина списка len():</strong> Создай список <span class="ic">bag = ["тетрадь", "ручка", "пенал", "учебник"]</span> и выведи количество предметов в нём с помощью функции <span class="ic">len(bag)</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Замена элемента по индексу:</strong> Дан список <span class="ic">cars = ["BMW", "Lada", "Tesla"]</span>. Замени второй элемент (<span class="ic">cars[1]</span>) на марку, введённую пользователем через <span class="ic">input()</span>, и выведи обновлённый список.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Срезы списка:</strong> Дан список <span class="ic">numbers = [10, 20, 30, 40, 50]</span>. Используя срез <span class="ic">numbers[1:4]</span>, выведи только три средних элемента: <span class="ic">[20, 30, 40]</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Разворот списка срезом:</strong> Дан список <span class="ic">alphabet = ["a", "b", "c", "d", "e"]</span>. Выведи его элементы в обратном порядке с помощью среза <span class="ic">alphabet[::-1]</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Проверка наличия (in + if):</strong> Дан список <span class="ic">fruits = ["яблоко", "банан", "груша", "манго"]</span>. Попроси пользователя ввести фрукт и с помощью <span class="ic">if item in fruits:</span> выведи <span class="ic">"Есть в списке"</span> или <span class="ic">"Нет в списке"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Сумма элементов через цикл for:</strong> Дан список цен <span class="ic">prices = [450, 1200, 300, 850, 200]</span>. Пройди по нему циклом <span class="ic">for</span>, посчитай общую сумму в переменную <span class="ic">total</span> и выведи её.
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Отбор чётных из списка:</strong> Дан список чисел <span class="ic">nums = [4, 7, 12, 19, 24, 31, 40]</span>. Используя цикл <span class="ic">for</span> и условие <span class="ic">if</span>, выведи только чётные элементы списка в одну строку через <span class="ic">end=" "</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Вложенный список и обновление по индексу:</strong> Дан список оценок <span class="ic">scores = [45, 82, 39, 90, 50]</span>. Пройди по индексам <span class="ic">for i in range(len(scores)):</span> и каждую оценку меньше <span class="ic">50</span> замени на <span class="ic">50</span>. Выведи итоговый список.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>

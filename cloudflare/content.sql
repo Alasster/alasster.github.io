@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS generated_lessons (
+ path TEXT PRIMARY KEY, teacher_id TEXT NOT NULL, launch_id TEXT NOT NULL,
+ title TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (launch_id) REFERENCES launches(id) ON DELETE CASCADE
+);

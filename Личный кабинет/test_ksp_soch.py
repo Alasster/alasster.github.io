@@ -27,8 +27,8 @@ def soch_plan():
     data = plan(False)
     data['stages'] = data['stages'][:3]
     data['stages'][1].update(
-        teacher_actions='Открывает доступ к заданиям СОЧ на сайте www.alasster.site, наблюдает за самостоятельностью.',
-        student_actions='Учащиеся самостоятельно выполняют задания СОЧ на сайте www.alasster.site, проверяют и отправляют работу.',
+        teacher_actions='Открывает доступ к заданиям СОЧ на сайте alasster.github.io, наблюдает за самостоятельностью.',
+        student_actions='Учащиеся самостоятельно выполняют задания СОЧ на сайте alasster.github.io, проверяют и отправляют работу.',
         assessment='')
     return normalize_soch_stages(data, soch_source())
 
@@ -62,7 +62,7 @@ class SochTests(unittest.TestCase):
         good = soch_plan()
         validate_soch_stages(good)
         self.assertIn('Суммативное оценивание за четверть', good['stages'][1]['assessment'])
-        self.assertIn('alasster.site', good['stages'][1]['assessment'])
+        self.assertIn('alasster.github.io', good['stages'][1]['assessment'])
         self.assertNotIn('утверждённые', good['stages'][1]['assessment'].lower())
         self.assertEqual(normalize_soch_stages(copy.deepcopy(good), soch_source()), good)
         for bad in (plan(), plan(False)):
@@ -113,7 +113,7 @@ class SochTests(unittest.TestCase):
             assessment = rows[3]
             self.assertIn('выполняют задания СОЧ', assessment.cells[2].text)
             self.assertIn('Суммативное оценивание за четверть', assessment.cells[3].text)
-            self.assertIn('alasster.site', assessment.cells[4].text)
+            self.assertIn('alasster.github.io', assessment.cells[4].text)
             self.assertNotIn('Утверждённые', assessment.cells[4].text)
             self.assertNotIn('бланки ответов', assessment.cells[4].text)
             self.assertFalse(assessment.cells[2]._tc.xpath('.//*[local-name()="pic"]'))

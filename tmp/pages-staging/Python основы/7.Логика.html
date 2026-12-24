@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>7. Логика</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 7</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+    <div class="snake-mascot">⚖️</div>
+    <div class="lesson-num">Модуль 1</div>
+    <h1 class="lesson-title"><span>Логические выражения</span></h1>
+    <p class="lesson-desc">Программы постоянно принимают решения. Для этого они сравнивают данные и используют логику, чтобы понять: истинно утверждение или ложно.</p>
+  </div>
+
+  <!-- SECTION 1 -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div class="section-icon blue"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 1</div>
+        <div class="section-title">Операторы сравнения (&gt; &lt; == !=)</div>
+      </div>
+    </div>
+
+    <div class="card highlight">
+      <p>Когда мы сравниваем два значения, Python возвращает специальный тип данных: <strong>bool</strong> (булевский). Он может принимать всего два значения: <span class="ic-green">True</span> (Истина) или <span class="ic-orange">False</span> (Ложь).</p>
+      <p><strong>Важно:</strong> для проверки равенства используются два знака равно <span class="ic">= =</span>, так как один знак <span class="ic">=</span> уже занят созданием переменных.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code1')">Копировать</button>
+      </div>
+      <pre id="code1"><span class="cf">print</span>(<span class="cn">10</span> > <span class="cn">5</span>)   <span class="cc"># True</span>
+<span class="cf">print</span>(<span class="cn">10</span> == <span class="cn">10</span>) <span class="cc"># True</span>
+<span class="cf">print</span>(<span class="cn">7</span> != <span class="cn">7</span>)   <span class="cc"># False (не равно)</span>
+<span class="cf">print</span>(<span class="cn">5</span> &lt;= <span class="cn">3</span>)   <span class="cc"># False (меньше или равно)</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что выведет код print(15 != 10)?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'correct','q1')">True</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">False</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Ошибка синтаксиса</button>
+      </div>
+      <div class="quiz-feedback" id="q1-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 2 -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div class="section-icon orange"><i class="pb-icon" data-flaticon="puzzle"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 2</div>
+        <div class="section-title">Логические операторы (and, or, not)</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p>Логические связки позволяют объединять несколько условий в одно сложное:</p>
+      <p>• <span class="ic">and</span> (И) — истинно, только если <strong>оба</strong> условия верны.</p>
+      <p>• <span class="ic">or</span> (ИЛИ) — истинно, если верен <strong>хотя бы один</strong> из вариантов.</p>
+      <p>• <span class="ic">not</span> (НЕ) — <strong>переворачивает</strong> результат (True превращает в False и наоборот).</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code2')">Копировать</button>
+      </div>
+      <pre id="code2"><span class="cf">print</span>(<span class="cn">10</span> &gt; <span class="cn">5</span> <span class="cf">and</span> <span class="cn">3</span> &lt; <span class="cn">1</span>) <span class="cc"># False (одно условие неверно)</span>
+<span class="cf">print</span>(<span class="cn">10</span> &gt; <span class="cn">5</span> <span class="cf">or</span> <span class="cn">3</span> &lt; <span class="cn">1</span>)  <span class="cc"># True (одного верного достаточно)</span>
+<span class="cf">print</span>(<span class="cf">not</span> (<span class="cn">10</span> == <span class="cn">10</span>))   <span class="cc"># False (инвертировали True)</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Какой результат даст выражение: True or False?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'correct','q2')">True</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">False</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">None</button>
+      </div>
+      <div class="quiz-feedback" id="q2-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 3 -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div class="section-icon green"><i class="pb-icon" data-flaticon="sitemap"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 3</div>
+        <div class="section-title">Приоритет и проверка условий</div>
+      </div>
+    </div>
+
+    <div class="card highlight-green">
+      <p>У логики тоже есть порядок действий. Сначала выполняется <strong>сравнение</strong>, потом <span class="ic">not</span>, затем <span class="ic">and</span>, и в самом конце <span class="ic">or</span>.</p>
+      <p>В Python можно писать "красивые" двойные сравнения, например: <span class="ic">10 &lt; x &lt; 20</span>.</p>
+    </div>
+
+    <button class="try-card" onclick="loadLogicExample()">
+      <span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+      <div>
+        <div class="try-text-title">Загрузить пример</div>
+        <div class="try-text-sub">Нажми, чтобы добавить код в компилятор →</div>
+      </div>
+      <span class="try-arrow">→</span>
+    </button>
+
+    <div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что выполнится первым в выражении без скобок: "and" или "or"?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">or</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q3')">and</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">Они имеют равный приоритет</button>
+      </div>
+      <div class="quiz-feedback" id="q3-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+ <!-- SECTION: LOGIC PRACTICE -->
+      <div class="section" id="logic-practice">
+        <div class="section-header">
+          <div class="section-icon orange"><i class="pb-icon" data-flaticon="scale"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Логика</div>
+            <div class="section-title">Задания: сравнения и условия</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Логика — это фундамент программирования. Научись комбинировать <span class="ic">and</span>, <span class="ic">or</span> и <span class="ic">not</span>, чтобы строить сложные проверки.</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Проверка равенства:</strong> Создай переменные <span class="ic">a = 15</span> и <span class="ic">b = 15</span>. Выведи результаты их сравнения <span class="ic">a == b</span> и <span class="ic">a != b</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Сравнение разных типов:</strong> Выведи на экран результат сравнения числа <span class="ic">5</span> и строки <span class="ic">"5"</span> через <span class="ic">5 == "5"</span>. Объясни результат в комментарии.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Проверка возраста:</strong> Спроси возраст через <span class="ic">age = int(input())</span>. Сохрани результат проверки <span class="ic">age &gt;= 18</span> в переменную <span class="ic">is_adult</span> и выведи её в f-строке.
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Отрицание not:</strong> Создай переменную <span class="ic">is_raining = False</span>. Выведи противоположное ей значение с помощью оператора <span class="ic">not</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Проверка чётности через %:</strong> Спроси целое число <span class="ic">n = int(input())</span>. Выведи <span class="ic">True</span>, если оно чётное (<span class="ic">n % 2 == 0</span>), и <span class="ic">False</span>, если нечётное.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Одновременное условие (and):</strong> Пользователь вводит число <span class="ic">x = int(input())</span>. Выведи <span class="ic">True</span>, если число одновременно положительное (<span class="ic">x &gt; 0</span>) и чётное (<span class="ic">x % 2 == 0</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Хотя бы одно условие (or):</strong> Создай булевы переменные <span class="ic">is_weekend = False</span> и <span class="ic">is_holiday = True</span>. Напиши выражение с <span class="ic">or</span>, которое даёт <span class="ic">True</span>, если можно отдохнуть.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Попадание в диапазон:</strong> Пользователь вводит число <span class="ic">n = int(input())</span>. Проверь с помощью двойного неравенства <span class="ic">10 &lt;= n &lt;= 20</span>, входит ли оно в отрезок от 10 до 20 включительно.
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Двузначное и кратное 5:</strong> Пользователь вводит число <span class="ic">n = int(input())</span>. Выведи <span class="ic">True</span>, если число двузначное (<span class="ic">10 &lt;= n &lt;= 99</span>) и делится на <span class="ic">5</span> без остатка (<span class="ic">n % 5 == 0</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Формула високосного года:</strong> Пользователь вводит год <span class="ic">year = int(input())</span>. Выведи <span class="ic">True</span>, если год високосный: делится на 4 и не делится на 100, либо делится на 400 (<span class="ic">(year % 4 == 0 and year % 100 != 0) or year % 400 == 0</span>).
+            </div>
+          </li>
+        </ul>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>

@@ -66,7 +66,7 @@ async def database_operation_failed(request: Request, exc: sqlite3.OperationalEr
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=(["https://alasster.site", "https://www.alasster.site", "https://alasster.github.io"]
+    allow_origins=(["https://alasster.github.io", "https://alasster.github.io", "https://alasster.github.io"]
                    + ([os.environ["RENDER_EXTERNAL_URL"].rstrip("/")] if os.environ.get("RENDER_EXTERNAL_URL") else [])
                    + [v.strip() for v in os.environ.get("ALASSTER_EXTRA_ORIGINS", "").split(",") if v.strip()])
                   if os.environ.get("RENDER") else ["*"],

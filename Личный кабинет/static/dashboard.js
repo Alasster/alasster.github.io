@@ -130,7 +130,7 @@ const sectionHeadings = {
 
   tests: ['ТЕСТЫ И ЗАДАНИЯ', 'Генератор СОР и СОЧ'],
 
-  schedule: ['ALASSTER.SITE · КАБИНЕТ', 'Расписание'],
+  schedule: ['ALASSTER · КАБИНЕТ', 'Расписание'],
 
   safety: ['БЕЗОПАСНОСТЬ', 'Техника безопасности'],
 
@@ -2109,7 +2109,7 @@ function renderLessonsCatalog(classes) {
 
         row.className = 'lesson-topic-row';
 
-        const encoded = lesson.href.replace('https://alasster.site/', '');
+        const encoded = lesson.href.replace('https://alasster.github.io/', '');
         const lessonKey = Object.hasOwn(lessonVisibility, encoded) ? encoded : (lesson.file_path || encoded);
         const isLessonVisible = lessonVisibility[lessonKey] !== false;
 

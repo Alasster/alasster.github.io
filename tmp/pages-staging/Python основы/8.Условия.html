@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>8. Условия</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 8</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+    <div class="snake-mascot">🚦</div>
+    <div class="lesson-num">Модуль 1</div>
+    <h1 class="lesson-title"><span>Условные операторы</span></h1>
+    <p class="lesson-desc">Программы становятся по-настоящему умными, когда начинают выбирать разные пути выполнения в зависимости от условий.</p>
+  </div>
+
+  <!-- SECTION 1 -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div class="section-icon blue"><i class="pb-icon" data-flaticon="sitemap"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 1</div>
+        <div class="section-title">Конструкция if</div>
+      </div>
+    </div>
+
+    <div class="card highlight">
+      <p>Оператор <span class="ic">if</span> (если) позволяет выполнить блок кода, только если условие истинно (<span class="ic">True</span>).</p>
+      <p><strong>Золотое правило:</strong> после условия обязательно ставится двоеточие <span class="ic">:</span>, а следующая строка должна иметь <strong>отступ в 4 пробела</strong>.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code1')">Копировать</button>
+      </div>
+      <pre id="code1"><span class="cf">age</span> = <span class="cn">18</span>
+<span class="cf">if</span> <span class="cf">age</span> >= <span class="cn">18</span>:
+    <span class="cf">print</span>(<span class="cs">"Доступ разрешен"</span>) <span class="cc"># Сработает, так как 18 >= 18</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что случится, если забыть отступ после if?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Код просто не выполнится</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q1')">Будет ошибка IndentationError</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Python сам добавит отступ</button>
+      </div>
+      <div class="quiz-feedback" id="q1-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 2 -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div class="section-icon orange"><i class="pb-icon" data-flaticon="refresh"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 2</div>
+        <div class="section-title">Конструкция if - else</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p>Когда нам нужно предусмотреть "план Б" на случай, если условие ложно (<span class="ic">False</span>), мы используем <span class="ic">else</span> (иначе).</p>
+      <p>Блок <span class="ic">else</span> не содержит условия — он просто срабатывает всегда, когда <span class="ic">if</span> не подошел.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code2')">Копировать</button>
+      </div>
+      <pre id="code2"><span class="cf">temp</span> = <span class="cn">15</span>
+<span class="cf">if</span> <span class="cf">temp</span> > <span class="cn">20</span>:
+    <span class="cf">print</span>(<span class="cs">"Надень футболку"</span>)
+<span class="cf">else</span>:
+    <span class="cf">print</span>(<span class="cs">"Возьми куртку"</span>) <span class="cc"># Сработает это</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Можно ли написать "else" без "if"?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">Да</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q2')">Нет</button>
+      </div>
+      <div class="quiz-feedback" id="q2-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 3 -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div class="section-icon green"><i class="pb-icon" data-flaticon="sitemap"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 3</div>
+        <div class="section-title">Конструкция if - elif - else</div>
+      </div>
+    </div>
+
+    <div class="card highlight-green">
+      <p>Если вариантов больше двух, на помощь приходит <span class="ic">elif</span> (сокращение от else if). Программа проверяет условия по очереди, пока не найдет первое верное.</p>
+    </div>
+
+    <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-block-lang">Python</span>
+          <button class="copy-btn" onclick="copyCode(this, 'code3')">Копировать</button>
+        </div>
+        <pre id="code3"><span class="cf">score</span> = <span class="cn">85</span>
+<span class="cf">if</span> <span class="cf">score</span> >= <span class="cn">90</span>:
+    <span class="cf">print</span>(<span class="cs">"Отлично!"</span>)
+<span class="cf">elif</span> <span class="cf">score</span> >= <span class="cn">70</span>:
+    <span class="cf">print</span>(<span class="cs">"Хорошо"</span>) <span class="cc"># Сработает этот блок</span>
+<span class="cf">else</span>:
+    <span class="cf">print</span>(<span class="cs">"Нужно подтянуть"</span>)</pre>
+  </div>
+
+    <div class="quiz-card" style="margin-bottom:16px">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Сколько блоков elif может быть в одной конструкции if?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">Только один</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q3')">Сколько угодно (1, 2, 10 и больше)</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">Не больше двух</button>
+      </div>
+      <div class="quiz-feedback" id="q3-feedback"></div>
+    </div>
+    <button class="try-card" onclick="loadLogicExample()">
+      <span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+      <div>
+        <div class="try-text-title">Загрузить сложный пример</div>
+        <div class="try-text-sub">Нажми, чтобы увидеть все условия в сборе →</div>
+      </div>
+      <span class="try-arrow">→</span>
+    </button>
+  </div>
+
+  <div class="section-divider"></div>
+
+    <!-- SECTION 4 -->
+    <div class="section" id="s4">
+        <div class="section-header">
+          <div class="section-icon red"><i class="pb-icon" data-flaticon="layers"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Тема 4</div>
+            <div class="section-title">Вложенные условия</div>
+          </div>
+        </div>
+    
+        <div class="card">
+          <p>Внутри одного <span class="ic">if</span> может находиться другой <span class="ic">if</span>. Это называется вложенностью. Главное — следить за уровнями отступов.</p>
+        </div>
+    
+        <div class="code-block">
+          <pre id="code4"><span class="cf">is_rainy</span> = <span class="cn">True</span>
+<span class="cf">have_umbrella</span> = <span class="cn">False</span>
+
+<span class="cf">if</span> <span class="cf">is_rainy</span>:
+    <span class="cf">if</span> <span class="cf">have_umbrella</span>:
+        <span class="cf">print</span>(<span class="cs">"Иду гулять"</span>)
+    <span class="cf">else</span>:
+        <span class="cf">print</span>(<span class="cs">"Жду дома"</span>) <span class="cc"># Мы здесь</span></pre>
+    </div>
+      </div>
+
+ <!-- SECTION: CONDITIONALS PRACTICE -->
+      <div class="section" id="conditionals-practice">
+        <div class="section-header">
+          <div class="section-icon red"><i class="pb-icon" data-flaticon="sitemap"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Условия</div>
+            <div class="section-title">Задания: ветвление кода</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Условный оператор позволяет программе "принимать решения". Напиши код, который будет вести себя по-разному в зависимости от ситуации.</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Доступ по возрасту:</strong> Запроси возраст <span class="ic">age = int(input())</span>. Если <span class="ic">age &gt;= 18</span>, выведи <span class="ic">"Добро пожаловать"</span>, иначе (<span class="ic">else</span>) — <span class="ic">"Доступ запрещён"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Чётное или нечётное:</strong> Запроси целое число <span class="ic">n = int(input())</span>. Используя проверку остатка <span class="ic">n % 2 == 0</span> и <span class="ic">if / else</span>, выведи <span class="ic">"Чётное"</span> или <span class="ic">"Нечётное"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Проверка пароля:</strong> Попроси пользователя ввести пароль через <span class="ic">input()</span>. Если введена строка <span class="ic">"python123"</span>, выведи <span class="ic">"Вход выполнен"</span>, иначе — <span class="ic">"Неверный пароль"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Знак числа (if / elif / else):</strong> Запроси число. Если оно больше <span class="ic">0</span> — выведи <span class="ic">"Положительное"</span>, если меньше <span class="ic">0</span> — <span class="ic">"Отрицательное"</span>, иначе — <span class="ic">"Ноль"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Шкала оценок:</strong> Пользователь вводит балл (<span class="ic">0–100</span>). Выведи оценку: от <span class="ic">90</span> — <span class="ic">"Отлично (5)"</span>, от <span class="ic">75</span> — <span class="ic">"Хорошо (4)"</span>, от <span class="ic">50</span> — <span class="ic">"Зачёт (3)"</span>, иначе — <span class="ic">"Незачёт (2)"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Делимость на 3 и на 5:</strong> Запроси число <span class="ic">n = int(input())</span>. Проверь через <span class="ic">and</span>: если оно делится одновременно и на <span class="ic">3</span>, и на <span class="ic">5</span>, выведи <span class="ic">"Кратное 15"</span>, иначе — <span class="ic">"Не кратное 15"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Времена года:</strong> Пользователь вводит номер месяца (<span class="ic">1–12</span>). Используя <span class="ic">if / elif / else</span> и логические связки <span class="ic">or</span> / <span class="ic">and</span>, выведи <span class="ic">"Зима"</span>, <span class="ic">"Весна"</span>, <span class="ic">"Лето"</span> или <span class="ic">"Осень"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Существование треугольника:</strong> Пользователь вводит три стороны <span class="ic">a, b, c</span>. Треугольник существует, если сумма любых двух сторон больше третьей (<span class="ic">a + b &gt; c and a + c &gt; b and b + c &gt; a</span>). Выведи ответ.
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Мини-калькулятор с защитой:</strong> Запроси два числа <span class="ic">a</span>, <span class="ic">b</span> и операцию (<span class="ic">"+"</span>, <span class="ic">"-"</span>, <span class="ic">"*"</span>, <span class="ic">"/"</span>). При делении проверь <span class="ic">b == 0</span>, чтобы вместо ошибки вывести <span class="ic">"На ноль делить нельзя!"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Система скидок:</strong> Пользователь вводит сумму покупки <span class="ic">amount = float(input())</span>. Если сумма <span class="ic">&gt; 10000</span> — скидка <span class="ic">15%</span>, если <span class="ic">&gt; 5000</span> — скидка <span class="ic">10%</span>, если <span class="ic">&gt; 1000</span> — скидка <span class="ic">5%</span>, иначе <span class="ic">0%</span>. Выведи итоговую сумму к оплате в f-строке.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>

@@ -22,7 +22,7 @@
 
 /* ==========================================================================
 
-   ALASSTER.SITE — UNIFIED LESSON CONTROLLER (ALL LESSONS 9-11)
+   ALASSTER — UNIFIED LESSON CONTROLLER (ALL LESSONS 9-11)
 
    ========================================================================== */
 
@@ -4490,7 +4490,7 @@ drawReview();
 
 const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
 
-const heroWords=['alasster.site','192.178.25.19'];
+const heroWords=['alasster.github.io','192.178.25.19'];
 
 let heroWord=0,heroPaused=false,heroTimer=0,heroGeneration=0;
 
@@ -15198,7 +15198,7 @@ const slides = [...document.querySelectorAll('.slide')];
 
 /**
 
- * ALASSTER.SITE — Auth Bridge & Neumorphic Auth Button
+ * ALASSTER — Auth Bridge & Neumorphic Auth Button
 
  * Links index.html and all lesson pages to Личный кабинет authentication
 

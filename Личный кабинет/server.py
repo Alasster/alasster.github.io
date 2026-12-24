@@ -189,11 +189,11 @@ else:
 CLOUD_MODE = cloud_configured("GENERATOR")
 
 ALLOWED_ORIGINS = [
-    "https://alasster.site",
-    "https://www.alasster.site",
     "https://alasster.github.io",
-    "http://alasster.site",
-    "http://www.alasster.site",
+    "https://alasster.github.io",
+    "https://alasster.github.io",
+    "http://alasster.github.io",
+    "http://alasster.github.io",
     "http://alasster.github.io",
 ]
 
@@ -1058,7 +1058,7 @@ def site_lesson_catalog(include_hidden: bool = False) -> list[dict]:
                 "number": lesson_num,
                 "title": title,
                 "name": title,
-                "href": f"https://alasster.site/{quote(relative_path, safe='/')}",
+                "href": f"https://alasster.github.io/{quote(relative_path, safe='/')}",
                 "path": f"/site/{relative_path}",
                 "file_path": relative_path,
                 "is_visible": is_visible,
@@ -2477,7 +2477,7 @@ async def site_overview(request: Request):
 
     return {
 
-        "site": "alasster.site",
+        "site": "alasster.github.io",
 
         "lessons": content["lessons"],
 
@@ -3006,7 +3006,7 @@ def generate_reset_email_html(code: str) -> str:
           <!-- Футер карточки -->
           <tr>
             <td style="padding:16px 24px; text-align:center; font-size:12px; font-weight:600; color:#8592a6; border-top:1px solid rgba(255, 255, 255, 0.7); background-color:rgba(231, 235, 243, 0.6);">
-              ALASSTER.SITE · Личный кабинет
+              ALASSTER · Личный кабинет
             </td>
           </tr>
         </table>
@@ -3554,7 +3554,7 @@ def class_week(request: Request):
     for g in site_lesson_catalog(include_hidden=True):
         for q in g["groups"]:
             for lesson in q["lessons"]:
-                keys = [lesson["file_path"],lesson["href"].split("alasster.site/")[-1],"__quarter__|"+g["name"]+"|"+q["name"]]
+                keys = [lesson["file_path"],lesson["href"].split("alasster.github.io/")[-1],"__quarter__|"+g["name"]+"|"+q["name"]]
                 if all(visibility.get(key,True) for key in keys):
                     rows[lesson["file_path"]] = {"title":lesson["title"],"href":lesson["href"],"q":q["name"],"number":lesson["number"]}
     for slot in slots:
@@ -3589,7 +3589,7 @@ def set_teaching_plan(request: Request, payload: dict):
     with closing(open_db()) as db:
         if path:
             q,l=lesson
-            keys=[path,l["href"].split("alasster.site/")[-1],"__quarter__|"+grade+"|"+q["name"]]
+            keys=[path,l["href"].split("alasster.github.io/")[-1],"__quarter__|"+grade+"|"+q["name"]]
             if db.execute("SELECT 1 FROM lesson_visibility WHERE relative_path IN (?,?,?) AND is_visible=0",keys).fetchone():
                 raise HTTPException(409,"Включите видимость четверти и урока перед назначением.")
             db.execute("INSERT INTO cabinet_assignments(grade,letter,path,changed) VALUES(?,?,?,?) ON CONFLICT(grade,letter) DO UPDATE SET path=excluded.path,changed=excluded.changed",
@@ -3628,7 +3628,7 @@ def my_lessons(request: Request):
         for q in g["groups"]:
             for l in q["lessons"]:
                 if path==l["file_path"] and all(visibility.get(k,True) for k in
-                   [path,l["href"].split("alasster.site/")[-1],"__quarter__|"+grade+"|"+q["name"]]):
+                   [path,l["href"].split("alasster.github.io/")[-1],"__quarter__|"+grade+"|"+q["name"]]):
                     result.append({"grade":grade,"title":l["title"],"href":l["href"]})
     return result
 

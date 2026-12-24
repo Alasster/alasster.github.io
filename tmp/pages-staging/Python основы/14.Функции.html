@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>14.Функции</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 14</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+<div class="snake-mascot">⚙️</div>
+<div class="lesson-num">Модуль 1</div>
+<h1 class="lesson-title">Создание <span>функций</span></h1>
+<p class="lesson-desc">Представь, что функция — это «кнопка» или маленькая подпрограмма. Вместо того чтобы писать один и тот же код десять раз, мы сохраняем его в функцию и просто нажимаем на неё, когда нужно.</p>
+</div>
+
+<!-- SECTION 1 -->
+<div class="section">
+    <div class="section-header">
+      <div class="section-icon purple"><i class="pb-icon" data-flaticon="layers"></i></div>
+      <div class="section-title">Что такое функция?</div>
+    </div>
+    <div class="card">
+      <p><strong>Функция</strong> — это именованный блок кода, который можно вызывать в любом месте программы. Это как рецепт: ты один раз записываешь, как готовить блины, а потом просто говоришь «готовь!», не перечитывая состав каждый раз.</p>
+    </div>
+</div>
+
+<!-- SECTION 2 -->
+<div class="section">
+    <div class="section-header">
+      <div class="section-icon blue"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+      <div class="section-title">Создание функции: def</div>
+    </div>
+    <div class="card">
+      <p>Функция создается с помощью ключевого слова <span class="ic">def</span> (от англ. <i>define</i> — определить). После имени функции обязательно ставятся скобки и двоеточие.</p>
+    </div>
+    <div class="code-block">
+      <pre><span class="tk-kw">def</span> <span class="tk-bi">say_hello</span>():
+    <span class="tk-bi">print</span>(<span class="tk-str">"Привет! Я функция."</span>)
+
+<span class="tk-cm"># Вызов функции:</span>
+say_hello()</pre>
+    </div>
+</div>
+
+<div class="quiz-card" style="margin-bottom:28px">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Каким ключевым словом создаётся новая функция в Python?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">func</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q2')">def</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">function</button>
+      </div>
+      <div class="quiz-feedback" id="q2-feedback"></div>
+    </div>
+<!-- SECTION 3 -->
+<div class="section">
+    <div class="section-header">
+      <div class="section-icon orange"><i class="pb-icon" data-flaticon="download"></i></div>
+      <div class="section-title">Параметры функции</div>
+    </div>
+    <div class="card">
+      <p>Функции могут принимать данные — <strong>параметры</strong>. Это переменные, которые работают только внутри функции и делают её гибкой.</p>
+    </div>
+    <div class="code-block">
+      <pre><span class="tk-kw">def</span> <span class="tk-bi">greet</span>(name=<span class="tk-str">"Гость"</span>):  <span class="tk-cm"># "Гость" — значение по умолчанию</span>
+    <span class="tk-bi">print</span>(<span class="tk-str">"Привет,"</span>, name)
+
+greet(<span class="tk-str">"Алекс"</span>) <span class="tk-cm"># Напечатает: Привет, Алекс</span>
+greet()        <span class="tk-cm"># Напечатает: Привет, Гость</span></pre>
+    </div>
+</div>
+
+<!-- SECTION 4 -->
+<div class="section">
+    <div class="section-header">
+      <div class="section-icon purple"><i class="pb-icon" data-flaticon="upload"></i></div>
+      <div class="section-title">Возврат значения: return</div>
+    </div>
+    <div class="card">
+      <p>Функция может не просто печатать что-то, а <strong>возвращать</strong> результат своей работы обратно в основную программу с помощью <span class="ic">return</span>.</p>
+    </div>
+    <div class="code-block">
+      <pre><span class="tk-kw">def</span> <span class="tk-bi">double</span>(number):
+    <span class="tk-kw">return</span> number * <span class="tk-num">2</span>
+
+result = double(<span class="tk-num">5</span>)
+<span class="tk-bi">print</span>(result) <span class="tk-cm"># Выведет 10</span></pre>
+    </div>
+
+    <div class="quiz-card">
+        <div style="font-weight:700; margin-bottom:12px;"><i class="pb-icon" data-flaticon="target"></i> Что делает команда return?</div>
+        <div class="quiz-opts">
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Просто печатает текст на экран</button>
+            <button class="quiz-opt" onclick="quiz(this,'correct','q1')">Отправляет результат работы функции назад</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Удаляет функцию из памяти</button>
+        </div>
+        <div class="quiz-feedback" id="q1-feedback"></div>
+    </div>
+</div>
+
+
+    <button class="try-card" onclick="loadLessonExample()">
+      <span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+      <div>
+        <div class="try-text-title">Запустить функции в компиляторе!</div>
+        <div class="try-text-sub">Посмотри, как работают def и return →</div>
+      </div>
+      <span class="try-arrow">→</span>
+    </button>
+
+<!-- SECTION: FUNCTIONS PRACTICE -->
+      <div class="section" id="functions-practice">
+        <div class="section-header">
+          <div class="section-icon orange"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Функции</div>
+            <div class="section-title">Задания: создаем свои команды</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Функции позволяют не писать один и тот же код дважды. Сгруппируй логику в блоки и вызывай их тогда, когда нужно!</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Персонализация:</strong> Напиши функцию <span class="ic">greet(name)</span>, которая принимает имя и выводит <span class="ic">f"Привет, {name}, добро пожаловать!"</span>. Вызови её дважды с разными именами.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Периметр прямоугольника:</strong> Создай функцию <span class="ic">print_perimeter(a, b)</span>, которая рассчитывает и выводит периметр прямоугольника <span class="ic">2 * (a + b)</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Возврат результата (return):</strong> Напиши функцию <span class="ic">convert_to_usd(kzt, rate)</span>, которая возвращает через <span class="ic">return</span> сумму в долларах, округлённую с помощью <span class="ic">round()</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Значение по умолчанию:</strong> Напиши функцию <span class="ic">say_hello(lang="RU")</span>: если <span class="ic">lang == "RU"</span> — выводит <span class="ic">"Привет!"</span>, иначе — <span class="ic">"Hello!"</span>. Вызови её без аргументов и с аргументом <span class="ic">"EN"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Проверка чётности (bool):</strong> Создай функцию <span class="ic">is_even(n)</span>, которая возвращает <span class="ic">True</span>, если число чётное, и <span class="ic">False</span> в противном случае. Проверь её на числе из <span class="ic">int(input())</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Средний балл списка:</strong> Напиши функцию <span class="ic">get_average(grades)</span>, которая принимает список оценок и возвращает средний балл (<span class="ic">sum(grades) / len(grades)</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Минимум без min():</strong> Напиши функцию <span class="ic">find_min(numbers)</span>, которая принимает список чисел и находит самое маленькое из них с помощью цикла <span class="ic">for</span> и условия <span class="ic">if</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Фильтрация имён на букву А:</strong> Напиши функцию <span class="ic">filter_names(names)</span>, которая принимает список имён и возвращает новый список только из тех имён, которые начинаются на букву <span class="ic">"А"</span> (<span class="ic">.startswith("А")</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Валидатор пароля:</strong> Создай функцию <span class="ic">is_strong_password(pwd)</span>, которая возвращает <span class="ic">True</span>, если длина строки больше <span class="ic">8</span> символов и в ней есть хотя бы одна цифра (проверь в цикле <span class="ic">for</span> через <span class="ic">.isdigit()</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Мини-банк (atm):</strong> Напиши функцию <span class="ic">atm(balance, amount, action)</span>, которая принимает баланс, сумму и действие (<span class="ic">"снятие"</span> или <span class="ic">"пополнение"</span>) и возвращает новый баланс или сообщение об ошибке при нехватке средств.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>
