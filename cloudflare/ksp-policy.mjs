@@ -17,14 +17,14 @@ export function prepareLesson(s){
  return {type,instructions}
 }
 function clean(s){
- return s.replace(/(?<![\p{L}\d_])(?:интерактивн\p{L}*\s+доск|смарт[- ]доск)\p{L}*/giu,'платформу www.alasster.site')
- .replace(/(?<![\p{L}\d_])(?:на|к)\s+доск[еу](?![\p{L}\d_])/giu,'к платформе www.alasster.site')
- .replace(/(?<![\p{L}\d_])у\s+доски(?![\p{L}\d_])/giu,'на платформе www.alasster.site')
- .replace(/(?<![\p{L}\d_])на\s+ноутбук\p{L}*/giu,'на рабочих местах на платформе www.alasster.site')
+ return s.replace(/(?<![\p{L}\d_])(?:интерактивн\p{L}*\s+доск|смарт[- ]доск)\p{L}*/giu,'платформу alasster.github.io')
+ .replace(/(?<![\p{L}\d_])(?:на|к)\s+доск[еу](?![\p{L}\d_])/giu,'к платформе alasster.github.io')
+ .replace(/(?<![\p{L}\d_])у\s+доски(?![\p{L}\d_])/giu,'на платформе alasster.github.io')
+ .replace(/(?<![\p{L}\d_])на\s+ноутбук\p{L}*/giu,'на рабочих местах на платформе alasster.github.io')
  .replace(/(?<![\p{L}\d_])ноутбук\p{L}*/giu,'рабочие места')
  .replace(/(?<![\p{L}\d_])утвержд[её]нн\p{L}*\s+((?:задани|вариант|критери)\p{L}*)/giu,'$1')
- .replace(/(?<![\p{L}\d_])бланк\p{L}*\s+ответов(?![\p{L}\d_])/giu,'электронную форму на сайте www.alasster.site')
- .replace(/(?<![\p{L}\d_])разда[её]т\s+(?:варианты\s+и\s+)?бланк\p{L}*/giu,'открывает доступ к заданиям на сайте www.alasster.site')
+ .replace(/(?<![\p{L}\d_])бланк\p{L}*\s+ответов(?![\p{L}\d_])/giu,'электронную форму на сайте alasster.github.io')
+ .replace(/(?<![\p{L}\d_])разда[её]т\s+(?:варианты\s+и\s+)?бланк\p{L}*/giu,'открывает доступ к заданиям на сайте alasster.github.io')
 }
 export function normalize(plan){
  const rows=plan.stages,names=timing[plan.type]
@@ -38,7 +38,7 @@ export function normalize(plan){
   if(!a.assessment?.trim())a.assessment='Устная обратная связь, готовность к работе на платформе.'
   const v=b.assessment?.trim()
   if(!v||v.length>260||/утвержд[её]нн|бланк/i.test(v))b.assessment=descriptors
-  if(!c.assessment?.trim()||c.assessment.trim().length>220)c.assessment='Фиксация завершения и отправки электронной работы на платформе www.alasster.site.'
+  if(!c.assessment?.trim()||c.assessment.trim().length>220)c.assessment='Фиксация завершения и отправки электронной работы на платформе alasster.github.io.'
  }
  return plan
 }

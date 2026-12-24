@@ -46,7 +46,7 @@ function weekFor(user,slots,plans,visible,catalog){
  }
  const lessons=new Map()
  for(const g of catalog)for(const q of g.groups)for(const l of q.lessons){
-   if([l.file_path,l.href.split('alasster.site/').at(-1),'__quarter__|'+g.name+'|'+q.name].every(k=>visible[k]!==false))
+   if([l.file_path,l.href.split('alasster.github.io/').at(-1),'__quarter__|'+g.name+'|'+q.name].every(k=>visible[k]!==false))
      lessons.set(l.file_path,{title:l.title,href:l.href,q:q.name,number:l.number})
  }
  return slots.map(({revision,...s})=>{
@@ -71,7 +71,7 @@ export async function cabinet(request,db,catalog,send,service){
   if(!Array.isArray(catalog))return response({detail:'Каталог недоступен'},503)
   const classes=catalog.map(g=>({name:g.name,lessons:g.groups.reduce((n,q)=>n+q.lessons.length,0)}))
   const counts=await db.prepare("SELECT (SELECT count(*) FROM users) users,count(distinct user_id) cabinet_online_users FROM sessions WHERE expires_at>unixepoch() AND last_seen>=unixepoch()-300").bind().first()
-  return response({site:'alasster.site',lessons:classes.reduce((n,g)=>n+g.lessons,0),classes,...counts,
+  return response({site:'alasster.github.io',lessons:classes.reduce((n,g)=>n+g.lessons,0),classes,...counts,
    online_users:null,analytics_available:false,traffic:{daily:[],monthly:[]},mobile_connect:{lan_ip:null,lan_url:null,internet_url:null}})
  }
  if(request.method==='POST'&&['/api/site/embed_sor','/api/site/remove_sor'].includes(path)){

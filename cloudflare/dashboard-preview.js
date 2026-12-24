@@ -2,7 +2,7 @@
 const app=m_combined.default
 const roles=['superadmin','teacher','user']
 const send=d=>Response.json(d,{headers:{'Cache-Control':'no-store'}})
-const policy="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'"
+const policy="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; object-src 'none'"
 const asHtml=html=>new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':policy}})
 const catalog=[{name:'10 ОГН',groups:[{name:'I четверть',lessons:[{number:1,title:'Логические операции',file_path:'10 ОГН/I/1 урок.html',href:'https://localhost/lesson.html'}]}]}]
 async function init(db,role){
@@ -92,9 +92,24 @@ export default {async fetch(r,bindings){
   const stream=new Response(lib_buffer.Buffer.from(assets[p],'base64')).body.pipeThrough(new DecompressionStream('gzip'))
   return new Response(stream,{headers:{'Content-Type':p.endsWith('.css')?'text/css':'application/javascript; charset=utf-8'}})
  }
- if(r.method!=='GET'||!/^\/api\/(me|teacher\/me|tests|ksp|class-week|teaching-plan|my-lessons|users|site-overview|lesson-visibility|lessons-catalog|site\/sor_embeds)$/.test(p))return new Response(null,{status:404})
+ if(!/^\/api\/[a-zA-Z0-9_./-]+$/.test(p)&&!/^\/static\/uploads\/[a-zA-Z0-9_.-]+$/.test(p))return new Response(null,{status:404})
  const token=r.headers.get('X-Demo')
- if(!/^[a-f0-9-]{36}$/.test(token||''))return new Response(null,{status:403})
- const req=new Request('https://localhost'+p+new URL(r.url).search,{headers:{Cookie:'personal_cabinet_session='+token}})
- return app.fetch(req,{LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,catalog})
+ if(!/^\/static\/uploads\//.test(p)&&!/^\/api\/student\//.test(p)&&!/^[a-f0-9-]{36}$/.test(token||''))return new Response(null,{status:403})
+ const fwdHeaders=new Headers()
+ for(const h of ['content-type','accept','x-student-token','authorization']){
+  const v=r.headers.get(h)
+  if(v)fwdHeaders.set(h,v)
+ }
+ const cookies=[]
+ if(token)cookies.push('personal_cabinet_session='+token)
+ const inCookie=r.headers.get('cookie')||''
+ for(const part of inCookie.split(';')){
+  const kv=part.trim()
+  if(kv.startsWith('bagalau_'))cookies.push(kv)
+ }
+ if(cookies.length)fwdHeaders.set('Cookie',cookies.join('; '))
+ const initReq={method:r.method,headers:fwdHeaders}
+ if(r.method!=='GET'&&r.method!=='HEAD')initReq.body=r.body
+ const req=new Request('https://localhost'+p+new URL(r.url).search,initReq)
+ return app.fetch(req,{LOCAL_FIXTURES:'yes',GENERATOR:db,CABINET:db,IMAGES:m_d1_images.d1Images(db),catalog})
 }}

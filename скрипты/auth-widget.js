@@ -1,5 +1,5 @@
 /**
- * ALASSTER.SITE — Auth Bridge & Neumorphic Auth Button
+ * ALASSTER — Auth Bridge & Neumorphic Auth Button
  * Links index.html and all lesson pages to Личный кабинет authentication
  */
 
@@ -21,7 +21,7 @@
     if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
       return 'http://127.0.0.1:8010';
     }
-    // If running on HTTPS public domain (e.g. alasster.site)
+    // If running on HTTPS public domain (e.g. alasster.github.io)
     if (window.location.protocol === 'https:') {
       // If user provided a custom tunnel endpoint, use it, else cloud tunnel
       return window.ALASSTER_CABINET_URL || PUBLIC_BACKEND_FALLBACK;

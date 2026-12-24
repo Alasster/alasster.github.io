@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>2. Вывод данных</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 2</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+        <div class="snake-mascot">🖨️</div>
+        <div class="lesson-num">Модуль 1</div>
+        <h1 class="lesson-title">Функция <span>print()</span></h1>
+        <p class="lesson-desc">Главный инструмент Python для вывода информации на экран. Разберём все возможности — от простого текста до красиво отформатированных строк.</p>
+      </div>
+
+     
+
+      <!-- SECTION 1 -->
+      <div class="section" id="s1">
+        <div class="section-header">
+          <div class="section-icon blue"><i class="pb-icon" data-flaticon="volume"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Тема 1</div>
+            <div class="section-title">Вывод текста на экран</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p><strong>print()</strong> — встроенная функция Python, которая выводит переданные ей данные в консоль. Это главный способ показать результат работы программы.</p>
+          <p>Каждый вызов <span class="ic">print()</span> по умолчанию заканчивается <strong>переносом строки</strong> — следующий вывод появится с новой строки.</p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">Python</span>
+            <button class="copy-btn" onclick="copyCode(this, 'code1')">Копировать</button>
+          </div>
+          <pre id="code1"><span class="cc"># Вывод строк (текст — в кавычках)</span>
+<span class="cf">print</span>(<span class="cs">"Привет, мир!"</span>)
+<span class="cf">print</span>(<span class="cs">'Одинарные кавычки тоже работают'</span>)
+
+<span class="cc"># Вывод чисел (без кавычек)</span>
+<span class="cf">print</span>(<span class="cn">42</span>)
+<span class="cf">print</span>(<span class="cn">3.14</span>)
+
+<span class="cc"># Вывод результата вычисления</span>
+<span class="cf">print</span>(<span class="cn">10</span> <span class="ck">+</span> <span class="cn">5</span>)
+<span class="cf">print</span>(<span class="cn">100</span> <span class="ck">*</span> <span class="cn">2</span> <span class="ck">-</span> <span class="cn">7</span>)</pre>
+        </div>
+
+        <div class="output-preview">
+          <div class="op-label"># вывод ↓</div>
+          <div class="op-out">Привет, мир!</div>
+          <div class="op-out">Одинарные кавычки тоже работают</div>
+          <div class="op-out">42</div>
+          <div class="op-out">3.14</div>
+          <div class="op-out">15</div>
+          <div class="op-out">193</div>
+        </div>
+
+        <div class="card">
+          <p><strong>Запомни разницу:</strong></p>
+          <p>• <span class="ic-green">"текст"</span> или <span class="ic-green">'текст'</span> — строка, набор символов</p>
+          <p>• <span class="ic-orange">42</span> или <span class="ic-orange">3.14</span> — числа, с ними можно считать</p>
+          <p>• <span class="ic">"42"</span> — это <strong>текст</strong> «сорок два», а не число!</p>
+        </div>
+
+        <div class="quiz-card">
+          <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что выведет print("3 + 4")?</div>
+          <div class="quiz-opts">
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">7</button>
+            <button class="quiz-opt" onclick="quiz(this,'correct','q1')">3 + 4</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Ошибку</button>
+          </div>
+          <div class="quiz-feedback" id="q1-feedback"></div>
+        </div>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <!-- SECTION 2 -->
+      <div class="section" id="s2">
+        <div class="section-header">
+          <div class="section-icon orange"><i class="pb-icon" data-flaticon="layers"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Тема 2</div>
+            <div class="section-title">Вывод нескольких значений</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <p>В <span class="ic">print()</span> можно передать сразу <strong>несколько значений через запятую</strong>. Python сам вставит между ними пробел и выведет всё в одну строку.</p>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">Python</span>
+            <button class="copy-btn" onclick="copyCode(this, 'code2')">Копировать</button>
+          </div>
+          <pre id="code2"><span class="cc"># Несколько аргументов через запятую</span>
+<span class="cf">print</span>(<span class="cs">"Имя:"</span>, <span class="cs">"Алиса"</span>)
+<span class="cf">print</span>(<span class="cs">"Возраст:"</span>, <span class="cn">17</span>)
+<span class="cf">print</span>(<span class="cs">"Сумма:"</span>, <span class="cn">3</span> <span class="ck">+</span> <span class="cn">4</span>, <span class="cs">"рублей"</span>)
+
+<span class="cc"># Разные типы данных вместе</span>
+<span class="cf">print</span>(<span class="cs">"Результат:"</span>, <span class="cn">10</span> <span class="ck">*</span> <span class="cn">5</span>, <span class="cs">"!"</span>)</pre>
+        </div>
+
+        <div class="output-preview">
+          <div class="op-label"># вывод ↓</div>
+          <div class="op-out">Имя: Алиса</div>
+          <div class="op-out">Возраст: 17</div>
+          <div class="op-out">Сумма: 7 рублей</div>
+          <div class="op-out">Результат: 50 !</div>
+        </div>
+
+        <div class="card highlight-orange">
+          <p><strong>Важно:</strong> Python автоматически ставит <strong>пробел</strong> между значениями. Это поведение можно изменить с помощью параметра <span class="ic">sep</span> — о нём в следующей теме.</p>
+        </div>
+
+        <button class="try-card" onclick="document.getElementById('codeEditor').focus()">
+          <span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+          <div>
+            <div class="try-text-title">Попробуй сам!</div>
+            <div class="try-text-sub">Напиши print("Мне", 15, "лет") в компиляторе →</div>
+          </div>
+          <span class="try-arrow">→</span>
+        </button>
+
+        <div class="quiz-card">
+          <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что выведет: print("A", "B", "C")?</div>
+          <div class="quiz-opts">
+            <button class="quiz-opt" onclick="quiz(this,'correct','q2')">A B C</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">ABC</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">A,B,C</button>
+          </div>
+          <div class="quiz-feedback" id="q2-feedback"></div>
+        </div>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <!-- SECTION 3 -->
+      <div class="section" id="s3">
+        <div class="section-header">
+          <div class="section-icon green"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Тема 3</div>
+            <div class="section-title">Параметры sep и end</div>
+          </div>
+        </div>
+
+        <div class="card highlight-green">
+          <p>У функции <span class="ic">print()</span> есть два особых параметра, которые управляют форматом вывода:</p>
+          <p>• <span class="ic-green">sep</span> — что ставить <strong>между</strong> значениями (по умолчанию: пробел <span class="ic">" "</span>)</p>
+          <p>• <span class="ic-green">end</span> — что ставить <strong>в конце</strong> строки (по умолчанию: перенос <span class="ic">"\n"</span>)</p>
+        </div>
+
+        <table class="params-table">
+          <thead>
+            <tr>
+              <th>Параметр</th>
+              <th>По умолчанию</th>
+              <th>Что делает</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="param-name">sep</td>
+              <td class="param-default">" " (пробел)</td>
+              <td>Разделитель между несколькими значениями</td>
+            </tr>
+            <tr>
+              <td class="param-name">end</td>
+              <td class="param-default">"\n" (перенос)</td>
+              <td>Символ в самом конце после всего вывода</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">Python — sep</span>
+            <button class="copy-btn" onclick="copyCode(this, 'code3a')">Копировать</button>
+          </div>
+          <pre id="code3a"><span class="cc"># sep — меняем разделитель между значениями</span>
+<span class="cf">print</span>(<span class="cs">"яблоко"</span>, <span class="cs">"банан"</span>, <span class="cs">"вишня"</span>)                 <span class="cc"># по умолчанию</span>
+<span class="cf">print</span>(<span class="cs">"яблоко"</span>, <span class="cs">"банан"</span>, <span class="cs">"вишня"</span>, sep=<span class="cs">", "</span>)      <span class="cc"># через запятую</span>
+<span class="cf">print</span>(<span class="cs">"яблоко"</span>, <span class="cs">"банан"</span>, <span class="cs">"вишня"</span>, sep=<span class="cs">" | "</span>)     <span class="cc"># через черту</span>
+<span class="cf">print</span>(<span class="cs">"2024"</span>, <span class="cs">"01"</span>, <span class="cs">"15"</span>, sep=<span class="cs">"-"</span>)              <span class="cc"># дата</span>
+<span class="cf">print</span>(<span class="cs">"а"</span>, <span class="cs">"б"</span>, <span class="cs">"в"</span>, sep=<span class="cs">""</span>)                   <span class="cc"># без разделителя</span></pre>
+        </div>
+
+        <div class="output-preview">
+          <div class="op-label"># вывод ↓</div>
+          <div class="op-out">яблоко банан вишня</div>
+          <div class="op-out">яблоко, банан, вишня</div>
+          <div class="op-out">яблоко | банан | вишня</div>
+          <div class="op-out">2024-01-15</div>
+          <div class="op-out">абв</div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">Python — end</span>
+            <button class="copy-btn" onclick="copyCode(this, 'code3b')">Копировать</button>
+          </div>
+          <pre id="code3b"><span class="cc"># end — меняем что идёт после вывода</span>
+<span class="cf">print</span>(<span class="cs">"Загрузка"</span>, end=<span class="cs">"... "</span>)  <span class="cc"># без переноса строки!</span>
+<span class="cf">print</span>(<span class="cs">"Готово!"</span>)
+
+<span class="cf">print</span>(<span class="cs">"один"</span>, end=<span class="cs">" "</span>)
+<span class="cf">print</span>(<span class="cs">"два"</span>, end=<span class="cs">" "</span>)
+<span class="cf">print</span>(<span class="cs">"три"</span>)</pre>
+        </div>
+
+        <div class="output-preview">
+          <div class="op-label"># вывод ↓</div>
+          <div class="op-out">Загрузка... Готово!</div>
+          <div class="op-out">один два три</div>
+        </div>
+
+        <div class="card">
+          <p><strong>Символ \n</strong> — это специальный символ «перенос строки». Его можно использовать прямо в тексте:</p>
+          <p><span class="ic">print("строка1\nстрока2")</span> — выведет две строки одним вызовом.</p>
+        </div>
+
+        <div class="quiz-card">
+          <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что выведет: print("A", "B", sep="-", end="!")?</div>
+          <div class="quiz-opts">
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">A B!</button>
+            <button class="quiz-opt" onclick="quiz(this,'correct','q3')">A-B!</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">A-B</button>
+          </div>
+          <div class="quiz-feedback" id="q3-feedback"></div>
+        </div>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <!-- SECTION 4 -->
+      <div class="section" id="s4">
+        <div class="section-header">
+          <div class="section-icon purple"><i class="pb-icon" data-flaticon="magic-wand"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Тема 4</div>
+            <div class="section-title">Форматированный вывод: f-строки</div>
+          </div>
+        </div>
+
+        <div class="card highlight-purple">
+          <p><strong>f-строки</strong> (f-strings) — самый удобный способ подставлять значения прямо в текст. Буква <span class="ic">f</span> перед кавычкой говорит Python: «внутри этой строки есть выражения в фигурных скобках <span class="ic">{}</span>».</p>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-item">
+            <div class="compare-item-title"><i class="pb-icon" data-flaticon="cross"></i> Без f-строки</div>
+            <p>print("Привет, " + имя + "! Тебе " + str(возраст) + " лет.")</p>
+          </div>
+          <div class="compare-item">
+            <div class="compare-item-title"><i class="pb-icon" data-flaticon="check"></i> С f-строкой</div>
+            <p>print(f"Привет, {имя}! Тебе {возраст} лет.")</p>
+          </div>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header">
+            <span class="code-block-lang">Python — f-строки</span>
+            <button class="copy-btn" onclick="copyCode(this, 'code4')">Копировать</button>
+          </div>
+          <pre id="code4">имя = <span class="cs">"Алиса"</span>
+возраст = <span class="cn">17</span>
+оценка = <span class="cn">4.75</span>
+
+<span class="cc"># Подставляем переменные</span>
+<span class="cf">print</span>(f<span class="cs">"Привет, {имя}!"</span>)
+<span class="cf">print</span>(f<span class="cs">"Тебе {возраст} лет."</span>)
+
+<span class="cc"># Выражения прямо внутри {}</span>
+<span class="cf">print</span>(f<span class="cs">"Через 5 лет тебе будет {возраст + 5} лет."</span>)
+<span class="cf">print</span>(f<span class="cs">"Средняя оценка: {оценка:.1f}"</span>)   <span class="cc"># 1 знак после запятой</span>
+<span class="cf">print</span>(f<span class="cs">"2 + 2 = {2 + 2}"</span>)              <span class="cc"># вычисление</span></pre>
+        </div>
+
+        <div class="output-preview">
+          <div class="op-label"># вывод ↓</div>
+          <div class="op-out">Привет, Алиса!</div>
+          <div class="op-out">Тебе 17 лет.</div>
+          <div class="op-out">Через 5 лет тебе будет 22 лет.</div>
+          <div class="op-out">Средняя оценка: 4.8</div>
+          <div class="op-out">2 + 2 = 4</div>
+        </div>
+
+                <button class="try-card" onclick="loadFstrExample()">
+          <span class="try-icon"><i class="pb-icon" data-flaticon="magic-wand"></i></span>
+          <div>
+            <div class="try-text-title">Попробуй f-строки!</div>
+            <div class="try-text-sub">Загрузить пример в компилятор →</div>
+          </div>
+          <span class="try-arrow">→</span>
+        </button>
+
+        <div class="quiz-card" style="margin-top:20px">
+          <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Как подставить переменную x в строку с помощью f-строки?</div>
+          <div class="quiz-opts">
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q4')">print("Значение: " + x)</button>
+            <button class="quiz-opt" onclick="quiz(this,'correct','q4')">print(f"Значение: {x}")</button>
+            <button class="quiz-opt" onclick="quiz(this,'wrong','q4')">print("Значение: %x")</button>
+          </div>
+          <div class="quiz-feedback" id="q4-feedback"></div>
+        </div>
+      </div>
+
+      <div class="section-divider"></div>
+
+      <!-- SECTION: EXTRA PRACTICE -->
+      <div class="section" id="extra-practice">
+        <div class="section-header">
+          <div class="section-icon blue"><i class="pb-icon" data-flaticon="bulb"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Дополнительно</div>
+            <div class="section-title">Ещё 10 задач для профи</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Эти задания помогут тебе отточить мастерство работы с выводом данных: от работы с кавычками до форматирования чисел.</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Несколько аргументов:</strong> Выведи в одном <span class="ic">print()</span> через запятую четыре значения: <span class="ic">"Язык:"</span>, <span class="ic">"Python"</span>, <span class="ic">"Версия:"</span>, <span class="ic">3</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Пустая строка:</strong> Выведи слово <span class="ic">"Старт"</span>, затем пустую строку с помощью пустого <span class="ic">print()</span>, а затем слово <span class="ic">"Финиш"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Разделитель sep:</strong> Выведи одним вызовом <span class="ic">print()</span> слова <span class="ic">"Яблоко"</span>, <span class="ic">"Банан"</span>, <span class="ic">"Вишня"</span> так, чтобы между ними стоял разделитель <span class="ic">" | "</span> (используй <span class="ic">sep=" | "</span>).
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Дата через дефис:</strong> Выведи числа <span class="ic">15</span>, <span class="ic">11</span> и <span class="ic">2025</span> в одном <span class="ic">print()</span> с параметром <span class="ic">sep="-"</span>, чтобы получилось <span class="ic">15-11-2025</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Склейка строк через end:</strong> Используй два вызова <span class="ic">print()</span>: в первом выведи <span class="ic">"Загрузка"</span> с параметром <span class="ic">end="... "</span>, а во втором — <span class="ic">"Готово!"</span>, чтобы обе фразы оказались на одной строке.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Перенос строки \n:</strong> Используя всего один <span class="ic">print()</span> и спецсимвол <span class="ic">\n</span>, выведи три цвета (<span class="ic">Красный</span>, <span class="ic">Жёлтый</span>, <span class="ic">Зелёный</span>) каждый с новой строки.
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Кавычки и табуляция \t:</strong> Выведи двумя строками мини-таблицу с колонками через <span class="ic">\t</span>: в первой строке <span class="ic">Книга\tАвтор</span>, а во второй — название в экранированных кавычках <span class="ic">\"Ревизор\"\tГоголь</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Вычисление в f-строке:</strong> Используя f-строку <span class="ic">f"..."</span>, выведи фразу <span class="ic">"Сумма 15 и 25 равна 40"</span>, где число <span class="ic">40</span> вычисляется прямо внутри фигурных скобок <span class="ic">{15 + 25}</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Комбинация sep и end:</strong> Выведи в одном <span class="ic">print()</span> числа <span class="ic">1</span>, <span class="ic">2</span>, <span class="ic">3</span> с разделителем <span class="ic">sep=" -> "</span> и окончанием <span class="ic">end=" -> Старт!\n"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Итоговая карточка заказа:</strong> Добавь комментарий <span class="ic"># Чек покупки</span>, выведи заголовок с переносом <span class="ic">\n</span>, затем строку с параметром <span class="ic">sep=" : "</span> (<span class="ic">"Товар"</span>, <span class="ic">"Тетрадь"</span>) и f-строку <span class="ic">f"К оплате за 4 шт.: {4 * 120} тг"</span>.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+    
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>

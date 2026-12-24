@@ -108,7 +108,7 @@
           <div class="brand-icon-box">
             <i class="fa-solid fa-book-open"></i>
           </div>
-          <span class="brand-title-text">ALASSTER.SITE</span>
+          <span class="brand-title-text">ALASSTER</span>
         </a>
 
         <div class="nav-lesson-badge">
@@ -348,7 +348,7 @@
           if (u && !candidateBases.includes(u)) candidateBases.push(u);
         });
       }
-      if (window.location.protocol.startsWith('http') && window.location.hostname && !window.location.hostname.includes('github.io') && !window.location.hostname.includes('alasster.site')) {
+      if (window.location.protocol.startsWith('http') && window.location.hostname && !window.location.hostname.includes('github.io') && !window.location.hostname.includes('alasster.github.io')) {
         const localHostUrl = 'http://' + window.location.hostname + ':8001';
         if (!candidateBases.includes(localHostUrl)) candidateBases.push(localHostUrl);
       }

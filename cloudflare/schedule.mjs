@@ -3,7 +3,7 @@ const reply=(d,status=200)=>Response.json(d,{status,headers:{'Cache-Control':'no
 const bad=()=>reply({detail:'Проверьте параметры'},400)
 const conflict=()=>reply({detail:'Расписание изменилось или время занято'},409)
 const letterPattern=/^[АБВГДЕЖЗИКЛМНОПРСТ]$/
-const keys=(g,q,l)=>[l.file_path,l.href.split('alasster.site/').at(-1),'__quarter__|'+g.name+'|'+q.name]
+const keys=(g,q,l)=>[l.file_path,l.href.split('alasster.github.io/').at(-1),'__quarter__|'+g.name+'|'+q.name]
 export async function plan(req,db,user,catalog,read){
  const path=new URL(req.url).pathname
  if(!user)return reply({detail:'Требуется вход'},401)

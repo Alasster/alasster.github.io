@@ -748,7 +748,7 @@ document.addEventListener('keydown', event => {
       { text: '    def start(self):', color: '#F472B6' },
       { text: '        return "Добро пожаловать!"', color: '#FCD34D' },
       { text: '', color: '#CBD5E1' },
-      { text: '# ALASSTER.SITE', color: '#64748B' }
+      { text: '# ALASSTER', color: '#64748B' }
     ];
 
     let y = 64;

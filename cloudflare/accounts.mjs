@@ -32,7 +32,7 @@ export async function accounts(request,db,user,service){
      let target='/'
      try{
        const dest=new URL(url.searchParams.get('return_to')||'/',url.origin)
-       if(!dest.username&&!dest.password&&[url.origin,'https://alasster.site','https://www.alasster.site','https://alasster.github.io'].includes(dest.origin))target=dest.href
+       if(!dest.username&&!dest.password&&[url.origin,'https://alasster.github.io','https://alasster.github.io','https://alasster.github.io'].includes(dest.origin))target=dest.href
      }catch{}
      return new Response(null,{status:303,headers:{...headers,Location:target}})
    }

@@ -1,8 +1,8 @@
 from pathlib import Path
 
 def ksp_client(data):
-    dialog=Path(__file__).with_name('ksp-dialog.js').read_text()
-    text=data.decode()
+    dialog=Path(__file__).with_name('ksp-dialog.js').read_text(encoding='utf-8')
+    text=data.decode('utf-8').replace('\r\n','\n')
     changes=[
         ("      button.setAttribute('aria-label', button.title);", """      button.setAttribute('aria-label', button.title);
       let copy=button.nextElementSibling;

@@ -1,0 +1,10 @@
+name = "alasster-loadtest"
+main = "stage.mjs"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "LOADTEST"
+database_name = "alasster-loadtest"
+database_id = "05aa2ca3-51da-472d-8fba-49a4f7349907"

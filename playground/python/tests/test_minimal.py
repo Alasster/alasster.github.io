@@ -42,7 +42,7 @@ class MinimalStudioTests(unittest.TestCase):
         for control in ['saveStatus','importCode','exportCode','fontSize','timeLimit','openLibrary','stdinData','vfsBar']:
             self.assertFalse(self.page.locator('#'+control).is_visible(), control)
         self.assertEqual(self.page.locator('.studio-header button:visible').count(), 1)
-        self.assertEqual(self.page.locator('.home-button').get_attribute('href'), 'https://alasster.site/')
+        self.assertEqual(self.page.locator('.home-button').get_attribute('href'), 'https://alasster.github.io/')
         self.page.locator('#sidebarToggle').click()
         self.assertTrue(self.page.locator('#importCode').is_visible())
         self.assertTrue(self.page.locator('#saveStatus').is_visible())

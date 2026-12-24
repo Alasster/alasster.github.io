@@ -15,7 +15,7 @@ for(const [i,role] of ['user','teacher','superadmin','user'].entries()){
 }
 s.exec(`INSERT INTO cabinet_week VALUES('a',1,1,480,'9 класс','А','v'),('b',1,2,540,'9 класс','Б','v'),('c',2,8,720,'10 ЕМН','А','v');
 INSERT INTO cabinet_assignments VALUES('9 класс','','default',1),('9 класс','А','override',2);`)
-const catalog=[{name:'9 класс',groups:[{name:'I',lessons:['default','override'].map((p,i)=>({title:p,number:i+1,file_path:p,href:'https://alasster.site/'+p}))}]}]
+const catalog=[{name:'9 класс',groups:[{name:'I',lessons:['default','override'].map((p,i)=>({title:p,number:i+1,file_path:p,href:'https://alasster.github.io/'+p}))}]}]
 let checks=0
 async function call(id,name,status=200,body){
  const headers=id==null?{}:{Cookie:'personal_cabinet_session=fixture'+id}

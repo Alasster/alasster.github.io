@@ -254,16 +254,16 @@ def sanitize_ksp_text(text: str) -> str:
     """Strictly scrub forbidden classroom equipment words (interactive whiteboards, laptops, paper answer sheets)."""
     if not text:
         return ''
-    text = re.sub(r'\bинтерактивн\w*\s+доск\w*', 'платформу www.alasster.site', text, flags=re.I)
-    text = re.sub(r'\bсмарт[- ]доск\w*', 'платформу www.alasster.site', text, flags=re.I)
-    text = re.sub(r'\b(вызов|демонстрация)\s+к\s+доск[ее]\b', 'работа на платформе www.alasster.site', text, flags=re.I)
-    text = re.sub(r'\bна\s+доске\b', 'на платформе www.alasster.site', text, flags=re.I)
-    text = re.sub(r'\bэлектронн\w*\s+доск\w*', 'материалы платформы www.alasster.site', text, flags=re.I)
+    text = re.sub(r'\bинтерактивн\w*\s+доск\w*', 'платформу alasster.github.io', text, flags=re.I)
+    text = re.sub(r'\bсмарт[- ]доск\w*', 'платформу alasster.github.io', text, flags=re.I)
+    text = re.sub(r'\b(вызов|демонстрация)\s+к\s+доск[ее]\b', 'работа на платформе alasster.github.io', text, flags=re.I)
+    text = re.sub(r'\bна\s+доске\b', 'на платформе alasster.github.io', text, flags=re.I)
+    text = re.sub(r'\bэлектронн\w*\s+доск\w*', 'материалы платформы alasster.github.io', text, flags=re.I)
     text = re.sub(r'\bноутбук\w*', 'рабочих местах', text, flags=re.I)
     text = re.sub(r'\bноутбуках\b', 'рабочих местах', text, flags=re.I)
     text = re.sub(r'\bутвержд[её]нн\w*\s+(задани\w*|вариант\w*|критери\w*)', r'\1', text, flags=re.I)
-    text = re.sub(r'\bбланк\w*\s+ответов\b', 'электронную форму на сайте www.alasster.site', text, flags=re.I)
-    text = re.sub(r'\bразда[её]т\s+(?:варианты\s+и\s+)?бланк\w*', 'открывает доступ к заданиям на сайте www.alasster.site', text, flags=re.I)
+    text = re.sub(r'\bбланк\w*\s+ответов\b', 'электронную форму на сайте alasster.github.io', text, flags=re.I)
+    text = re.sub(r'\bразда[её]т\s+(?:варианты\s+и\s+)?бланк\w*', 'открывает доступ к заданиям на сайте alasster.github.io', text, flags=re.I)
     return text
 
 
@@ -517,7 +517,7 @@ def enrich_teacher_actions(text: str, stage_idx: int, lesson_title: str, date_st
             return text + sentence
     elif stage_idx == 3:
         if not re.search(r'академическ\w*\s+честност|адал', text, re.I):
-            sentence = "\n\n**Академическая честность:** Учитель напоминает о принципе честного гражданина («Адал азамат») при самостоятельном выполнении практических заданий на платформе www.alasster.site."
+            sentence = "\n\n**Академическая честность:** Учитель напоминает о принципе честного гражданина («Адал азамат») при самостоятельном выполнении практических заданий на платформе alasster.github.io."
             return text + sentence
     elif stage_idx == 4:
         if not re.search(r'цитат\w*\s+недел|нравственн', text, re.I):
@@ -761,11 +761,11 @@ def _build_docx(template_path: Path | str, target_path: Path | str, source: dict
             # Column 5: Resources mentioning the exact sections
             raw_res = stage.get('resources', '').strip()
             if soch_lesson:
-                res_text = 'Платформа www.alasster.site (электронное выполнение заданий СОЧ за четверть)'
+                res_text = 'Платформа alasster.github.io (электронное выполнение заданий СОЧ за четверть)'
             elif sor_lesson and i == 1:
-                res_text = 'Платформа www.alasster.site (электронное выполнение заданий СОР по разделу)'
-            elif not raw_res or 'alasster.site' not in raw_res.lower() or not re.search(r'раздел|слайд', raw_res, re.I):
-                res_text = f"Платформа www.alasster.site ({', '.join(section_labels)})"
+                res_text = 'Платформа alasster.github.io (электронное выполнение заданий СОР по разделу)'
+            elif not raw_res or 'alasster.github.io' not in raw_res.lower() or not re.search(r'раздел|слайд', raw_res, re.I):
+                res_text = f"Платформа alasster.github.io ({', '.join(section_labels)})"
             else:
                 res_text = raw_res
             set_cell_formatted(r.cells[4], res_text, font_size=FONT_SIZE)
@@ -780,7 +780,7 @@ def _build_docx(template_path: Path | str, target_path: Path | str, source: dict
                     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     p_cap.paragraph_format.space_before = Pt(3)
                     p_cap.paragraph_format.space_after = Pt(1)
-                    r_cap = p_cap.add_run(f"Скриншот платформы www.alasster.site: Раздел {s_idx+1} «{s_title}»")
+                    r_cap = p_cap.add_run(f"Скриншот платформы alasster.github.io: Раздел {s_idx+1} «{s_title}»")
                     r_cap.font.name = FONT_NAME
                     r_cap.font.size = Pt(9.5)
                     r_cap.font.italic = True
@@ -849,7 +849,7 @@ def docx_to_html(doc_path: Path | str) -> str:
                 for blip in blips:
                     embed_id = blip.get('{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed')
                     if embed_id and embed_id in images:
-                        html_parts.append(f'<div class="ksp-img-box" style="text-align:center; margin:8px 0;"><img src="{images[embed_id]}" alt="Скриншот с www.alasster.site" style="max-width:280px; width:100%; border-radius:6px; box-shadow:0 2px 8px rgba(0,0,0,0.15); border: 1px solid #cbd5e1;"></div>')
+                        html_parts.append(f'<div class="ksp-img-box" style="text-align:center; margin:8px 0;"><img src="{images[embed_id]}" alt="Скриншот с alasster.github.io" style="max-width:280px; width:100%; border-radius:6px; box-shadow:0 2px 8px rgba(0,0,0,0.15); border: 1px solid #cbd5e1;"></div>')
                 html_parts.append('</td>')
             html_parts.append('</tr>')
         html_parts.append('</table>')

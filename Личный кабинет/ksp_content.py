@@ -126,7 +126,7 @@ def get_q2_lesson_text(class_name: str, lesson_num: int | str) -> dict:
     full_goal = f"{goal_code} {goal}".strip() if goal else ''
 
     lines = []
-    lines.append(f"ТЕМА УРОКА НА ПЛАТФОРМЕ WWW.ALASSTER.SITE: «{title}»")
+    lines.append(f"ТЕМА УРОКА НА ПЛАТФОРМЕ alasster.github.io: «{title}»")
     if full_goal:
         lines.append(f"ЦЕЛЬ ОБУЧЕНИЯ ПО ПРОГРАММЕ: {full_goal}")
 

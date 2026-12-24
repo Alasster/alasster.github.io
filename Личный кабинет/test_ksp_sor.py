@@ -38,9 +38,9 @@ def plan(sor=True, variative=False):
               for name in stage_names]
     if sor:
         stages[1].update(
-            teacher_actions='Открывает доступ к заданиям СОР на платформе www.alasster.site. Наблюдает за самостоятельностью.',
-            student_actions='Учащиеся самостоятельно выполняют задания СОР в течение 20 минут на сайте www.alasster.site.',
-            assessment='Суммативное оценивание за раздел на платформе www.alasster.site.')
+            teacher_actions='Открывает доступ к заданиям СОР на платформе alasster.github.io. Наблюдает за самостоятельностью.',
+            student_actions='Учащиеся самостоятельно выполняют задания СОР в течение 20 минут на сайте alasster.github.io.',
+            assessment='Суммативное оценивание за раздел на платформе alasster.github.io.')
     return dict(header=dict(school='Школа', teacher='Педагог', subject='Информатика',
                             section='Логические основы компьютера', date='17.11.2026',
                             grade='9 класс', theme='Построение логических схем',
@@ -156,7 +156,7 @@ class SorDocumentTests(unittest.TestCase):
                 if sor:
                     assessment = rows[3]
                     self.assertIn('20 минут', assessment.cells[2].text)
-                    self.assertIn('alasster.site', assessment.cells[4].text)
+                    self.assertIn('alasster.github.io', assessment.cells[4].text)
                     self.assertNotIn('Утверждённые', assessment.cells[4].text)
                     self.assertNotIn('бланки ответов', assessment.cells[4].text)
                     self.assertFalse(assessment.cells[2]._tc.xpath('.//*[local-name()="pic"]'))

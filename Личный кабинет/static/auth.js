@@ -134,11 +134,11 @@ loginForm.addEventListener('submit', async (event) => {
         const target = new URL(requestedReturn, location.origin);
         const allowed = [
           location.origin,
-          'https://alasster.site',
-          'https://www.alasster.site',
           'https://alasster.github.io',
-          'http://alasster.site',
-          'http://www.alasster.site',
+          'https://alasster.github.io',
+          'https://alasster.github.io',
+          'http://alasster.github.io',
+          'http://alasster.github.io',
           'http://alasster.github.io'
         ];
         const local = ['localhost', '127.0.0.1'].includes(target.hostname);

@@ -18,7 +18,7 @@ function harness({ user = 1, remote = [], storage = new Map(), offline = false }
   const context = { console, TextEncoder, URL, AbortSignal, queueMicrotask,
     setTimeout(fn, delay) { timers.push({ fn, delay }); return timers.length; }, clearTimeout() {},
     updateGutter() {}, highlight() {},
-    location: { href: 'https://alasster.site/Python/1.html', assign(url) { state.navigation = url; } },
+    location: { href: 'https://alasster.github.io/Python/1.html', assign(url) { state.navigation = url; } },
     localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     document: { hidden: false, createElement: element, querySelector: () => compiler,
       getElementById: () => editor, addEventListener: (name, fn) => { listeners[name] = fn; } },
@@ -35,7 +35,7 @@ function harness({ user = 1, remote = [], storage = new Map(), offline = false }
       return { ok: status === 200, status, json: async () => payload };
     }
   };
-  context.window = { AlassterBackend: { configReady: Promise.resolve('https://cabinet.alasster.site'), ready: Promise.resolve(true) },
+  context.window = { AlassterBackend: { configReady: Promise.resolve('https://alasster-cabinet.onrender.com'), ready: Promise.resolve(true) },
     addEventListener: (name, fn) => { listeners[name] = fn; } };
   vm.runInNewContext(source, context, { filename: 'python-progress.js' });
   const api = context.window.PythonProgress;
@@ -138,7 +138,7 @@ test('account dropdown opens, closes, exposes cabinet and logout, and never trus
   const events = {}; let refreshed = 0, loggedOut = 0;
   const progress = { refreshAccount() { refreshed++; }, logout() { loggedOut++; } };
   const context = { URL, PythonProgress: progress,
-    location: { hostname: 'alasster.site', href: 'https://alasster.site/lesson', assign() {} },
+    location: { hostname: 'alasster.github.io', href: 'https://alasster.github.io/lesson', assign() {} },
     window: { PythonProgress: progress, addEventListener() {} },
     document: { getElementById: get, addEventListener: (type, fn) => { events[type] = fn; } } };
   vm.runInNewContext(engine.slice(start, end), context);
@@ -147,7 +147,7 @@ test('account dropdown opens, closes, exposes cabinet and logout, and never trus
   progress.onAccountChange({ first_name: 'Alice', last_name: 'Smith', role: 'user' });
   assert.equal(trigger.textContent, 'AS');
   trigger.events.click(); assert.equal(menu.hidden, false); assert.equal(refreshed, 1);
-  assert.equal(get('pythonCabinetLink').href, 'https://cabinet.alasster.site/');
+  assert.equal(get('pythonCabinetLink').href, 'https://alasster-cabinet.onrender.com/');
   events.keydown({ key: 'Escape' }); assert.equal(menu.hidden, true); assert.equal(trigger.focused, true);
   trigger.events.click(); events.click({ target: { closest() { return null; } } }); assert.equal(menu.hidden, true);
   trigger.events.click(); get('pythonLogoutButton').events.click(); assert.equal(menu.hidden, true); assert.equal(loggedOut, 1);

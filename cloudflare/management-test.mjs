@@ -15,7 +15,7 @@ for(const [i,role] of ['user','teacher','superadmin','user'].entries()){
 }
 s.exec(`INSERT INTO cabinet_week VALUES('a',1,1,480,'9 класс','А','v'),('b',1,2,540,'9 класс','Б','v'),('c',2,8,720,'10 ЕМН','А','v');
 INSERT INTO cabinet_assignments VALUES('9 класс','','default',1),('9 класс','А','override',2);`)
-const catalog=[{name:'9 класс',groups:[{name:'I',lessons:['default','override'].map((p,i)=>({title:p,number:i+1,file_path:p,href:'https://alasster.site/'+p}))}]}]
+const catalog=[{name:'9 класс',groups:[{name:'I',lessons:['default','override'].map((p,i)=>({title:p,number:i+1,file_path:p,href:'https://alasster.github.io/'+p}))}]}]
 db.batch=ops=>{
  s.exec('BEGIN')
  try{const x=ops.map(op=>op.all());s.exec('COMMIT');return x}catch(e){s.exec('ROLLBACK');throw e}
@@ -87,7 +87,7 @@ assert.equal(ids.length,2)
 assert.equal((await adminReq('export',JSON.stringify({ids,issue_for:ids}))).status,200)
 assert.equal((await adminReq('export',JSON.stringify({ids:[1],issue_for:[1]}))).status,409)
 console.log('Roster import, stale preview, duplicate prevention and restricted account export verified')
-catalog[0].groups[0].lessons.push({file_path:'demo.html',title:'D',href:'https://alasster.site/demo.html'})
+catalog[0].groups[0].lessons.push({file_path:'demo.html',title:'D',href:'https://alasster.github.io/demo.html'})
 await call(0,'site/embed_sor',{relative_path:'demo.html',launch_id:'L'},403)
 await call(2,'site/embed_sor',{relative_path:'demo.html',launch_id:'L'})
 assert.equal((await call(2,'site/sor_embeds',undefined,200,'GET')).embeds['demo.html'].launch_id,'L')

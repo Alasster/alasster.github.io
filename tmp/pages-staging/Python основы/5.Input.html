@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#4F46E5">
+  <title>5. Ввод данных</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 25c-12-8-25-9-39-5v52c14-4 27-3 39 6m0-53c12-8 25-9 39-5v52c-14-4-27-3-39 6m0-53v53' fill='none' stroke='%234F46E5' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/></svg>" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../стили/python-basics.css?v=20261202-studio1">
+  <script src="../скрипты/analytics.js" defer></script>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <a href="../index.html" class="brand-logo-group" title="На главную страницу">
+    <div class="brand-icon-box">
+      <svg class="brand-book-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 6.5C9.4 4.8 6.2 4.5 3 5.4v12.1c3.2-.9 6.4-.6 9 1.1m0-12.1c2.6-1.7 5.8-2 9-1.1v12.1c-3.2-.9-6.4-.6-9 1.1m0-12.1v12.1" />
+      </svg>
+    </div>
+  </a>
+  <div class="topbar-logo">🐍&nbsp;Py<span>thon</span></div>
+  <div class="topbar-badge">Урок 5</div>
+  <div class="topbar-progress"></div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout" id="layout">
+
+  <!-- LEFT: THEORY & PRACTICE -->
+  <div class="left-panel" id="leftPanel">
+    <div class="lesson-content">
+      <div class="lesson-hero">
+    <div class="snake-mascot">⌨️</div>
+    <div class="lesson-num">Модуль 1</div>
+    <h1 class="lesson-title"><span>Ввод данных</span></h1>
+    <p class="lesson-desc">Программа становится живой, когда она умеет слушать пользователя. Научимся получать информацию с клавиатуры и превращать её в нужный тип.</p>
+  </div>
+
+  
+
+  <!-- SECTION 1 -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div class="section-icon blue"><i class="pb-icon" data-flaticon="download"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 1</div>
+        <div class="section-title">Функция input()</div>
+      </div>
+    </div>
+
+    <div class="card highlight">
+      <p>Функция <span class="ic">input()</span> останавливает выполнение программы и ждет, пока пользователь что-нибудь введет и нажмет <strong>Enter</strong>.</p>
+      <p>Внутри скобок можно написать подсказку для пользователя — текст, который он увидит перед вводом.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code1')">Копировать</button>
+      </div>
+      <pre id="code1"><span class="cf">input</span>()  <span class="cc"># Просто ждет ввода</span>
+<span class="cf">input</span>(<span class="cs">"Как тебя зовут? "</span>) <span class="cc"># Выводит подсказку</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Что делает программа, когда доходит до функции input()?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Сразу завершает работу</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q1')">Останавливается и ждет нажатия Enter</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q1')">Очищает экран</button>
+      </div>
+      <div class="quiz-feedback" id="q1-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 2 -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div class="section-icon orange"><i class="pb-icon" data-flaticon="layers"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 2</div>
+        <div class="section-title">Сохранение в переменную</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <p>Чтобы использовать то, что ввел пользователь, результат функции <span class="ic">input()</span> нужно сохранить в переменную.</p>
+      <p><strong>Важно:</strong> всё, что возвращает <span class="ic">input()</span>, всегда является <strong>строкой (str)</strong>, даже если пользователь ввел число.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code2')">Копировать</button>
+      </div>
+      <pre id="code2">name = <span class="cf">input</span>(<span class="cs">"Введи имя: "</span>)
+<span class="cf">print</span>(<span class="cs">"Привет, "</span> + name)
+age = <span class="cf">input</span>(<span class="cs">"Сколько тебе лет? "</span>)
+<span class="cf">print</span>(<span class="cf">type</span>(age)) <span class="cc"># Всегда выведет &lt;class 'str'&gt;</span></pre>
+</div>
+
+<div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Какого типа будут данные в переменной x = input(), если пользователь ввел число 10?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">int (целое число)</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q2')">str (строка)</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q2')">float (дробное)</button>
+      </div>
+      <div class="quiz-feedback" id="q2-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+  <!-- SECTION 3 -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div class="section-icon green"><i class="pb-icon" data-flaticon="settings-sliders"></i></div>
+      <div class="section-meta">
+        <div class="section-tag">Тема 3</div>
+        <div class="section-title">Преобразование типов</div>
+      </div>
+    </div>
+
+    <div class="card highlight-green">
+      <p>Чтобы работать с введенным значением как с числом (складывать, умножать), его нужно превратить из строки в число с помощью функций <strong>int()</strong> или <strong>float()</strong>.</p>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang">Python</span>
+        <button class="copy-btn" onclick="copyCode(this, 'code3')">Копировать</button>
+      </div>
+      <pre id="code3"><span class="cc"># Превращаем ввод в целое число</span>
+age = <span class="cf">int</span>(<span class="cf">input</span>(<span class="cs">"Ваш возраст: "</span>))
+<span class="cf">print</span>(age + <span class="cn">1</span>) <span class="cc"># Теперь математика работает!</span>
+<span class="cc"># Превращаем ввод в дробное число</span>
+weight = <span class="cf">float</span>(<span class="cf">input</span>(<span class="cs">"Вес в кг: "</span>))
+<span class="cf">print</span>(weight * <span class="cn">2</span>)</pre>
+</div>
+
+<button class="try-card" onclick="loadInputExample()">
+      <span class="try-icon"><i class="pb-icon" data-flaticon="play"></i></span>
+      <div>
+        <div class="try-text-title">Попробуй ввод!</div>
+        <div class="try-text-sub">Загрузить пример с калькулятором в компилятор →</div>
+      </div>
+      <span class="try-arrow">→</span>
+    </button>
+
+    <div class="quiz-card">
+      <div class="quiz-q"><i class="pb-icon" data-flaticon="target"></i> Как правильно получить от пользователя целое число?</div>
+      <div class="quiz-opts">
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">number = input(int)</button>
+        <button class="quiz-opt" onclick="quiz(this,'wrong','q3')">number = input()</button>
+        <button class="quiz-opt" onclick="quiz(this,'correct','q3')">number = int(input())</button>
+      </div>
+      <div class="quiz-feedback" id="q3-feedback"></div>
+    </div>
+  </div>
+
+  <div class="section-divider"></div>
+
+<!-- SECTION: INPUT PRACTICE -->
+      <div class="section" id="input-practice">
+        <div class="section-header">
+          <div class="section-icon blue"><i class="pb-icon" data-flaticon="comments"></i></div>
+          <div class="section-meta">
+            <div class="section-tag">Ввод данных</div>
+            <div class="section-title">Задания: диалог с программой</div>
+          </div>
+        </div>
+
+        <div class="card highlight">
+          <p>Функция <span class="ic">input()</span> всегда возвращает строку. Не забывай превращать её в числа, если планируешь что-то считать!</p>
+        </div>
+
+        <ul class="steps">
+          <li data-python-task-id="task-001">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Знакомство:</strong> Спроси имя пользователя через <span class="ic">name = input("Как тебя зовут? ")</span> и выведи <span class="ic">f"Привет, {name}!"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-002">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Два вопроса подряд:</strong> Спроси у пользователя его имя и город в две переменные, а затем выведи их в одном <span class="ic">print()</span> с параметром <span class="ic">sep=" — "</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-003">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Ввод целого числа:</strong> Спроси возраст пользователя и сразу преобразуй его в число: <span class="ic">age = int(input("Сколько тебе лет? "))</span>. Выведи через f-строку, сколько ему будет через <span class="ic">5</span> лет.
+            </div>
+          </li>
+          <li data-python-task-id="task-004">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Проверка типа ввода:</strong> Спроси любое число через обычный <span class="ic">raw = input()</span>, затем создай <span class="ic">num = int(raw)</span>. Выведи <span class="ic">type(raw)</span> и <span class="ic">type(num)</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-005">
+            <span class="step-num">5</span>
+            <div>
+              <strong>Эхо-повторитель:</strong> Попроси пользователя ввести слово (<span class="ic">str</span>) и количество повторов (<span class="ic">int</span>). Выведи это слово указанное число раз с помощью оператора <span class="ic">*</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-006">
+            <span class="step-num">6</span>
+            <div>
+              <strong>Дробный ввод float():</strong> Спроси цену товара через <span class="ic">float(input())</span> и выведи новую цену со скидкой <span class="ic">15.5</span> в формате f-строки.
+            </div>
+          </li>
+          <li data-python-task-id="task-007">
+            <span class="step-num">7</span>
+            <div>
+              <strong>Площадь и периметр:</strong> Запроси у пользователя длину и ширину прямоугольника (<span class="ic">float</span>). Сохрани площадь и периметр в переменные и выведи их через f-строку.
+            </div>
+          </li>
+          <li data-python-task-id="task-008">
+            <span class="step-num">8</span>
+            <div>
+              <strong>Конвертер валют:</strong> Запроси сумму в долларах (<span class="ic">float</span>) и курс обмена (<span class="ic">float</span>). Посчитай итоговую сумму и выведи её с параметром <span class="ic">end=" тг\n"</span>.
+            </div>
+          </li>
+          <li data-python-task-id="task-009">
+            <span class="step-num">9</span>
+            <div>
+              <strong>Год рождения:</strong> Запроси у пользователя текущий год (<span class="ic">int</span>) и его возраст (<span class="ic">int</span>). Вычисли примерный год рождения, сохрани в переменную и выведи в f-строке.
+            </div>
+          </li>
+          <li data-python-task-id="task-010">
+            <span class="step-num">10</span>
+            <div>
+              <strong>Кассовый чек с вводом:</strong> Запроси у пользователя название товара (<span class="ic">str</span>), цену за штуку (<span class="ic">float</span>) и количество (<span class="ic">int</span>). Выведи аккуратный чек из трёх строк с разделителями <span class="ic">"----------------"</span> и итоговой суммой.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- DIVIDER -->
+  <div class="divider" id="divider"></div>
+
+  <!-- RIGHT: PYTHON STUDIO -->
+  <div class="right-panel" id="rightPanel" aria-label="Python мастерская"></div>
+
+</div>
+
+<script src="../скрипты/python-progress.js?v=20261203-embedded1"></script>
+<script src="../скрипты/python-lesson-studio.js?v=20261202-studio1"></script>
+<script src="../скрипты/python-basics.js?v=20261202-studio1"></script>
+</body>
+</html>

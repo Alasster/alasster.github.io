@@ -276,10 +276,10 @@ function initNavigation() {
         </button>
         <div class="python-account-menu" id="pythonAccountMenu" hidden>
           <div class="python-account-heading" id="pythonAccountHeading"><strong id="pythonAccountName"></strong><span id="pythonAccountRole"></span></div>
-          <a id="pythonLoginLink" class="python-account-action" href="https://cabinet.alasster.site/login" hidden>
+          <a id="pythonLoginLink" class="python-account-action" href="https://alasster-cabinet.onrender.com/login" hidden>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Войти
           </a>
-          <a id="pythonCabinetLink" class="python-account-action" href="https://cabinet.alasster.site/">
+          <a id="pythonCabinetLink" class="python-account-action" href="https://alasster-cabinet.onrender.com/">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>Личный кабинет
           </a>
           <a id="pythonPlaygroundLink" class="python-account-action" href="../playground/python/" target="_blank" rel="noopener noreferrer">
@@ -296,7 +296,7 @@ function initNavigation() {
       const link = document.getElementById('pythonCabinetLink');
       const loginLink = document.getElementById('pythonLoginLink');
       const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-      const base = window.AlassterBackend?.url || window.ALASSTER_CABINET_URL || (local ? 'http://127.0.0.1:8010' : 'https://cabinet.alasster.site');
+      const base = window.AlassterBackend?.url || window.ALASSTER_CABINET_URL || (local ? 'http://127.0.0.1:8010' : 'https://alasster-cabinet.onrender.com');
       if (link) link.href = new URL('/', base).href;
       if (loginLink) loginLink.href = new URL(`/login?return_to=${encodeURIComponent(location.href)}`, base).href;
     };
