@@ -21,6 +21,7 @@ for(const role of ['superadmin','user','teacher']){
  assert.equal((await me.json()).role,role)
  assert.equal((await get('/api/me',h,'PATCH')).status,405)
 }
+assert.equal((await get(encodeURI("/site/стили/q2.css"),{cookie})).status,200)
 for(const p of ['/bench','/screen/superadmin','/storage','/api/backup/list'])assert.equal((await get(p,{cookie})).status,404)
 assert.equal((await get('/submit',{origin,cookie,'X-Test':'alasster-v3'},'POST')).status,405)
 console.log('Stage gate, roles, denied writes and private benchmark isolation OK')

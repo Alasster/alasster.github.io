@@ -3593,7 +3593,8 @@ export default {async fetch(r,env){
   page.headers.set('X-Frame-Options','DENY')
   return page
  }
- if(!Object.hasOwn(assets,p)&&!/^\/api\/[a-z0-9_/-]+$/.test(p))return new Response(null,{status:404})
+ let path;try{path=decodeURIComponent(p)}catch{return new Response(null,{status:400})}
+ if(!Object.hasOwn(assets,path)&&!/^\/api\/[a-z0-9_/-]+$/.test(p))return new Response(null,{status:404})
  const result=await preview.fetch(r,{LOADTEST:env.LOADTEST})
  const out=new Response(result.body,result)
  out.headers.set('Cache-Control','private, no-store')
