@@ -2998,6 +2998,7 @@ async function ui(withBackoff,retryDelay){
      try{
       const {token}=await post('join',launch,i)
       await post('start',launch,i,token)
+      await post('heartbeat',launch,i,token)
       await post('save',launch,i,token)
       await post('submit',launch,i,token)
       times.push(Math.round(performance.now()-s))
@@ -3132,7 +3133,10 @@ export default {async fetch(r,bindings){
   }
   headers['X-Attempt-Token']=token
   if(action==='start')await call('student/start',{})
-  else if(action==='save'){
+  else if(action==='heartbeat'){
+   const pulse=await call('student/heartbeat',{})
+   if(pulse.status!=='in_progress'||pulse.launch_status!=='active')throw Error('admission')
+  }else if(action==='save'){
    const saved=await call('student/save',{task_id:JSON.parse(l.snapshot_tasks_json)[0].id,answer:'A',version:0})
    if(saved.version!==1)throw Error('version')
   }else if(action==='submit'){

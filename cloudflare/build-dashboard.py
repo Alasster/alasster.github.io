@@ -22,8 +22,14 @@ build=(root/'bundle.py').read_text().split("visit('backend')")[0]
 exec(compile(build,'bundle','exec'))
 visit('combined')
 visit('d1-images')
+visit('retry')
 out=''.join("import * as lib_"+k+" from 'node:"+k+"'\n" for k in sorted(native))+''.join(modules.values())
 out=out.replace('const backend=m_backend\n','const backend=m_backend.default\n')
-out+='const template='+json.dumps(html,ensure_ascii=False)+'\nconst assets='+json.dumps(assets,ensure_ascii=False,indent=1)+'\n'+(root/'dashboard-preview.js').read_text()
+out+='const template='+json.dumps(html,ensure_ascii=False)+'\nconst assets='+json.dumps(assets,ensure_ascii=False,indent=1)+'\n'
+# Compose both entry points in one closed editor preview with one module graph.
+schema=(root/'full-preview.mjs').read_text().split('\nconst schemas=',1)[1].split('\n',1)[0]
+bench=(root/'full-bench.js').read_text().replace('export const ','const ').replace('export default ','return ')
+out+='const schemas='+schema+'\nconst bench=(()=>{\n'+bench+'\n})()\n'
+out+=(root/'dashboard-preview.js').read_text()
 (root/'dashboard-preview.mjs').write_text(out)
 print(len(out),len(out.encode()))

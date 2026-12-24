@@ -20,6 +20,14 @@ try:
             data=json.loads(probe.inner_text(timeout=28000).removesuffix(' END'))
             print(data,flush=True)
             assert not data['errors'] and all(v.endswith(' 200') for v in data['calls'])
+        page.get_by_text('Load test',exact=True).click()
+        page.get_by_role('button',name='schema',exact=True).click()
+        page.locator('pre').filter(has_text='ready').wait_for(timeout=5000)
+        page.get_by_role('button',name='90 burst',exact=True).click()
+        result=json.loads(page.locator('pre').filter(has_text='"db"').inner_text(timeout=60000))
+        print(result,flush=True)
+        assert result['ok']==90 and result['log']['heartbeat 200 worker']==90
+        assert result['db']==dict(joined=90,submitted=90,correct=90,receipts=90,ips=0)
         browser.close()
 finally:
     proc.terminate()

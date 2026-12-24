@@ -27,7 +27,7 @@ console.log('4 isolated registrations, logins, drafts, projects and logouts OK')
 const {launch}=await post('prepare')
 await Promise.all(Array.from({length:90},async(_,i)=>{
  const {token}=await post('join',launch,i)
- for(const act of ['start','save','submit'])await post(act,launch,i,token)
+ for(const act of ['start','heartbeat','save','submit'])await post(act,launch,i,token)
 }))
 assert.deepEqual(await post('verify',launch),{joined:90,submitted:90,correct:90,receipts:90,ips:0})
 console.log('90 full synthetic submissions OK')

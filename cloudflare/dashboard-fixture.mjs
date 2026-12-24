@@ -21,7 +21,8 @@ if(app===replay){
 }
 const server=createServer(async(req,res)=>{
  try{
- const result=await app.fetch(new Request('http://localhost'+req.url,{method:req.method,headers:req.headers}),{LOADTEST:db})
+ const chunks=[];for await(const chunk of req)chunks.push(chunk)
+ const result=await app.fetch(new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined}),{LOADTEST:db})
  res.writeHead(result.status,Object.fromEntries(result.headers))
  res.end(Buffer.from(await result.arrayBuffer()))
  }catch(e){console.error(e.message);res.writeHead(500);res.end()}

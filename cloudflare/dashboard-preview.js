@@ -64,7 +64,9 @@ function menu(){
 export default {async fetch(r,bindings){
  const db=bindings.LOADTEST,p=decodeURIComponent(new URL(r.url).pathname)
  if(!db||bindings.CABINET||bindings.GENERATOR)return new Response(null,{status:403})
- if(p==='/')return asHtml('<button>storage</button>'+roles.map(x=>'<button>'+x+'</button>').join('')+'<pre>UI v1</pre><iframe style="width:100%;height:90vh"></iframe><script>('+menu.toString()+')()</script>')
+ if(p==='/bench'&&r.method==='GET')return bench.fetch(new Request(new URL('/',r.url)),bindings)
+ if(r.method==='POST'&&r.headers.get('X-Test')==='alasster-v3')return bench.fetch(r,bindings)
+ if(p==='/')return asHtml('<a href="/bench">Load test</a> <button>storage</button>'+roles.map(x=>'<button>'+x+'</button>').join('')+'<pre>UI v1</pre><iframe style="width:100%;height:90vh"></iframe><script>('+menu.toString()+')()</script>')
  if(p==='/storage'&&r.method==='POST'&&r.headers.get('X-Preview')==='storage'){
   try{
    await db.prepare(m_d1_images.imageSchema).run()
