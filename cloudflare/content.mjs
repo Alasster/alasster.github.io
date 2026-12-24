@@ -19,7 +19,10 @@ export async function content(req,env,user){
  const p=new URL(req.url).pathname
  const match=/^\/static\/uploads\/([a-f0-9]{20,32}\.(png|jpg|jpeg|gif|webp|bmp|svg))$/.exec(p)
  if(match&&req.method==='GET'){
-  const file=await env.IMAGES?.get('uploads/'+match[1])
+  if(!env.IMAGES)return fail(503,'Хранилище недоступно')
+  let file
+  try{file=await env.IMAGES.get('uploads/'+match[1])}
+  catch{return fail(503,'Ошибка чтения изображения')}
   if(!file)return fail(404,'Файл не найден')
   return new Response(file.body,{headers:{'Content-Type':types[match[2]],'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox",'X-Content-Type-Options':'nosniff'}})
  }
@@ -33,7 +36,7 @@ export async function content(req,env,user){
   const bytes=new Uint8Array(await file.arrayBuffer())
   if(!validImage(bytes,ext))return fail(400,'Формат изображения не совпадает')
   const filename=randomUUID().replaceAll('-','')+'.'+ext
-  await env.IMAGES.put('uploads/'+filename,bytes,{httpMetadata:{contentType:types[ext]}})
+  try{await env.IMAGES.put('uploads/'+filename,bytes,{httpMetadata:{contentType:types[ext]}})}catch{return fail(503,'Изображение не сохранено')}
   return reply({ok:true,filename,url:'/static/uploads/'+filename})
  }
  const b=await req.json().catch(()=>null)

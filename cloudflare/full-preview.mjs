@@ -23,7 +23,10 @@ async function content(req,env,user){
  const p=new URL(req.url).pathname
  const match=/^\/static\/uploads\/([a-f0-9]{20,32}\.(png|jpg|jpeg|gif|webp|bmp|svg))$/.exec(p)
  if(match&&req.method==='GET'){
-  const file=await env.IMAGES?.get('uploads/'+match[1])
+  if(!env.IMAGES)return fail(503,'Хранилище недоступно')
+  let file
+  try{file=await env.IMAGES.get('uploads/'+match[1])}
+  catch{return fail(503,'Ошибка чтения изображения')}
   if(!file)return fail(404,'Файл не найден')
   return new Response(file.body,{headers:{'Content-Type':types[match[2]],'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; sandbox",'X-Content-Type-Options':'nosniff'}})
  }
@@ -37,7 +40,7 @@ async function content(req,env,user){
   const bytes=new Uint8Array(await file.arrayBuffer())
   if(!validImage(bytes,ext))return fail(400,'Формат изображения не совпадает')
   const filename=randomUUID().replaceAll('-','')+'.'+ext
-  await env.IMAGES.put('uploads/'+filename,bytes,{httpMetadata:{contentType:types[ext]}})
+  try{await env.IMAGES.put('uploads/'+filename,bytes,{httpMetadata:{contentType:types[ext]}})}catch{return fail(503,'Изображение не сохранено')}
   return reply({ok:true,filename,url:'/static/uploads/'+filename})
  }
  const b=await req.json().catch(()=>null)
@@ -95,7 +98,9 @@ async function ksp(req,db,user,catalog,queue){
  }
  if(path==='/api/ksp'&&req.method==='POST'){
   const body=await req.json().catch(()=>null),key=body?.lesson_path
-  if(typeof key!=='string'||!Array.isArray(catalog)||!catalog.some(g=>g.groups.some(q=>q.lessons.some(l=>l.file_path===key))))return fail(422,'Урок не найден')
+  const extra=typeof key==='string'&&key.startsWith('доп|')
+  const file=extra?key.slice(4):key
+  if((extra&&!file.startsWith('10 ОГН/'))||typeof key!=='string'||!Array.isArray(catalog)||!catalog.some(g=>g.groups.some(q=>q.lessons.some(l=>l.file_path===file))))return fail(422,'Урок не найден')
   const current=await q('SELECT * FROM ksp_jobs WHERE lesson=?',key).first()
   if(current&&(current.status==='ready'&&!body.force||['queued','generating','saving'].includes(current.status)))return reply(view(current),202)
   if(!queue)return fail(503,'Генератор КСП не подключён')
@@ -128,7 +133,7 @@ async function processJob(db,id,provider){
   if(!['СОР','СОЧ'].includes(plan.type)&&plan.stages.length<5)throw Error()
   if(!await provider.validate(plan,job.lesson))throw Error()
   await db.prepare("UPDATE ksp_jobs SET status='saving',message='Сохранение' WHERE id=?").bind(id).run()
-  const file=await provider.save(plan,id)
+  const file=await provider.save(plan,id,job.lesson)
   if(typeof file!=='string'||!/^[-\w]+$/.test(file))throw Error()
   await db.prepare("UPDATE ksp_jobs SET document=?,status='ready',message='Готово',updated_at=unixepoch() WHERE id=?").bind(file,id).run()
   return true
