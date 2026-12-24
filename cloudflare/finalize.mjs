@@ -5,7 +5,7 @@ import {grade} from './grade.mjs'
 // Each chunk claims only attempts whose saved versions still match.
 export async function finishSaved(db,launch,expired=false){
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
- const filter=expired?" AND julianday(s.server_deadline)<=julianday('now')":''
+ const filter=expired?" AND julianday(s.server_deadline)<julianday('now','-10 seconds')":''
  const attempts=(await q(`SELECT s.id,s.variant,s.server_deadline,p.tasks_json FROM student_attempts s
   LEFT JOIN logic_attempt_tasks p ON p.attempt_id=s.id WHERE s.launch_id=? AND s.status='in_progress'${filter} ORDER BY s.id LIMIT 120`,launch.id).all()).results
  const closed=[]
@@ -54,7 +54,7 @@ export async function finishSaved(db,launch,expired=false){
 }
 export async function expireNext(db,rooms){
  const launch=await db.prepare(`SELECT l.*,t.quarter FROM launches l JOIN tests t ON l.test_id=t.id
-  JOIN student_attempts s ON s.launch_id=l.id WHERE s.status='in_progress' AND julianday(s.server_deadline)<=julianday('now')
+  JOIN student_attempts s ON s.launch_id=l.id WHERE s.status='in_progress' AND julianday(s.server_deadline)<julianday('now','-10 seconds')
   ORDER BY julianday(s.server_deadline) LIMIT 1`).bind().first()
  if(!launch)return 0
  const ids=await finishSaved(db,launch,true)

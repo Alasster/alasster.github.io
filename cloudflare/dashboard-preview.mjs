@@ -1077,7 +1077,7 @@ const {grade}=m_grade
 // Each chunk claims only attempts whose saved versions still match.
 async function finishSaved(db,launch,expired=false){
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
- const filter=expired?" AND julianday(s.server_deadline)<=julianday('now')":''
+ const filter=expired?" AND julianday(s.server_deadline)<julianday('now','-10 seconds')":''
  const attempts=(await q(`SELECT s.id,s.variant,s.server_deadline,p.tasks_json FROM student_attempts s
   LEFT JOIN logic_attempt_tasks p ON p.attempt_id=s.id WHERE s.launch_id=? AND s.status='in_progress'${filter} ORDER BY s.id LIMIT 120`,launch.id).all()).results
  const closed=[]
@@ -1126,7 +1126,7 @@ async function finishSaved(db,launch,expired=false){
 }
 async function expireNext(db,rooms){
  const launch=await db.prepare(`SELECT l.*,t.quarter FROM launches l JOIN tests t ON l.test_id=t.id
-  JOIN student_attempts s ON s.launch_id=l.id WHERE s.status='in_progress' AND julianday(s.server_deadline)<=julianday('now')
+  JOIN student_attempts s ON s.launch_id=l.id WHERE s.status='in_progress' AND julianday(s.server_deadline)<julianday('now','-10 seconds')
   ORDER BY julianday(s.server_deadline) LIMIT 1`).bind().first()
  if(!launch)return 0
  const ids=await finishSaved(db,launch,true)
@@ -2782,7 +2782,7 @@ async function teacher(req,db,principal,rooms){
   return reply(rows.map(({attempt_token,device_token,ip_address,user_agent,...a})=>{
    const variant=String(a.variant||'1'),n=tasks(launch,variant).length
    return {...a,variant,task_count:n,total_score:cents(a.total_score||0),is_away:!!a.is_away,
-    is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=25000),
+    is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=45000),
     progress_pct:n?Math.round(a.answered_count*1000/n)/10:0,
     launch_publish_scores:launch.publish_scores,launch_publish_answers:launch.publish_answers,launch_publish_comments:launch.publish_comments,
     results_published:!!(a.publish_results_override??(launch.publish_scores||launch.publish_answers||launch.publish_comments))}

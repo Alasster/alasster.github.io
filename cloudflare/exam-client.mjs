@@ -22,6 +22,12 @@ async function submitWorkOnce(isAutoExpired = false) {
   const retryDelay = ${retryDelay.toString()};`)
  replace('const allAnswers = collectAllAnswers();',`const allAnswers = collectAllAnswers();
   const frozenBody = JSON.stringify({final_confirmation:true,auto_expired:isAutoExpired,answers:allAnswers});
+  // Spread timer-driven submissions only. Freeze answers first; manual clicks stay immediate.
+  if (isAutoExpired) {
+    const delay = Math.floor(Math.random()*3000);
+    await new Promise(resolve => setTimeout(resolve,delay));
+    if (getStudentToken() !== token) return;
+  }
   let retryBudget = 30000;`)
  replace('    try {\n      if (submitBtn)', '    let timeoutId;\n    try {\n      if (submitBtn)')
  replace('const timeoutId = setTimeout', 'timeoutId = setTimeout')
@@ -30,10 +36,10 @@ async function submitWorkOnce(isAutoExpired = false) {
           auto_expired: isAutoExpired,
           answers: allAnswers
         }),`, 'body: frozenBody,')
- replace('      if (!res.ok) {',`      if (res.status === 429) {
+ replace('      if (!res.ok) {',`      if (res.status === 429 || res.headers.get("cf-mitigated") === "challenge") {
         const challenge = res.headers.get("cf-mitigated") === "challenge" || /text\\/html/i.test(res.headers.get("content-type") || "");
         const ms = retryDelay(res.headers.get("Retry-After"),Date.now(),attempt-1);
-        lastError = new Error(challenge ? "Нужна проверка Cloudflare. Не закрывайте страницу." : "Сервер занят. Повторите через " + Math.ceil(ms/1000) + " с.");
+        lastError = new Error(challenge ? "Сдача не подтверждена. Cloudflare запросил проверку. Оставьте страницу открытой и сообщите учителю." : "Сервер занят. Повторите через " + Math.ceil(ms/1000) + " с.");
         if (challenge || ms > retryBudget || attempt === maxRetries) break;
         retryBudget -= ms;
         if (submitBtn) submitBtn.textContent = "Сервер занят. Повтор через " + Math.ceil(ms/1000) + " с.";
@@ -52,7 +58,10 @@ async function submitWorkOnce(isAutoExpired = false) {
       }
       successData = receipt;`)
  replace('    } catch (err) {','    } catch (err) {\n      clearTimeout(timeoutId);')
- return source.slice(0,begin)+part+source.slice(end)
+ const before=source.slice(0,begin)
+ if(!before.includes('setInterval(syncExamTimer, 30000)')||!before.includes('if (!isExamActive || timerSyncPending)'))throw Error('Review heartbeat before rebuilding')
+ return before.replace('setInterval(syncExamTimer, 30000)','setInterval(syncExamTimer, 30000 + Math.floor(Math.random()*5000))')
+  .replace('if (!isExamActive || timerSyncPending)','if (!isExamActive || timerSyncPending || pendingSubmission)')+part+source.slice(end)
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const src=readFileSync(new URL('../Личный кабинет/generator/static/js/student.js',import.meta.url),'utf8')

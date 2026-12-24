@@ -27,7 +27,7 @@ export async function teacher(req,db,principal,rooms){
   return reply(rows.map(({attempt_token,device_token,ip_address,user_agent,...a})=>{
    const variant=String(a.variant||'1'),n=tasks(launch,variant).length
    return {...a,variant,task_count:n,total_score:cents(a.total_score||0),is_away:!!a.is_away,
-    is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=25000),
+    is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=45000),
     progress_pct:n?Math.round(a.answered_count*1000/n)/10:0,
     launch_publish_scores:launch.publish_scores,launch_publish_answers:launch.publish_answers,launch_publish_comments:launch.publish_comments,
     results_published:!!(a.publish_results_override??(launch.publish_scores||launch.publish_answers||launch.publish_comments))}
