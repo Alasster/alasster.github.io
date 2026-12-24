@@ -1,0 +1,27 @@
+from pathlib import Path
+import sys,re,base64,json,gzip
+root=Path(__file__).resolve().parent
+src=Path(sys.argv[1]) if len(sys.argv)>1 else root.parent/'Личный кабинет'
+def get(path):
+    a=src/path if not path.startswith('site/') else src.parent/path[5:]
+    return (a if a.exists() else src/Path(path).name).read_bytes()
+html=get('dashboard.html').decode()
+html=re.sub(r'<link [^>]*href="https://[^>]+>','',html)
+assets={}
+for path in re.findall(r'(?:src|href)="(/[^"?]+\.(?:css|js))',html):
+    data=get(path[1:])
+    if path=='/static/test-generator.js':
+        marker=b'document.addEventListener("DOMContentLoaded", async () => {'
+        assert data.count(marker)==1
+        data=data.replace(marker,marker+b'\n  if(document.querySelector("[data-cabinet-section]"))return;')
+    assets[path]=base64.b64encode(gzip.compress(data,mtime=0)).decode()
+assert len(assets)==19,len(assets)
+build=(root/'bundle.py').read_text().split("visit('backend')")[0]
+exec(compile(build,'bundle','exec'))
+visit('combined')
+visit('d1-images')
+out=''.join("import * as lib_"+k+" from 'node:"+k+"'\n" for k in sorted(native))+''.join(modules.values())
+out=out.replace('const backend=m_backend\n','const backend=m_backend.default\n')
+out+='const template='+json.dumps(html,ensure_ascii=False)+'\nconst assets='+json.dumps(assets,ensure_ascii=False,indent=1)+'\n'+(root/'dashboard-preview.js').read_text()
+(root/'dashboard-preview.mjs').write_text(out)
+print(len(out),len(out.encode()))
