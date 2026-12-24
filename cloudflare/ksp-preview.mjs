@@ -123,26 +123,49 @@ async function exportStoredPlan(db,id,upload){
   WHERE p.id=? AND j.status='ready' AND j.document=?`,id,file).first()
  if(!source)return false
  const plan=JSON.parse(source.body)
- const claim=await q("INSERT OR IGNORE INTO ksp_exports(plan_id,state) VALUES(?,'sending') RETURNING plan_id",id).first()
- if(!claim)return false
+ const claim=await q(`INSERT INTO ksp_exports(plan_id,state) VALUES(?,'sending')
+  ON CONFLICT(plan_id) DO UPDATE SET state='sending',updated_at=unixepoch()
+  WHERE ksp_exports.state='not_sent' RETURNING plan_id`,id).first()
+ if(!claim)return reconcileStoredPlan(db,id,upload)
+ let doc
  try{
-  const doc=await upload(plan,id,source.lesson)
+  doc=await upload(plan,id,source.lesson)
   if(typeof doc!=='string'||!/^[-\w]+$/.test(doc))throw Error('Missing Drive document id')
+  return await confirmExport(db,id,doc)
+ }catch(e){
+  const state=e?.beforeUpload===true?'not_sent':'unconfirmed'
   await db.batch([
-   q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=?",doc,id),
-   q("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE lesson=? AND document=?",doc,source.lesson,file)
-  ])
-  return true
- }catch{
-  await db.batch([
-   q("UPDATE ksp_exports SET state='unconfirmed',updated_at=unixepoch() WHERE plan_id=? AND state='sending'",id),
+   q("UPDATE ksp_exports SET state=?,updated_at=unixepoch() WHERE plan_id=? AND state='sending'",state,id),
    q("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Загрузка в Google Диск не подтверждена' WHERE lesson=? AND document=?",source.lesson,file)
   ])
-  return false
+  return state==='unconfirmed'&&await reconcileStoredPlan(db,id,upload)
  }
 }
 
-return {ksp,processJob,exportStoredPlan}})()
+async function confirmExport(db,id,doc){
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const [confirmed]=await db.batch([
+  q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=? AND state IN ('sending','unconfirmed') RETURNING plan_id",doc,id),
+  q(`UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch()
+    WHERE document=? AND lesson=(SELECT lesson FROM ksp_plans WHERE id=?)
+    AND EXISTS(SELECT 1 FROM ksp_exports WHERE plan_id=? AND state='sent' AND document=?)`,doc,'d1:'+id,id,id,doc)
+ ])
+ return confirmed.results.length===1
+}
+
+// A lost upload response must never trigger another POST. Only a unique match is accepted.
+async function reconcileStoredPlan(db,id,upload){
+ if(typeof upload?.find!=='function')return false
+ const pending=await db.prepare(`SELECT plan_id FROM ksp_exports WHERE plan_id=? AND
+  (state='unconfirmed' OR (state='sending' AND updated_at<unixepoch()-180))`).bind(id).first()
+ if(!pending)return false
+ try{
+  const doc=await upload.find(id)
+  return typeof doc==='string'&&/^[-\w]+$/.test(doc)&&await confirmExport(db,id,doc)
+ }catch{return false}
+}
+
+return {ksp,processJob,exportStoredPlan,reconcileStoredPlan}})()
 const m_ksp_templates=(()=>{
 const timing = {
   "Урок": [
@@ -287,9 +310,10 @@ function driveOAuth(env,http=fetch){
 }
 function driveUploader({folder,accessToken},http=fetch){
  if(!/^[-\w]+$/.test(folder||'')||typeof accessToken!=='function')return
- return async(plan,id)=>{
-   const token=await accessToken()
-   if(!token)throw Error('Missing Drive authorization')
+ const upload=async(plan,id)=>{
+   let token
+   try{token=await accessToken()}catch{}
+   if(!token)throw Object.assign(Error('Missing Drive authorization'),{beforeUpload:true})
    const boundary='ksp_'+crypto.randomUUID()
    const meta={name:'КСП '+plan.header.theme,mimeType:'application/vnd.google-apps.document',parents:[folder],appProperties:{job:id}}
    const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: text/html; charset=UTF-8','',html(plan),'--'+boundary+'--',''].join('\r\n')
@@ -297,6 +321,24 @@ function driveUploader({folder,accessToken},http=fetch){
     {Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,60000)
    return result.id
  }
+ upload.find=async id=>{
+   if(!/^[a-f0-9-]{36}$/.test(id))return null
+   const token=await accessToken()
+   if(!token)return null
+   const mime='application/vnd.google-apps.document'
+   const q=`trashed = false and '${folder}' in parents and mimeType = '${mime}' and appProperties has { key='job' and value='${id}' }`
+   const params=new URLSearchParams({q,spaces:'drive',pageSize:'2',supportsAllDrives:'true',includeItemsFromAllDrives:'true',
+    fields:'incompleteSearch,nextPageToken,files(id,parents,mimeType,trashed,appProperties)'})
+   const res=await http('https://www.googleapis.com/drive/v3/files?'+params,{
+    method:'GET',redirect:'error',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)})
+   if(!res.ok)return null
+   const page=await res.json()
+   if(page.incompleteSearch||page.nextPageToken||!Array.isArray(page.files)||page.files.length!==1)return null
+   const file=page.files[0]
+   return file?.appProperties?.job===id&&file.trashed===false&&file.mimeType===mime&&
+    Array.isArray(file.parents)&&file.parents.includes(folder)&&/^[-\w]+$/.test(file.id||'')?file.id:null
+ }
+ return upload
 }
 function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,lesson},http=fetch){
  if(!GEMINI_API_KEY||!/^[-.\w]+$/.test(GEMINI_MODEL||'')||!lesson)return

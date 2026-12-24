@@ -49,9 +49,10 @@ export function driveOAuth(env,http=fetch){
 }
 export function driveUploader({folder,accessToken},http=fetch){
  if(!/^[-\w]+$/.test(folder||'')||typeof accessToken!=='function')return
- return async(plan,id)=>{
-   const token=await accessToken()
-   if(!token)throw Error('Missing Drive authorization')
+ const upload=async(plan,id)=>{
+   let token
+   try{token=await accessToken()}catch{}
+   if(!token)throw Object.assign(Error('Missing Drive authorization'),{beforeUpload:true})
    const boundary='ksp_'+crypto.randomUUID()
    const meta={name:'КСП '+plan.header.theme,mimeType:'application/vnd.google-apps.document',parents:[folder],appProperties:{job:id}}
    const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: text/html; charset=UTF-8','',html(plan),'--'+boundary+'--',''].join('\r\n')
@@ -59,6 +60,24 @@ export function driveUploader({folder,accessToken},http=fetch){
     {Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,60000)
    return result.id
  }
+ upload.find=async id=>{
+   if(!/^[a-f0-9-]{36}$/.test(id))return null
+   const token=await accessToken()
+   if(!token)return null
+   const mime='application/vnd.google-apps.document'
+   const q=`trashed = false and '${folder}' in parents and mimeType = '${mime}' and appProperties has { key='job' and value='${id}' }`
+   const params=new URLSearchParams({q,spaces:'drive',pageSize:'2',supportsAllDrives:'true',includeItemsFromAllDrives:'true',
+    fields:'incompleteSearch,nextPageToken,files(id,parents,mimeType,trashed,appProperties)'})
+   const res=await http('https://www.googleapis.com/drive/v3/files?'+params,{
+    method:'GET',redirect:'error',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)})
+   if(!res.ok)return null
+   const page=await res.json()
+   if(page.incompleteSearch||page.nextPageToken||!Array.isArray(page.files)||page.files.length!==1)return null
+   const file=page.files[0]
+   return file?.appProperties?.job===id&&file.trashed===false&&file.mimeType===mime&&
+    Array.isArray(file.parents)&&file.parents.includes(folder)&&/^[-\w]+$/.test(file.id||'')?file.id:null
+ }
+ return upload
 }
 export function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,lesson},http=fetch){
  if(!GEMINI_API_KEY||!/^[-.\w]+$/.test(GEMINI_MODEL||'')||!lesson)return

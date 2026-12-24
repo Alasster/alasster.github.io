@@ -102,3 +102,36 @@ s.prepare("UPDATE ksp_jobs SET lesson='other' WHERE id=?").run(visible.id)
 assert.equal((await invoke(copy)).status,404)
 assert.equal((await (await invoke()).json()).lessons.other.copy_url,undefined)
 console.log('Drive link and separate lesson-scoped D1 copy, role checks OK')
+// A failed token request is safe to retry. A timed-out upload is not.
+const retryId=await start()
+await processJob(db,retryId,{...provider,generate:async()=>fixture,save:undefined})
+let sends=0,reads=0,authorized=false
+const candidate={id:'matched-doc',parents:['demo-folder'],mimeType:'application/vnd.google-apps.document',trashed:false,appProperties:{job:retryId}}
+let page={files:[]}
+const transient=driveUploader({folder:'demo-folder',accessToken:async()=>authorized?'fixture':null},async(url,req)=>{
+ if(req.method==='POST'){sends++;throw Error('timeout after send')}
+ reads++
+ assert.equal(req.method,'GET')
+ assert.equal(new URL(url).pathname,'/drive/v3/files')
+ const query=new URL(url).searchParams.get('q')
+ assert(query.includes(retryId)&&query.includes("'demo-folder' in parents"))
+ return Response.json(page)
+})
+const attempt=()=>exportStoredPlan(db,retryId,transient)
+assert.equal(await attempt(),false)
+assert.equal(sends,0)
+authorized=true
+for(const response of [{files:[]},{files:[candidate,candidate]},{files:[candidate],nextPageToken:'later'},
+ {files:[candidate],incompleteSearch:true},...[
+ {parents:['other']},{trashed:true},{appProperties:{job:'other'}},{mimeType:'text/plain'}].map(x=>({files:[{...candidate,...x}]}))]){
+ page=response
+ assert.equal(await attempt(),false)
+ assert.equal((await read()).storage,'d1')
+}
+page={files:[candidate]}
+assert.equal(await attempt(),true)
+assert.equal(await attempt(),false)
+assert.equal(sends,1)
+assert.equal(reads,9)
+assert.equal((await read()).google_docs_url,'https://docs.google.com/document/d/matched-doc/edit')
+console.log('Drive lost-response recovery, wrong folder, ambiguous results and safe token retry OK')

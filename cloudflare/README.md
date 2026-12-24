@@ -101,3 +101,13 @@ driveOAuth использует GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECR
 На отдельном стенде проверены сохранение готового плана и открытие из D1.
 OAuth и конкурирующие запросы выгрузки проверены локально с имитацией Drive.
 Для запуска теста интерфейса выполнить python cloudflare/ksp-browser-test.py.
+
+## Google Drive на отдельном стенде
+
+1. В отдельном проекте без биллинга включить Drive API. В Google Auth Platform выбрать External, Testing, добавить только владельца в тестировщики. Единственное разрешение — https://www.googleapis.com/auth/drive.file. Для OAuth Web application указать точный адрес возврата https://alasster-loadtest.alasster.workers.dev/oauth/google/callback .
+2. Для подключения использовать отдельную точку входа drive-setup.mjs с nodejs_compat и единственной базой LOADTEST. Применить drive-setup.sql и ksp.sql только к тестовой D1. Не публиковать обработчики preview или кабинет. Отключить запись URL с параметрами OAuth в журналы.
+3. В секретах Worker задать GOOGLE_DRIVE_CLIENT_ID, GOOGLE_DRIVE_CLIENT_SECRET, DRIVE_VAULT_KEY (32 случайных байта в base64url без дополнения, 43 символа) и временный DRIVE_SETUP_SECRET (минимум 32 случайных символа). Только на время подключения задать DRIVE_SETUP_ENABLED=yes. Открыть /oauth/google/connect на тестовом домене, ввести временный ключ и подтвердить доступ. Затем убрать флаг и временный ключ. Ключ шифрования нужен для чтения сохранённого разрешения.
+4. В закрытом обработчике получить accessToken через await testDriveToken(env). Если функция выдачи токена отсутствует, остановиться. Передать её в driveUploader({folder,accessToken}) с отдельной папкой, доступной приложению. Для одного проверенного синтетического плана вызвать exportStoredPlan(env.LOADTEST,id,upload). Само подключение не запускает экспорт.
+5. При потере ответа сверять appProperties.job и папку. Только один подходящий документ Google вне корзины позволяет восстановить ссылку. При неопределённости оставить копию D1, не сбрасывать состояние и не повторять POST вручную. Ошибка получения токена до отправки допускает повторную попытку.
+
+Проверки без сетевых запросов — node cloudflare/drive-setup-test.mjs и node cloudflare/ksp-test.mjs из корня репозитория.

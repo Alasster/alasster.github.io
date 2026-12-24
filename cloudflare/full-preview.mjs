@@ -198,26 +198,49 @@ async function exportStoredPlan(db,id,upload){
   WHERE p.id=? AND j.status='ready' AND j.document=?`,id,file).first()
  if(!source)return false
  const plan=JSON.parse(source.body)
- const claim=await q("INSERT OR IGNORE INTO ksp_exports(plan_id,state) VALUES(?,'sending') RETURNING plan_id",id).first()
- if(!claim)return false
+ const claim=await q(`INSERT INTO ksp_exports(plan_id,state) VALUES(?,'sending')
+  ON CONFLICT(plan_id) DO UPDATE SET state='sending',updated_at=unixepoch()
+  WHERE ksp_exports.state='not_sent' RETURNING plan_id`,id).first()
+ if(!claim)return reconcileStoredPlan(db,id,upload)
+ let doc
  try{
-  const doc=await upload(plan,id,source.lesson)
+  doc=await upload(plan,id,source.lesson)
   if(typeof doc!=='string'||!/^[-\w]+$/.test(doc))throw Error('Missing Drive document id')
+  return await confirmExport(db,id,doc)
+ }catch(e){
+  const state=e?.beforeUpload===true?'not_sent':'unconfirmed'
   await db.batch([
-   q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=?",doc,id),
-   q("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE lesson=? AND document=?",doc,source.lesson,file)
-  ])
-  return true
- }catch{
-  await db.batch([
-   q("UPDATE ksp_exports SET state='unconfirmed',updated_at=unixepoch() WHERE plan_id=? AND state='sending'",id),
+   q("UPDATE ksp_exports SET state=?,updated_at=unixepoch() WHERE plan_id=? AND state='sending'",state,id),
    q("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Загрузка в Google Диск не подтверждена' WHERE lesson=? AND document=?",source.lesson,file)
   ])
-  return false
+  return state==='unconfirmed'&&await reconcileStoredPlan(db,id,upload)
  }
 }
 
-return {ksp,processJob,exportStoredPlan}})()
+async function confirmExport(db,id,doc){
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const [confirmed]=await db.batch([
+  q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=? AND state IN ('sending','unconfirmed') RETURNING plan_id",doc,id),
+  q(`UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch()
+    WHERE document=? AND lesson=(SELECT lesson FROM ksp_plans WHERE id=?)
+    AND EXISTS(SELECT 1 FROM ksp_exports WHERE plan_id=? AND state='sent' AND document=?)`,doc,'d1:'+id,id,id,doc)
+ ])
+ return confirmed.results.length===1
+}
+
+// A lost upload response must never trigger another POST. Only a unique match is accepted.
+async function reconcileStoredPlan(db,id,upload){
+ if(typeof upload?.find!=='function')return false
+ const pending=await db.prepare(`SELECT plan_id FROM ksp_exports WHERE plan_id=? AND
+  (state='unconfirmed' OR (state='sending' AND updated_at<unixepoch()-180))`).bind(id).first()
+ if(!pending)return false
+ try{
+  const doc=await upload.find(id)
+  return typeof doc==='string'&&/^[-\w]+$/.test(doc)&&await confirmExport(db,id,doc)
+ }catch{return false}
+}
+
+return {ksp,processJob,exportStoredPlan,reconcileStoredPlan}})()
 const m_backup=(()=>{
 // Private object storage only. Restore into a separate, initialized empty D1.
 // Session credentials are not portable. No SQL from the archive is executed.
