@@ -27,7 +27,7 @@ const {randomUUID}=lib_crypto
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(status,detail)=>reply({detail},status)
 const docs='https://docs.google.com/document/d/'
-function view({id,status,message,document}){
+function view({id,status,message,document,has_copy}){
  const out={id,status,message}
  if(status==='ready'&&document){
   out.url='/api/ksp/'+id+'/document'
@@ -37,6 +37,7 @@ function view({id,status,message,document}){
    out.view_url='/api/ksp/'+id+'/view'
   }else{
    out.storage='drive'
+   if(has_copy)out.copy_url='/api/ksp/'+id+'/view'
    out.google_docs_url=docs+document+'/edit'
   }
  }
@@ -47,7 +48,10 @@ async function ksp(req,db,user,catalog,queue){
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
  const path=new URL(req.url).pathname
  if(path==='/api/ksp'&&req.method==='GET'){
-  const {results}=await q('SELECT * FROM ksp_jobs').all()
+  const {results}=await q(`SELECT j.*,EXISTS(
+   SELECT 1 FROM ksp_exports e JOIN ksp_plans p ON p.id=e.plan_id
+   WHERE e.state='sent' AND e.document=j.document AND p.lesson=j.lesson
+  ) AS has_copy FROM ksp_jobs j`).all()
   return reply({lessons:Object.fromEntries(results.map(r=>[r.lesson,view(r)]))})
  }
  if(path==='/api/ksp'&&req.method==='POST'){
@@ -70,10 +74,14 @@ async function ksp(req,db,user,catalog,queue){
  }
  const m=/^\/api\/ksp\/([a-f0-9-]+)\/(google-docs|view|document)$/.exec(path)
  if(!m||req.method!=='GET')return fail(404,'Не найдено')
- const job=await q("SELECT document FROM ksp_jobs WHERE id=? AND status='ready'",m[1]).first()
+ const job=await q("SELECT lesson,document FROM ksp_jobs WHERE id=? AND status='ready'",m[1]).first()
  if(!job?.document)return fail(404,'Документ недоступен')
- if(job.document.startsWith('d1:')){
-  const row=await q('SELECT body FROM ksp_plans WHERE id=?',job.document.slice(3)).first()
+ const local=job.document.startsWith('d1:')
+ if(local||m[2]==='view'){
+  const row=local
+   ?await q('SELECT body FROM ksp_plans WHERE id=? AND lesson=?',job.document.slice(3),job.lesson).first()
+   :await q(`SELECT p.body FROM ksp_plans p JOIN ksp_exports e ON p.id=e.plan_id
+      WHERE p.lesson=? AND e.document=? AND e.state='sent' ORDER BY p.created_at DESC LIMIT 1`,job.lesson,job.document).first()
   if(!row)return fail(404,'Копия КСП не найдена')
   try{return planPage(JSON.parse(row.body),m[2]==='document')}
   catch{return fail(500,'Не удалось прочитать план')}
@@ -100,20 +108,41 @@ async function processJob(db,id,provider){
    db.prepare("INSERT INTO ksp_plans(id,lesson,body) VALUES(?,?,?)").bind(id,job.lesson,raw),
    db.prepare("UPDATE ksp_jobs SET document=?,status='ready',message='КСП сохранён в кабинете',updated_at=unixepoch() WHERE id=? AND status='generating'").bind(file,id)
   ])
-  if(provider.save){
-   try{
-    const doc=await provider.save(plan,id,job.lesson)
-    if(typeof doc==='string'&&/^[-\w]+$/.test(doc))
-     await db.prepare("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE id=? AND document=?").bind(doc,id,file).run()
-   }catch{
-    await db.prepare("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Google Диск недоступен' WHERE id=? AND document=?").bind(id,file).run()
-   }
-  }
+  if(provider.save)await exportStoredPlan(db,id,provider.save)
   return true
  }catch{await failed(db,id);return false}
 }
 
-return {ksp,processJob}})()
+// Internal only. Do not expose an export URL. A timeout after upload may mean Drive
+// created a document. Reconcile uncertain outcomes before permitting another write.
+async function exportStoredPlan(db,id,upload){
+ if(typeof upload!=='function')return false
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const file='d1:'+id
+ const source=await q(`SELECT p.body,p.lesson FROM ksp_plans p JOIN ksp_jobs j ON j.lesson=p.lesson
+  WHERE p.id=? AND j.status='ready' AND j.document=?`,id,file).first()
+ if(!source)return false
+ const plan=JSON.parse(source.body)
+ const claim=await q("INSERT OR IGNORE INTO ksp_exports(plan_id,state) VALUES(?,'sending') RETURNING plan_id",id).first()
+ if(!claim)return false
+ try{
+  const doc=await upload(plan,id,source.lesson)
+  if(typeof doc!=='string'||!/^[-\w]+$/.test(doc))throw Error('Missing Drive document id')
+  await db.batch([
+   q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=?",doc,id),
+   q("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE lesson=? AND document=?",doc,source.lesson,file)
+  ])
+  return true
+ }catch{
+  await db.batch([
+   q("UPDATE ksp_exports SET state='unconfirmed',updated_at=unixepoch() WHERE plan_id=? AND state='sending'",id),
+   q("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Загрузка в Google Диск не подтверждена' WHERE lesson=? AND document=?",source.lesson,file)
+  ])
+  return false
+ }
+}
+
+return {ksp,processJob,exportStoredPlan}})()
 const m_ksp_templates=(()=>{
 const timing = {
   "Урок": [
@@ -238,6 +267,37 @@ function html(plan){
  header.map((k,i)=>row([labels[i],plan.header[k]])).join('')+'</table><h2>Ход урока</h2><table border="1">'+
  row(columns)+plan.stages.map(s=>row(stage.map(k=>s[k]))).join('')+'</table></body></html>'
 }
+function driveOAuth(env,http=fetch){
+ const {GOOGLE_DRIVE_CLIENT_ID:client_id,GOOGLE_DRIVE_CLIENT_SECRET:client_secret,GOOGLE_DRIVE_REFRESH_TOKEN:refresh_token}=env
+ if(![client_id,client_secret,refresh_token].every(v=>typeof v==='string'&&v.trim()))return
+ let token,expires=0,refreshing
+ async function refresh(){
+  const body=new URLSearchParams({client_id,client_secret,refresh_token,grant_type:'refresh_token'})
+  const result=await post(http,'https://oauth2.googleapis.com/token',{'Content-Type':'application/x-www-form-urlencoded'},body,15000)
+  if(typeof result?.access_token!=='string'||!result.access_token.trim())throw Error('Drive authorization failed')
+  token=result.access_token
+  expires=Date.now()+Math.max(0,Math.min(Number(result.expires_in)||0,3600)-60)*1000
+  return token
+ }
+ return async()=>{
+  if(token&&Date.now()<expires)return token
+  refreshing??=refresh().finally(()=>{refreshing=undefined})
+  return refreshing
+ }
+}
+function driveUploader({folder,accessToken},http=fetch){
+ if(!/^[-\w]+$/.test(folder||'')||typeof accessToken!=='function')return
+ return async(plan,id)=>{
+   const token=await accessToken()
+   if(!token)throw Error('Missing Drive authorization')
+   const boundary='ksp_'+crypto.randomUUID()
+   const meta={name:'КСП '+plan.header.theme,mimeType:'application/vnd.google-apps.document',parents:[folder],appProperties:{job:id}}
+   const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: text/html; charset=UTF-8','',html(plan),'--'+boundary+'--',''].join('\r\n')
+   const result=await post(http,'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id',
+    {Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,60000)
+   return result.id
+ }
+}
 function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,lesson},http=fetch){
  if(!GEMINI_API_KEY||!/^[-.\w]+$/.test(GEMINI_MODEL||'')||!lesson)return
  const count=t=>t==='СОЧ'?3:t==='СОР'?4:5
@@ -257,16 +317,7 @@ function planProvider({GEMINI_API_KEY,GEMINI_MODEL,folder,accessToken,lesson},ht
    return valid(p.header,header)&&Array.isArray(p.stages)&&p.stages.length===count(p.type)&&p.stages.every(s=>valid(s,stage))&&validateAssessment(p)&&
     !/(?:^|[^а-яё])(?:ООП|ЗПР)(?![а-яё])|особым[и]? образовательн/i.test(JSON.stringify(p))
   },
-  save:!/^[-\w]+$/.test(folder||'')||typeof accessToken!=='function'?undefined:async(plan,id)=>{
-   const token=await accessToken()
-   if(!token)throw Error('Missing Drive authorization')
-   const boundary='ksp_'+crypto.randomUUID()
-   const meta={name:'КСП '+plan.header.theme,mimeType:'application/vnd.google-apps.document',parents:[folder],appProperties:{job:id}}
-   const body=['--'+boundary,'Content-Type: application/json; charset=UTF-8','',JSON.stringify(meta),'--'+boundary,'Content-Type: text/html; charset=UTF-8','',html(plan),'--'+boundary+'--',''].join('\r\n')
-   const result=await post(http,'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id',
-    {Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,60000)
-   return result.id
-  }
+  save:driveUploader({folder,accessToken},http)
  }
 }
 function withIntegrations(env,http=fetch){
@@ -277,12 +328,12 @@ function withIntegrations(env,http=fetch){
   return prepareLesson({...source,key})
  })
  return {...env,sendReset:env.sendReset??resetMailer(env,http),
-  KSP_PROVIDER:env.KSP_PROVIDER??planProvider({...env,folder:DRIVE_FOLDER,accessToken:driveToken,lesson},http)}
+  KSP_PROVIDER:env.KSP_PROVIDER??planProvider({...env,folder:DRIVE_FOLDER,accessToken:driveToken??driveOAuth(env,http),lesson},http)}
 }
 
-return {resetMailer,planProvider,withIntegrations}})()
-const schema=["CREATE TABLE IF NOT EXISTS ksp_jobs (\n lesson TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, status TEXT NOT NULL,\n message TEXT NOT NULL, document TEXT, previous_document TEXT,\n updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)", "CREATE TABLE IF NOT EXISTS ksp_plans (\n id TEXT PRIMARY KEY, lesson TEXT NOT NULL, body TEXT NOT NULL,\n created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)"]
-const uiCode="(() => {\n  'use strict';\n  const active = new Set(['queued', 'generating', 'validating', 'saving']);\n  const grid = document.getElementById('lesson-catalog-grid');\n  if (!grid) return;\n\n  // Remove any obsolete status banner if present\n  const existingStatus = document.getElementById('ksp-status');\n  if (existingStatus) existingStatus.remove();\n  const status = document.createElement('p');\n  status.id = 'ksp-status';\n  status.className = 'ksp-status';\n  status.setAttribute('role', 'status');\n  status.setAttribute('aria-live', 'polite');\n  status.hidden = true;\n  grid.before(status);\n\n  let jobs = {};\n  let timer;\n  let refreshing = false;\n  let pendingRefresh = false;\n  let pendingFresh = false;\n  const starting = new Set();\n  let watchedKey = '';\n\n  function getUserRole() {\n    if (window.currentCabinetUser?.role) return window.currentCabinetUser.role;\n    if (window.currentUserRole) return window.currentUserRole;\n    try {\n      const stored = JSON.parse(localStorage.getItem('alasster_auth_user') || '{}');\n      return stored.role;\n    } catch (_) {\n      return null;\n    }\n  }\n\n// Keep the authenticated request in the cabinet, including on mobile.\nasync function openCabinetPlan(job,trigger){\n const dialog=document.createElement('dialog')\n dialog.setAttribute('aria-label','Краткосрочный план урока')\n dialog.style.cssText='width:min(98vw,1050px);height:92vh;max-width:98vw;max-height:96vh;border:0;border-radius:16px;padding:0;box-shadow:0 12px 46px #10243833;background:white;color:#142f46'\n const controls=document.createElement('div')\n controls.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 18px;border-bottom:1px solid #d9e2eb'\n const state=document.createElement('span')\n state.setAttribute('role','status')\n state.textContent='Открываем КСП…'\n state.style.marginRight='auto'\n const close=document.createElement('button')\n close.type='button'\n close.textContent='Закрыть'\n close.className='button button-ghost'\n close.onclick=()=>dialog.close()\n controls.append(state,close)\n dialog.append(controls)\n document.body.append(dialog)\n const controller=new AbortController()\n let url\n const timer=setTimeout(()=>controller.abort(),15000)\n dialog.addEventListener('close',()=>{\n  controller.abort()\n  if(url)URL.revokeObjectURL(url)\n  dialog.remove()\n  trigger.focus()\n },{once:true})\n dialog.showModal()\n try{\n  if(!/^[a-f0-9-]+$/.test(job.id)||job.view_url!=='/api/ksp/'+job.id+'/view')throw Error()\n  const result=await fetch(job.view_url,{cache:'no-store',redirect:'error',signal:controller.signal})\n  if(!result.ok||!result.headers.get('Content-Type')?.startsWith('text/html'))throw Error()\n  const text=await result.text()\n  if(!dialog.open)return\n  const frame=document.createElement('iframe')\n  frame.title='Содержимое КСП'\n  frame.setAttribute('sandbox','')\n  frame.style.cssText='display:block;width:100%;height:calc(100% - 74px);border:0;min-height:300px'\n  frame.srcdoc=text\n  const download=document.createElement('a')\n  download.textContent='Скачать HTML'\n  download.download='КСП.html'\n  url=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}))\n  download.href=url\n  controls.insertBefore(download,close)\n  state.textContent='КСП из кабинета'\n  dialog.append(frame)\n }catch{\n  if(dialog.open)state.textContent='Не удалось открыть КСП. Проверьте вход в кабинет и повторите попытку.'\n }finally{clearTimeout(timer)}\n}\n\n  function paint() {\n    if (watchedKey) {\n      const job = jobs[watchedKey];\n      const busy = starting.has(watchedKey) || active.has(job?.status);\n      status.hidden = !busy && !job;\n      status.classList.toggle('is-error', job?.status === 'error');\n      status.textContent = job?.status === 'error'\n        ? 'Не удалось обновить КСП: ' + job.message + ' Старый документ сохранён.'\n        : busy ? (job?.message || 'Запускается создание КСП…')\n        : job?.status === 'ready' ? (job.message || 'КСП готов') : '';\n    }\n    const role = getUserRole();\n    const canUseKsp = role === 'superadmin' || role === 'teacher';\n\n    grid.querySelectorAll('.lesson-ksp-button').forEach(button => {\n      const key = button.dataset.lessonPath;\n      if (!key) return;\n\n      if (canUseKsp) {\n        button.hidden = false;\n      }\n\n      const isDop = button.classList.contains('lesson-ksp-dop-button') || key.startsWith('доп|');\n      const label = button.dataset.kspLabel || (isDop ? 'Доп' : 'КСП');\n\n      const job = jobs[key];\n      const busy = starting.has(key) || active.has(job?.status);\n      const ready = job?.status === 'ready';\n      const isError = job?.status === 'error';\n\n      button.classList.toggle('ksp-busy', busy);\n      button.classList.toggle('ksp-ready', ready);\n      button.classList.toggle('ksp-error', isError);\n      button.disabled = busy;\n      button.setAttribute('aria-busy', String(busy));\n\n      // Always keep clean button label (\"КСП\" or \"Доп\") without bloating button dimensions\n      button.textContent = label;\n\n      if (busy) {\n        button.title = job?.message || (isDop ? 'Создание вариативного КСП (10А)…' : 'Создание КСП…');\n      } else if (ready) {\n        button.title = job.storage === 'd1' ? 'Открыть КСП из кабинета' : isDop\n          ? 'Открыть вариативный КСП (10А) в Google Документах (Shift + клик для повторного создания)'\n          : 'Открыть в Google Документах (Shift + клик для повторного создания)';\n      } else if (isError) {\n        button.title = (job && job.message) ? job.message : (isDop ? 'Ошибка создания Доп КСП. Нажмите для повтора' : 'Ошибка создания КСП. Нажмите для повтора');\n      } else {\n        button.title = isDop ? 'Создать вариативный КСП для 10А (вторник)' : 'Создать КСП';\n      }\n      button.setAttribute('aria-label', button.title);\n    });\n  }\n\n  async function refresh(forceFresh = false) {\n    paint();\n    if (refreshing) {\n      pendingRefresh = true;\n      if (forceFresh) pendingFresh = true;\n      return;\n    }\n    const role = getUserRole();\n    if (!role) {\n      setTimeout(refresh, 400);\n      return;\n    }\n    if (role !== 'superadmin' && role !== 'teacher') return;\n\n    refreshing = true;\n    try {\n      const qs = (forceFresh ? 'fresh=1&t=' : 't=') + Date.now();\n      const response = await fetch('/api/ksp?' + qs, { cache: 'no-store', signal: AbortSignal.timeout(15000) });\n      if (!response.ok) return;\n      const result = await response.json();\n      jobs = result.lessons || {};\n      paint();\n    } catch (_) {\n      // Polling failure ignored\n    } finally {\n      refreshing = false;\n      clearTimeout(timer);\n      if (pendingRefresh) {\n        const nextFresh = pendingFresh;\n        pendingRefresh = false;\n        pendingFresh = false;\n        refresh(nextFresh);\n        return;\n      }\n      const busy = Object.values(jobs).some(job => active.has(job?.status)) || starting.size > 0;\n      timer = setTimeout(refresh, document.hidden ? 30000 : busy ? 2000 : 15000);\n    }\n  }\n\n  grid.addEventListener('click', async event => {\n    const button = event.target.closest('.lesson-ksp-button');\n    if (!button || !grid.contains(button)) return;\n    event.preventDefault();\n\n    const key = button.dataset.lessonPath;\n    if (!key || starting.has(key) || active.has(jobs[key]?.status)) return;\n\n    const job = jobs[key];\n    const isReady = job?.status === 'ready';\n    const isShiftClick = Boolean(event.shiftKey);\n\n    // If ready and not forcing re-generation: verify it still exists in Google Drive before opening!\n    if (isReady && !isShiftClick) {\n      try {\n        const checkResp = await fetch('/api/ksp?fresh=1&t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(12000) });\n        if (checkResp.ok) {\n          const checkData = await checkResp.json();\n          jobs = checkData.lessons || {};\n          paint();\n        }\n      } catch (_) {}\n\n      const freshJob = jobs[key];\n      if (freshJob?.status === 'ready') {\n        if(freshJob.storage==='d1')return openCabinetPlan(freshJob,button);\n        const targetUrl = freshJob.google_docs_url || freshJob.view_url || `/api/ksp/${encodeURIComponent(freshJob.id)}/google-docs`;\n        window.open(targetUrl, '_blank', 'noopener');\n        return;\n      }\n      // If file was deleted from Drive, fall through to create it right away!\n    }\n\n    // Otherwise: trigger generation (or forced re-generation)\n    watchedKey = key;\n    starting.add(key);\n    paint();\n\n    try {\n      const response = await fetch('/api/ksp', {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({ lesson_path: key, force: isShiftClick }),\n        signal: AbortSignal.timeout(20000)\n      });\n      const result = await response.json();\n      if (!response.ok) {\n        throw new Error(result.detail || 'Не удалось запустить генерацию КСП');\n      }\n      jobs[key] = result;\n    } catch (err) {\n      jobs[key] = { status: 'error', message: String(err && err.message || err) };\n    } finally {\n      starting.delete(key);\n      paint();\n      refresh();\n    }\n  });\n\n  document.addEventListener('visibilitychange', () => {\n    if (!document.hidden) refresh(true);\n  });\n\n  if (typeof window.addEventListener === 'function') {\n    window.addEventListener('focus', () => refresh(true));\n  }\n\n  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', () => setTimeout(refresh, 200));\n  } else {\n    setTimeout(refresh, 200);\n  }\n\n  window.KspButtons = { refresh, paint };\n})();\n"
+return {resetMailer,driveOAuth,driveUploader,planProvider,withIntegrations}})()
+const schema=["CREATE TABLE IF NOT EXISTS ksp_jobs (\n lesson TEXT PRIMARY KEY, id TEXT UNIQUE NOT NULL, status TEXT NOT NULL,\n message TEXT NOT NULL, document TEXT, previous_document TEXT,\n updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)", "CREATE TABLE IF NOT EXISTS ksp_plans (\n id TEXT PRIMARY KEY, lesson TEXT NOT NULL, body TEXT NOT NULL,\n created_at INTEGER NOT NULL DEFAULT (unixepoch())\n)", "CREATE TABLE IF NOT EXISTS ksp_exports (\n plan_id TEXT PRIMARY KEY, state TEXT NOT NULL, document TEXT,\n updated_at INTEGER NOT NULL DEFAULT (unixepoch())\n)", "CREATE INDEX IF NOT EXISTS ksp_exports_document ON ksp_exports(document,state)"]
+const uiCode="(() => {\n  'use strict';\n  const active = new Set(['queued', 'generating', 'validating', 'saving']);\n  const grid = document.getElementById('lesson-catalog-grid');\n  if (!grid) return;\n\n  // Remove any obsolete status banner if present\n  const existingStatus = document.getElementById('ksp-status');\n  if (existingStatus) existingStatus.remove();\n  const status = document.createElement('p');\n  status.id = 'ksp-status';\n  status.className = 'ksp-status';\n  status.setAttribute('role', 'status');\n  status.setAttribute('aria-live', 'polite');\n  status.hidden = true;\n  grid.before(status);\n\n  let jobs = {};\n  let timer;\n  let refreshing = false;\n  let pendingRefresh = false;\n  let pendingFresh = false;\n  const starting = new Set();\n  let watchedKey = '';\n\n  function getUserRole() {\n    if (window.currentCabinetUser?.role) return window.currentCabinetUser.role;\n    if (window.currentUserRole) return window.currentUserRole;\n    try {\n      const stored = JSON.parse(localStorage.getItem('alasster_auth_user') || '{}');\n      return stored.role;\n    } catch (_) {\n      return null;\n    }\n  }\n\n// Keep the authenticated request in the cabinet, including on mobile.\nasync function openCabinetPlan(job,trigger){\n const dialog=document.createElement('dialog')\n dialog.setAttribute('aria-label','Краткосрочный план урока')\n dialog.style.cssText='width:min(98vw,1050px);height:92vh;max-width:98vw;max-height:96vh;border:0;border-radius:16px;padding:0;box-shadow:0 12px 46px #10243833;background:white;color:#142f46'\n const controls=document.createElement('div')\n controls.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 18px;border-bottom:1px solid #d9e2eb'\n const state=document.createElement('span')\n state.setAttribute('role','status')\n state.textContent='Открываем КСП…'\n state.style.marginRight='auto'\n const close=document.createElement('button')\n close.type='button'\n close.textContent='Закрыть'\n close.className='button button-ghost'\n close.onclick=()=>dialog.close()\n controls.append(state,close)\n dialog.append(controls)\n document.body.append(dialog)\n const controller=new AbortController()\n let url\n const timer=setTimeout(()=>controller.abort(),15000)\n dialog.addEventListener('close',()=>{\n  controller.abort()\n  if(url)URL.revokeObjectURL(url)\n  dialog.remove()\n  trigger.focus()\n },{once:true})\n dialog.showModal()\n try{\n  if(!/^[a-f0-9-]+$/.test(job.id)||job.view_url!=='/api/ksp/'+job.id+'/view')throw Error()\n  const result=await fetch(job.view_url,{cache:'no-store',redirect:'error',signal:controller.signal})\n  if(!result.ok||!result.headers.get('Content-Type')?.startsWith('text/html'))throw Error()\n  const text=await result.text()\n  if(!dialog.open)return\n  const frame=document.createElement('iframe')\n  frame.title='Содержимое КСП'\n  frame.setAttribute('sandbox','')\n  frame.style.cssText='display:block;width:100%;height:calc(100% - 74px);border:0;min-height:300px'\n  frame.srcdoc=text\n  const download=document.createElement('a')\n  download.textContent='Скачать HTML'\n  download.download='КСП.html'\n  url=URL.createObjectURL(new Blob([text],{type:'text/html;charset=utf-8'}))\n  download.href=url\n  controls.insertBefore(download,close)\n  state.textContent='КСП из кабинета'\n  dialog.append(frame)\n }catch{\n  if(dialog.open)state.textContent='Не удалось открыть КСП. Проверьте вход в кабинет и повторите попытку.'\n }finally{clearTimeout(timer)}\n}\n\n  function paint() {\n    if (watchedKey) {\n      const job = jobs[watchedKey];\n      const busy = starting.has(watchedKey) || active.has(job?.status);\n      status.hidden = !busy && !job;\n      status.classList.toggle('is-error', job?.status === 'error');\n      status.textContent = job?.status === 'error'\n        ? 'Не удалось обновить КСП: ' + job.message + ' Старый документ сохранён.'\n        : busy ? (job?.message || 'Запускается создание КСП…')\n        : job?.status === 'ready' ? (job.message || 'КСП готов') : '';\n    }\n    const role = getUserRole();\n    const canUseKsp = role === 'superadmin' || role === 'teacher';\n\n    grid.querySelectorAll('.lesson-ksp-button').forEach(button => {\n      const key = button.dataset.lessonPath;\n      if (!key) return;\n\n      if (canUseKsp) {\n        button.hidden = false;\n      }\n\n      const isDop = button.classList.contains('lesson-ksp-dop-button') || key.startsWith('доп|');\n      const label = button.dataset.kspLabel || (isDop ? 'Доп' : 'КСП');\n\n      const job = jobs[key];\n      const busy = starting.has(key) || active.has(job?.status);\n      const ready = job?.status === 'ready';\n      const isError = job?.status === 'error';\n\n      button.classList.toggle('ksp-busy', busy);\n      button.classList.toggle('ksp-ready', ready);\n      button.classList.toggle('ksp-error', isError);\n      button.disabled = busy;\n      button.setAttribute('aria-busy', String(busy));\n\n      // Always keep clean button label (\"КСП\" or \"Доп\") without bloating button dimensions\n      button.textContent = label;\n\n      if (busy) {\n        button.title = job?.message || (isDop ? 'Создание вариативного КСП (10А)…' : 'Создание КСП…');\n      } else if (ready) {\n        button.title = job.storage === 'd1' ? 'Открыть КСП из кабинета' : isDop\n          ? 'Открыть вариативный КСП (10А) в Google Документах (Shift + клик для повторного создания)'\n          : 'Открыть в Google Документах (Shift + клик для повторного создания)';\n      } else if (isError) {\n        button.title = (job && job.message) ? job.message : (isDop ? 'Ошибка создания Доп КСП. Нажмите для повтора' : 'Ошибка создания КСП. Нажмите для повтора');\n      } else {\n        button.title = isDop ? 'Создать вариативный КСП для 10А (вторник)' : 'Создать КСП';\n      }\n      button.setAttribute('aria-label', button.title);\n      let copy=button.nextElementSibling;\n      if(!copy?.classList.contains('ksp-local-copy'))copy=null;\n      if(canUseKsp && ready && job.copy_url){\n        if(!copy){\n          copy=document.createElement('button');\n          copy.type='button';\n          copy.className='button button-ghost ksp-local-copy';\n          button.after(copy);\n        }\n        copy.textContent=isDop?'Копия Доп':'Копия КСП';\n        copy.title='Открыть исходный план из кабинета без изменений из Google Документов';\n        copy.onclick=()=>openCabinetPlan({...job,view_url:job.copy_url},copy);\n      }else if(copy)copy.remove();\n    });\n  }\n\n  async function refresh(forceFresh = false) {\n    paint();\n    if (refreshing) {\n      pendingRefresh = true;\n      if (forceFresh) pendingFresh = true;\n      return;\n    }\n    const role = getUserRole();\n    if (!role) {\n      setTimeout(refresh, 400);\n      return;\n    }\n    if (role !== 'superadmin' && role !== 'teacher') return;\n\n    refreshing = true;\n    try {\n      const qs = (forceFresh ? 'fresh=1&t=' : 't=') + Date.now();\n      const response = await fetch('/api/ksp?' + qs, { cache: 'no-store', signal: AbortSignal.timeout(15000) });\n      if (!response.ok) return;\n      const result = await response.json();\n      jobs = result.lessons || {};\n      paint();\n    } catch (_) {\n      // Polling failure ignored\n    } finally {\n      refreshing = false;\n      clearTimeout(timer);\n      if (pendingRefresh) {\n        const nextFresh = pendingFresh;\n        pendingRefresh = false;\n        pendingFresh = false;\n        refresh(nextFresh);\n        return;\n      }\n      const busy = Object.values(jobs).some(job => active.has(job?.status)) || starting.size > 0;\n      timer = setTimeout(refresh, document.hidden ? 30000 : busy ? 2000 : 15000);\n    }\n  }\n\n  grid.addEventListener('click', async event => {\n    const button = event.target.closest('.lesson-ksp-button');\n    if (!button || !grid.contains(button)) return;\n    event.preventDefault();\n\n    const key = button.dataset.lessonPath;\n    if (!key || starting.has(key) || active.has(jobs[key]?.status)) return;\n\n    const job = jobs[key];\n    const isReady = job?.status === 'ready';\n    const isShiftClick = Boolean(event.shiftKey);\n\n    // If ready and not forcing re-generation: verify it still exists in Google Drive before opening!\n    if (isReady && !isShiftClick) {\n      try {\n        const checkResp = await fetch('/api/ksp?fresh=1&t=' + Date.now(), { cache: 'no-store', signal: AbortSignal.timeout(12000) });\n        if (checkResp.ok) {\n          const checkData = await checkResp.json();\n          jobs = checkData.lessons || {};\n          paint();\n        }\n      } catch (_) {}\n\n      const freshJob = jobs[key];\n      if (freshJob?.status === 'ready') {\n        if(freshJob.storage==='d1')return openCabinetPlan(freshJob,button);\n        const targetUrl = freshJob.google_docs_url || freshJob.view_url || `/api/ksp/${encodeURIComponent(freshJob.id)}/google-docs`;\n        window.open(targetUrl, '_blank', 'noopener');\n        return;\n      }\n      // If file was deleted from Drive, fall through to create it right away!\n    }\n\n    // Otherwise: trigger generation (or forced re-generation)\n    watchedKey = key;\n    starting.add(key);\n    paint();\n\n    try {\n      const response = await fetch('/api/ksp', {\n        method: 'POST',\n        headers: { 'Content-Type': 'application/json' },\n        body: JSON.stringify({ lesson_path: key, force: isShiftClick }),\n        signal: AbortSignal.timeout(20000)\n      });\n      const result = await response.json();\n      if (!response.ok) {\n        throw new Error(result.detail || 'Не удалось запустить генерацию КСП');\n      }\n      jobs[key] = result;\n    } catch (err) {\n      jobs[key] = { status: 'error', message: String(err && err.message || err) };\n    } finally {\n      starting.delete(key);\n      paint();\n      refresh();\n    }\n  });\n\n  document.addEventListener('visibilitychange', () => {\n    if (!document.hidden) refresh(true);\n  });\n\n  if (typeof window.addEventListener === 'function') {\n    window.addEventListener('focus', () => refresh(true));\n  }\n\n  if (document.readyState === 'loading') {\n    document.addEventListener('DOMContentLoaded', () => setTimeout(refresh, 200));\n  } else {\n    setTimeout(refresh, 200);\n  }\n\n  window.KspButtons = { refresh, paint };\n})();\n"
 // Editor preview only. Never deploy. Reads the single synthetic lesson plan already in LOADTEST.
 // No access to real accounts, provider keys, queue binding or external services.
 const key='10 ОГН/CF-тест/1 урок.html'

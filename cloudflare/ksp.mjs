@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 const reply=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}})
 const fail=(status,detail)=>reply({detail},status)
 const docs='https://docs.google.com/document/d/'
-function view({id,status,message,document}){
+function view({id,status,message,document,has_copy}){
  const out={id,status,message}
  if(status==='ready'&&document){
   out.url='/api/ksp/'+id+'/document'
@@ -13,6 +13,7 @@ function view({id,status,message,document}){
    out.view_url='/api/ksp/'+id+'/view'
   }else{
    out.storage='drive'
+   if(has_copy)out.copy_url='/api/ksp/'+id+'/view'
    out.google_docs_url=docs+document+'/edit'
   }
  }
@@ -23,7 +24,10 @@ export async function ksp(req,db,user,catalog,queue){
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
  const path=new URL(req.url).pathname
  if(path==='/api/ksp'&&req.method==='GET'){
-  const {results}=await q('SELECT * FROM ksp_jobs').all()
+  const {results}=await q(`SELECT j.*,EXISTS(
+   SELECT 1 FROM ksp_exports e JOIN ksp_plans p ON p.id=e.plan_id
+   WHERE e.state='sent' AND e.document=j.document AND p.lesson=j.lesson
+  ) AS has_copy FROM ksp_jobs j`).all()
   return reply({lessons:Object.fromEntries(results.map(r=>[r.lesson,view(r)]))})
  }
  if(path==='/api/ksp'&&req.method==='POST'){
@@ -46,10 +50,14 @@ export async function ksp(req,db,user,catalog,queue){
  }
  const m=/^\/api\/ksp\/([a-f0-9-]+)\/(google-docs|view|document)$/.exec(path)
  if(!m||req.method!=='GET')return fail(404,'Не найдено')
- const job=await q("SELECT document FROM ksp_jobs WHERE id=? AND status='ready'",m[1]).first()
+ const job=await q("SELECT lesson,document FROM ksp_jobs WHERE id=? AND status='ready'",m[1]).first()
  if(!job?.document)return fail(404,'Документ недоступен')
- if(job.document.startsWith('d1:')){
-  const row=await q('SELECT body FROM ksp_plans WHERE id=?',job.document.slice(3)).first()
+ const local=job.document.startsWith('d1:')
+ if(local||m[2]==='view'){
+  const row=local
+   ?await q('SELECT body FROM ksp_plans WHERE id=? AND lesson=?',job.document.slice(3),job.lesson).first()
+   :await q(`SELECT p.body FROM ksp_plans p JOIN ksp_exports e ON p.id=e.plan_id
+      WHERE p.lesson=? AND e.document=? AND e.state='sent' ORDER BY p.created_at DESC LIMIT 1`,job.lesson,job.document).first()
   if(!row)return fail(404,'Копия КСП не найдена')
   try{return planPage(JSON.parse(row.body),m[2]==='document')}
   catch{return fail(500,'Не удалось прочитать план')}
@@ -76,15 +84,36 @@ export async function processJob(db,id,provider){
    db.prepare("INSERT INTO ksp_plans(id,lesson,body) VALUES(?,?,?)").bind(id,job.lesson,raw),
    db.prepare("UPDATE ksp_jobs SET document=?,status='ready',message='КСП сохранён в кабинете',updated_at=unixepoch() WHERE id=? AND status='generating'").bind(file,id)
   ])
-  if(provider.save){
-   try{
-    const doc=await provider.save(plan,id,job.lesson)
-    if(typeof doc==='string'&&/^[-\w]+$/.test(doc))
-     await db.prepare("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE id=? AND document=?").bind(doc,id,file).run()
-   }catch{
-    await db.prepare("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Google Диск недоступен' WHERE id=? AND document=?").bind(id,file).run()
-   }
-  }
+  if(provider.save)await exportStoredPlan(db,id,provider.save)
   return true
  }catch{await failed(db,id);return false}
+}
+
+// Internal only. Do not expose an export URL. A timeout after upload may mean Drive
+// created a document. Reconcile uncertain outcomes before permitting another write.
+export async function exportStoredPlan(db,id,upload){
+ if(typeof upload!=='function')return false
+ const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ const file='d1:'+id
+ const source=await q(`SELECT p.body,p.lesson FROM ksp_plans p JOIN ksp_jobs j ON j.lesson=p.lesson
+  WHERE p.id=? AND j.status='ready' AND j.document=?`,id,file).first()
+ if(!source)return false
+ const plan=JSON.parse(source.body)
+ const claim=await q("INSERT OR IGNORE INTO ksp_exports(plan_id,state) VALUES(?,'sending') RETURNING plan_id",id).first()
+ if(!claim)return false
+ try{
+  const doc=await upload(plan,id,source.lesson)
+  if(typeof doc!=='string'||!/^[-\w]+$/.test(doc))throw Error('Missing Drive document id')
+  await db.batch([
+   q("UPDATE ksp_exports SET state='sent',document=?,updated_at=unixepoch() WHERE plan_id=?",doc,id),
+   q("UPDATE ksp_jobs SET document=?,message='КСП сохранён в Google Диске',updated_at=unixepoch() WHERE lesson=? AND document=?",doc,source.lesson,file)
+  ])
+  return true
+ }catch{
+  await db.batch([
+   q("UPDATE ksp_exports SET state='unconfirmed',updated_at=unixepoch() WHERE plan_id=? AND state='sending'",id),
+   q("UPDATE ksp_jobs SET message='КСП сохранён в кабинете. Загрузка в Google Диск не подтверждена' WHERE lesson=? AND document=?",source.lesson,file)
+  ])
+  return false
+ }
 }

@@ -7,3 +7,8 @@ CREATE TABLE IF NOT EXISTS ksp_plans (
  id TEXT PRIMARY KEY, lesson TEXT NOT NULL, body TEXT NOT NULL,
  created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
+CREATE TABLE IF NOT EXISTS ksp_exports (
+ plan_id TEXT PRIMARY KEY, state TEXT NOT NULL, document TEXT,
+ updated_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE INDEX IF NOT EXISTS ksp_exports_document ON ksp_exports(document,state);

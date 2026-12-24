@@ -58,3 +58,47 @@ const visible=Object.values(list.lessons)[0]
 assert.equal((await preview.fetch(new Request('https://localhost'+visible.view_url),{LOADTEST:db})).status,200)
 assert.equal((await preview.fetch(new Request('https://localhost'+visible.view_url),{LOADTEST:db,CABINET:db})).status,403)
 console.log('Private replay twice, unchanged content, role and binding checks OK')
+import {exportStoredPlan} from './ksp.mjs'
+import {driveOAuth,driveUploader} from './integrations.mjs'
+const secrets={GOOGLE_DRIVE_CLIENT_ID:'demo-client',GOOGLE_DRIVE_CLIENT_SECRET:'demo-secret',GOOGLE_DRIVE_REFRESH_TOKEN:'demo-refresh'}
+assert.equal(driveOAuth({}),undefined)
+let tokens=0,writes=0
+const mock=async(url,req)=>{
+ assert.equal(req.redirect,'error')
+ if(url==='https://oauth2.googleapis.com/token'){
+  tokens++
+  assert.equal(req.body.get('grant_type'),'refresh_token')
+  return Response.json({access_token:'demo-token',expires_in:3600})
+ }
+ assert.equal(req.headers.Authorization,'Bearer demo-token')
+ assert(url.startsWith('https://www.googleapis.com/upload/drive/'))
+ assert(!req.body.includes('demo-secret')&&!req.body.includes('demo-refresh'))
+ assert(req.body.includes('Тестовая школа')&&req.body.includes('demo-folder'))
+ writes++
+ return Response.json({id:'demo-file'})
+}
+const token=driveOAuth(secrets,mock)
+await Promise.all([token(),token()])
+const upload=driveUploader({folder:'demo-folder',accessToken:token},mock)
+assert.equal(await exportStoredPlan(db,id,upload),false)
+assert.equal(await exportStoredPlan(db,visible.id,null),false)
+const results=await Promise.all([exportStoredPlan(db,visible.id,upload),exportStoredPlan(db,visible.id,upload)])
+assert.equal(results.filter(Boolean).length,1)
+assert.equal(await exportStoredPlan(db,visible.id,upload),false)
+assert.equal(tokens,1)
+assert.equal(writes,1)
+assert.equal(s.prepare('SELECT body FROM ksp_plans WHERE id=?').get(visible.id).body,JSON.stringify(fixture))
+assert.equal(s.prepare('SELECT state FROM ksp_exports WHERE plan_id=?').get(id).state,'unconfirmed')
+console.log('Offline OAuth, token reuse, single export, source retained OK')
+const published=(await (await invoke()).json()).lessons['10 ОГН/CF-тест/1 урок.html']
+assert.equal(published.storage,'drive')
+assert.equal(published.google_docs_url,'https://docs.google.com/document/d/demo-file/edit')
+assert.equal(published.copy_url,'/api/ksp/'+visible.id+'/view')
+const copy=published.copy_url.slice('/api/ksp'.length)
+assert.equal((await invoke(copy,undefined,'user')).status,403)
+assert.match(await (await invoke(copy)).text(),/Тестовая школа/)
+assert.equal((await invoke('/'+visible.id+'/google-docs')).status,302)
+s.prepare("UPDATE ksp_jobs SET lesson='other' WHERE id=?").run(visible.id)
+assert.equal((await invoke(copy)).status,404)
+assert.equal((await (await invoke()).json()).lessons.other.copy_url,undefined)
+console.log('Drive link and separate lesson-scoped D1 copy, role checks OK')

@@ -28,6 +28,19 @@ try:
             assert html.count('<section>')==5 and 'Тестовая школа' in html
             p.get_by_role('button',name='Закрыть').click()
             p.locator('dialog').wait_for(state='detached')
+            def linked(route):
+                real=route.fetch()
+                info=real.json()
+                job=next(iter(info['lessons'].values()))
+                job.update(storage='drive',copy_url=job['view_url'],google_docs_url='https://docs.google.com/document/d/demo-file/edit')
+                route.fulfill(json=info)
+            p.route(origin+'/api/ksp?*',linked)
+            p.evaluate('window.KspButtons.refresh(true)')
+            p.get_by_role('button',name='Копия КСП',exact=True).click()
+            frame.locator('h2').last.wait_for()
+            assert frame.locator('h2').count()==5
+            p.get_by_role('button',name='Закрыть').click()
+            p.locator('dialog').wait_for(state='detached')
             assert not errors and len(p.context.pages)==1,errors
             print('KSP viewer, download, close OK',width,height)
             p.close()
