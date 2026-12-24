@@ -2655,6 +2655,26 @@ async function student(request,db,notify=async()=>{},rooms){
  const token=request.headers.get('X-Attempt-Token')||request.headers.get('Cookie')?.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)?.[1]||url.searchParams.get('token')
  if(!token)return fail(401,'Сессия ученика не найдена. Пожалуйста, войдите в работу снова.')
  const q=(sql,...args)=>db.prepare(sql).bind(...args)
+ if(action==='heartbeat'){
+  const now=Date.now(),iso=new Date(now).toISOString().replace('Z','000+00:00')
+  // A teacher can change admission or timing while the client is reconnecting.
+  // Update presence and read the current view in one D1 transaction.
+  const [,view]=await db.batch([
+   q(`UPDATE student_attempts SET last_heartbeat=? WHERE attempt_token=? AND status!='removed'
+      AND (last_heartbeat IS NULL OR julianday(last_heartbeat) IS NULL OR julianday(last_heartbeat)<julianday(?))`,iso,token,iso),
+   q(`SELECT s.status,s.server_deadline,s.variant,l.status AS launch_status,l.duration_minutes,
+      l.bg_color_v1,l.bg_color_v2,l.snapshot_tasks_json FROM student_attempts s JOIN launches l ON l.id=s.launch_id
+      WHERE s.attempt_token=? AND s.status!='removed'`,token)
+  ])
+  const a=view.results[0]
+  if(!a)return fail(401,'Сессия недействительна')
+  const deadline=instant(a.server_deadline)
+  const {bg_color_v1,bg_color_v2}=colors(a)
+  const content_hash=createHash('md5').update([a.snapshot_tasks_json,a.duration_minutes,bg_color_v1,bg_color_v2].join(':')).digest('hex').slice(0,12)
+  return reply({status:a.status,launch_status:a.launch_status,server_now:iso,server_deadline:a.server_deadline,
+   remaining_seconds:Number.isFinite(deadline)?Math.max(0,Math.floor((deadline-now)/1000)):null,
+   duration_minutes:a.duration_minutes,bg_color_v1,bg_color_v2,bg_color:a.variant==='2'?bg_color_v2:bg_color_v1,content_hash})
+ }
  const a=await q(`SELECT s.id,s.student_name,s.student_class,s.started_at,s.submitted_at,s.confirmation_code,s.publish_results_override,s.launch_id,s.variant,s.status,s.server_deadline,s.extra_time_minutes,l.status AS launch_status,
  l.duration_minutes,l.allow_back_nav,l.show_all_at_once,l.publish_scores,l.publish_answers,l.publish_comments,l.shuffle_options,l.shuffle_questions,(SELECT quarter FROM tests WHERE id=l.test_id) AS quarter,l.bg_color_v1,l.bg_color_v2,l.snapshot_tasks_json FROM student_attempts s JOIN launches l ON l.id=s.launch_id
  WHERE s.attempt_token=? AND s.status!='removed'`,token).first()
@@ -2681,15 +2701,6 @@ async function student(request,db,notify=async()=>{},rooms){
   }
   await notify(a.launch_id,'student_started',{attempt_id:a.id,status:'in_progress'})
   return reply({ok:true,status:'in_progress',...row})
- }
- if(action==='heartbeat'){
-  const updated=await q("UPDATE student_attempts SET last_heartbeat=? WHERE id=? AND attempt_token=? AND status!='removed' RETURNING id",iso,a.id,token).first()
-  if(!updated)return fail(401,'Сессия недействительна')
-  const {bg_color_v1,bg_color_v2}=colors(a)
-  const content_hash=createHash('md5').update([a.snapshot_tasks_json,a.duration_minutes,bg_color_v1,bg_color_v2].join(':')).digest('hex').slice(0,12)
-  return reply({status:a.status,launch_status:a.launch_status,server_now:iso,server_deadline:a.server_deadline,
-   remaining_seconds:Number.isFinite(deadline)?Math.max(0,Math.floor((deadline-now)/1000)):null,
-   duration_minutes:a.duration_minutes,bg_color_v1,bg_color_v2,bg_color:a.variant==='2'?bg_color_v2:bg_color_v1,content_hash})
  }
  const body=await request.json().catch(()=>null)
  if(action==='python/run'){

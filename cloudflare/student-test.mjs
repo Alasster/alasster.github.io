@@ -105,3 +105,27 @@ assert.equal((await call(token,'results')).tasks[0].correct_answer,'PRIVATE')
 s.prepare('UPDATE student_attempts SET publish_results_override=0 WHERE attempt_token=?').run(token)
 assert.equal((await call(token,'results')).published,false)
 console.log('Attempt filtering, submission, repeat receipt and selective publication OK')
+// Synthetic classroom, no live database or external calls.
+const peers=Array.from({length:90},(_,i)=>'classroom-'+i)
+for(const id of peers)s.prepare("INSERT INTO student_attempts(id,launch_id,student_name,student_class,attempt_token,status,created_at) VALUES(?,'L','Demo','9',?,'waiting_approval','now')").run(id,id)
+let trips=0
+const heart=async id=>{
+ const req=new Request('https://localhost/api/student/heartbeat',{method:'POST',headers:{'X-Attempt-Token':id}})
+ const res=await student(req,{prepare:db.prepare,batch(stmts){trips++;return db.batch(stmts)}})
+ assert.equal(res.status,200)
+ const data=await res.json()
+ assert(!JSON.stringify(data).includes('PRIVATE'))
+ return data
+}
+const waiting=await Promise.all(peers.map(heart))
+assert(waiting.every(x=>x.status==='waiting_approval'))
+s.exec("UPDATE student_attempts SET status='approved',server_deadline='2035-01-01T10:00:00Z' WHERE id LIKE 'classroom-%'")
+const admitted=await Promise.all(peers.map(heart))
+assert(admitted.every(x=>x.status==='approved'&&x.server_deadline==='2035-01-01T10:00:00Z'))
+assert.equal(trips,180)
+s.exec("UPDATE student_attempts SET last_heartbeat='2035-01-01T09:00:00Z' WHERE id='classroom-0'")
+await heart(peers[0])
+assert.equal(s.prepare("SELECT last_heartbeat FROM student_attempts WHERE id='classroom-0'").get().last_heartbeat,'2035-01-01T09:00:00Z')
+await call('removed','heartbeat',undefined,401)
+await call('fake','heartbeat',undefined,401)
+console.log('90 waiting + 90 approved, one batch each, stale timestamp and invalid tokens OK')
