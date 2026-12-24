@@ -33,3 +33,6 @@ out+='const schemas='+schema+'\nconst bench=(()=>{\n'+bench+'\n})()\n'
 out+=(root/'dashboard-preview.js').read_text()
 (root/'dashboard-preview.mjs').write_text(out)
 print(len(out),len(out.encode()))
+stage=out.replace('export default {async fetch(r,bindings){','const preview={async fetch(r,bindings){')
+assert 'export default' not in stage
+(root/'stage.mjs').write_text(stage+'\n'+(root/'stage.js').read_text())
