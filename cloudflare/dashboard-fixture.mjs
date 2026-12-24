@@ -1,4 +1,6 @@
-import app from './dashboard-preview.mjs'
+import dashboard from './dashboard-preview.mjs'
+import replay from './ksp-preview.mjs'
+const app=process.argv[2]==='ksp'?replay:dashboard
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 const s=new DatabaseSync(':memory:')
@@ -10,6 +12,13 @@ const db={prepare(sql){
 import {readFileSync} from 'node:fs'
 import {createServer} from 'node:http'
 for(const name of ['cabinet','generator','ksp'])s.exec(readFileSync(new URL(name+'.sql',import.meta.url),'utf8'))
+if(app===replay){
+ const values=keys=>Object.fromEntries(keys.split(' ').map(k=>[k,'Тест '+k]))
+ const header={...values('subject date grade curriculum_goal theme section lesson_goals values functional_literacy ai_tools'),teacher:'Тестовый педагог',school:'Тестовая школа'}
+ const stages=Array.from({length:5},()=>values('stage_name teacher_actions student_actions assessment resources'))
+ s.exec('CREATE TABLE preview_services(action TEXT PRIMARY KEY, value TEXT)')
+ s.prepare("INSERT INTO preview_services VALUES('/plan',?)").run(JSON.stringify({header,stages,type:'Урок'}))
+}
 const server=createServer(async(req,res)=>{
  try{
  const result=await app.fetch(new Request('http://localhost'+req.url,{method:req.method,headers:req.headers}),{LOADTEST:db})

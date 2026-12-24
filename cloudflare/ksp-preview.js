@@ -41,7 +41,7 @@ export default {async fetch(req,env){
  const db=env.LOADTEST,p=new URL(req.url).pathname
  if(!db||env.CABINET||env.GENERATOR)return new Response(null,{status:403})
  const deny=()=>new Response(null,{status:404})
- if(p==='/')return new Response('<!doctype html><meta charset="utf-8"><button id="verify">Проверить копию</button><pre>КСП D1</pre><div id="lesson-catalog-grid"><button class="lesson-ksp-button" data-lesson-path="'+key+'">КСП</button></div><script>window.currentUserRole="teacher";</script><script src="/client.js"></script><script>('+client.toString()+')()</script>',{headers:{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"}})
+ if(p==='/')return new Response('<!doctype html><meta charset="utf-8"><button id="verify">Проверить копию</button><pre>КСП D1</pre><div id="lesson-catalog-grid"><button class="lesson-ksp-button" data-lesson-path="'+key+'">КСП</button></div><script>window.currentUserRole="teacher";</script><script src="/client.js"></script><script>('+client.toString()+')()</script>',{headers:{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'"}})
  if(p==='/client.js')return new Response(uiCode,{headers:{'Content-Type':'application/javascript; charset=utf-8'}})
  if(p==='/verify'&&req.method==='POST'&&req.headers.get('X-Demo')==='plan'){
   try{return Response.json(await verify(db))}catch(e){return Response.json({error:e.message.slice(0,100)},{status:500})}
