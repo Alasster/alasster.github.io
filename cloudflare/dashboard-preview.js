@@ -8,6 +8,7 @@ const catalog=[{name:'10 ОГН',groups:[{name:'I четверть',lessons:[{nu
 async function init(db,role){
  const name='cf-ui-'+role+'@example.invalid',token=crypto.randomUUID()
  const hash=lib_crypto.createHash('sha256').update(token).digest('hex')
+ if(role==='superadmin')await db.prepare("INSERT OR IGNORE INTO teachers(id,username,password_hash,full_name,created_at) VALUES('cabinet_demo_owner',?,'!disabled','Demo Owner',datetime('now'))").bind(name).run()
  await db.batch([
  db.prepare("INSERT OR IGNORE INTO users(username,display_name,first_name,last_name,role,password_hash,class_name) VALUES(?,'Тест Кабинет','Тест','Кабинет',?,'!disabled','10 А')").bind(name,role),
  db.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) SELECT ?,id,unixepoch()+900 FROM users WHERE username=? AND role=? AND password_hash='!disabled'").bind(hash,name,role)])
