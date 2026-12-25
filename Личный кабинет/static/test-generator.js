@@ -5104,48 +5104,39 @@ function parseLaunchClasses(text) {
   }).filter(Boolean);
 }
 
-function renderLaunchesTable() {
+function getLaunchQuarter(l) {
+  const title = String(l?.title || "");
+  const explicit = title.match(/([1-4])\s*четверт/i);
+  if (explicit) return `${explicit[1]} четверть`;
 
-  const tbody = document.getElementById("launches-table-body");
+  if (/алгоритмизац|графах|логические основы/i.test(title)) return "2 четверть";
+  if (/искусственный интеллект|компьютерные сети|информационная безопасность/i.test(title)) return "1 четверть";
 
-  tbody.innerHTML = "";
-
-  if (currentLaunches.length === 0) {
-
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">Пока нет ни одной сессии проведения.</td></tr>`;
-
-    return;
-
+  const d = l?.created_at ? new Date(l.created_at) : null;
+  if (d && !Number.isNaN(d.getTime())) {
+    const m = d.getMonth() + 1;
+    if (m >= 9 && m <= 10) return "1 четверть";
+    if (m >= 11 && m <= 12) return "2 четверть";
+    if (m >= 1 && m <= 3) return "3 четверть";
+    if (m >= 4 && m <= 6) return "4 четверть";
   }
+  return "2 четверть";
+}
 
-  currentLaunches.forEach(l => {
-
-    const tr = document.createElement("tr");
-
-    const st = l.stats || {};
-
-    const classes = formatLaunchClasses(l.allowed_classes || []);
-
-    tr.innerHTML = `
-
+function buildLaunchRowHtml(l) {
+  const st = l.stats || {};
+  const classes = formatLaunchClasses(l.allowed_classes || []);
+  return `
+    <tr>
       <td><strong>${escapeHtml(l.title)}</strong></td>
-
       <td><span class="badge-status badge-${l.status}">${getStatusLabel(l.status)}</span></td>
-
       <td>${escapeHtml(classes)}</td>
-
       <td>${l.duration_minutes ? `${l.duration_minutes} мин` : 'Без ограничений'}</td>
-
       <td>${st.total_attempts || 0} (сдано: ${st.submitted_count || 0})</td>
-
       <td>${new Date(l.created_at).toLocaleDateString()}</td>
-
       <td>
-
         <div style="display: flex; gap: 0.35rem;">
-
           <button type="button" class="btn btn-primary btn-sm" onclick="openLiveMonitoring('${l.id}')">Мониторинг</button>
-
           <button type="button" class="btn btn-danger btn-sm btn-icon" onclick="deleteLaunch('${l.id}')" title="Удалить проведение">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 6h18"/>
@@ -5153,17 +5144,89 @@ function renderLaunchesTable() {
               <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
             </svg>
           </button>
-
         </div>
-
       </td>
+    </tr>
+  `;
+}
 
+function renderLaunchesTable() {
+  const container = document.getElementById("launches-quarters-container");
+  if (!container) {
+    const tbody = document.getElementById("launches-table-body");
+    if (!tbody) return;
+    if (currentLaunches.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-muted);">Пока нет ни одной сессии проведения.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = currentLaunches.map(buildLaunchRowHtml).join("");
+    return;
+  }
+
+  if (currentLaunches.length === 0) {
+    container.innerHTML = `
+      <div class="card" style="padding: 2rem; text-align: center; color: var(--text-muted);">
+        Пока нет ни одной сессии проведения.
+      </div>
     `;
+    return;
+  }
 
-    tbody.appendChild(tr);
+  const groups = new Map([
+    ["2 четверть", []],
+    ["1 четверть", []],
+  ]);
 
+  currentLaunches.forEach(l => {
+    const q = getLaunchQuarter(l);
+    if (!groups.has(q)) groups.set(q, []);
+    groups.get(q).push(l);
   });
 
+  const sortedQuarters = Array.from(groups.entries()).sort((a, b) => {
+    const na = parseInt(a[0], 10) || 0;
+    const nb = parseInt(b[0], 10) || 0;
+    return nb - na;
+  });
+
+  let openedFirst = false;
+  container.innerHTML = sortedQuarters.map(([qName, items]) => {
+    const isOpen = !openedFirst && items.length > 0;
+    if (isOpen) openedFirst = true;
+    const rowsHtml = items.length > 0
+      ? items.map(buildLaunchRowHtml).join("")
+      : `<tr><td colspan="7" style="text-align: center; padding: 1.5rem; color: var(--text-muted);">В этой четверти пока нет проведений.</td></tr>`;
+
+    return `
+      <details class="card launches-quarter-panel" ${isOpen ? "open" : ""}>
+        <summary class="launches-quarter-summary">
+          <span class="launches-quarter-title">${escapeHtml(qName)}</span>
+          <span class="launches-quarter-meta">
+            <span class="launches-quarter-count">${items.length}</span>
+            <svg class="launches-quarter-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </span>
+        </summary>
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Название сессии</th>
+                <th>Статус</th>
+                <th>Классы</th>
+                <th>Длительность</th>
+                <th>Участники</th>
+                <th>Дата создания</th>
+                <th>Действия</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </details>
+    `;
+  }).join("");
 }
 
 async function deleteLaunch(launchId) {
