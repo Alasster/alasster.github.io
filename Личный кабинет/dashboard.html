@@ -22,7 +22,7 @@
 
   <link rel="stylesheet" href="/static/vendor/katex.min.css">
 
-  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v102">
+  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v103">
 
   <link rel="stylesheet" href="/static/styles.css?v=gdocs-v2027">
 
@@ -880,17 +880,17 @@
 
       <div class="card" style="margin-bottom: 1.25rem;">
 
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+        <div class="live-header-top-row" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
 
           <!-- Слева: кнопка назад и статус на одной линии -->
 
-          <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+          <div class="live-header-left" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
 
-            <button type="button" class="btn btn-secondary btn-sm" onclick="switchMainView('launches')">← К списку проведений</button>
+            <button type="button" class="btn btn-secondary btn-sm live-back-btn" onclick="switchMainView('launches')" title="К списку проведений">←<span class="mobile-hide-text"> К списку проведений</span></button>
 
             <div style="display: flex; align-items: center; gap: 0.6rem;">
 
-              <span style="font-size: 0.88rem; font-weight: 700; color: var(--text-muted);">Статус:</span>
+              <span class="mobile-hide-text" style="font-size: 0.88rem; font-weight: 700; color: var(--text-muted);">Статус:</span>
 
               <span id="live-status-badge" class="badge-status badge-draft">Подготовка</span>
 
@@ -920,22 +920,23 @@
 
         <!-- Ссылка и кнопка генерации страницы на сайте -->
 
-        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: var(--bg-page); border: 1px solid var(--border); padding: 0.6rem 0.85rem; border-radius: var(--radius-md);">
+        <div class="live-link-bar" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; background: var(--bg-page); border: 1px solid var(--border); padding: 0.6rem 0.85rem; border-radius: var(--radius-md);">
 
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 300px;">
+          <div class="live-link-input-wrap" style="display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 300px;">
 
-            <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;">Ссылка для учеников:</span>
+            <span class="mobile-hide-text" style="font-size: 0.85rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;">Ссылка для учеников:</span>
 
             <input type="text" id="live-public-url" class="form-control live-url-input" readonly placeholder="http://...">
 
-            <button type="button" class="btn btn-primary btn-sm" onclick="copyStudentLink()">Копировать</button>
+            <button type="button" class="btn btn-primary btn-sm live-copy-btn" onclick="copyStudentLink()" title="Копировать ссылку">
+              <svg class="mobile-only-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span class="mobile-hide-text">Копировать</span>
+            </button>
 
           </div>
 
-          <button type="button" id="btn-create-site-page" class="btn btn-secondary btn-sm" onclick="openCreateSitePageModal()">
-
-            🌐 Встроить в урок
-
+          <button type="button" id="btn-create-site-page" class="btn btn-secondary btn-sm live-embed-btn" onclick="openCreateSitePageModal()" title="Встроить в урок">
+            🌐<span class="mobile-hide-text"> Встроить в урок</span>
           </button>
 
         </div>
@@ -966,13 +967,13 @@
 
       <div id="tab-live-monitoring" class="launch-sub-tab">
 
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="live-stats-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.25rem;">
 
           <div class="card" style="padding: 1rem; text-align: center; margin-bottom: 0;">
 
             <div id="cnt-total" style="font-size: 1.8rem; font-weight: 800; color: var(--text-main);">0</div>
 
-            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Всего подключилось</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"><span class="stat-label-full">Всего подключилось</span><span class="stat-label-short">Всего</span></div>
 
           </div>
 
@@ -980,7 +981,7 @@
 
             <div id="cnt-waiting" style="font-size: 1.8rem; font-weight: 800; color: #D97706;">0</div>
 
-            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">В ожидании</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"><span class="stat-label-full">В ожидании</span><span class="stat-label-short">Ждут</span></div>
 
           </div>
 
@@ -988,7 +989,7 @@
 
             <div id="cnt-progress" style="font-size: 1.8rem; font-weight: 800; color: var(--primary);">0</div>
 
-            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Выполняют работу</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"><span class="stat-label-full">Выполняют работу</span><span class="stat-label-short">Начали</span></div>
 
           </div>
 
@@ -996,7 +997,7 @@
 
             <div id="cnt-submitted" style="font-size: 1.8rem; font-weight: 800; color: var(--success);">0</div>
 
-            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Сдали работу</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;"><span class="stat-label-full">Сдали работу</span><span class="stat-label-short">Сдали</span></div>
 
           </div>
 

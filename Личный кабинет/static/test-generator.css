@@ -3297,3 +3297,141 @@ input[type="number"] {
 
 .live-st-pill.st-block { background: rgba(239, 68, 68, 0.14); color: #b91c1c; }
 .live-st-pill.st-block .live-st-dot { background: #ef4444; }
+
+
+/* Mobile-only monitoring layout (desktop completely untouched) */
+.stat-label-short,
+.mobile-only-icon {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-hide-text,
+  .stat-label-full {
+    display: none !important;
+  }
+
+  .stat-label-short {
+    display: inline !important;
+  }
+
+  .mobile-only-icon {
+    display: inline-block !important;
+  }
+
+  /* Header: back arrow + status dot + 3 action icons in one clean row */
+  .live-header-top-row {
+    flex-wrap: nowrap !important;
+    gap: 0.5rem !important;
+  }
+
+  .live-header-left {
+    gap: 0.5rem !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .live-back-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.05rem;
+  }
+
+  #live-status-badge {
+    font-size: 0 !important;
+    padding: 0.35rem !important;
+    min-width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #live-status-badge::before {
+    margin-right: 0 !important;
+  }
+
+  /* Link bar: input + copy icon + embed icon in one row */
+  .live-link-bar {
+    flex-wrap: nowrap !important;
+    gap: 0.4rem !important;
+    padding: 0.5rem !important;
+  }
+
+  .live-link-input-wrap {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    gap: 0.4rem !important;
+  }
+
+  .live-url-input {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 0.8rem !important;
+    padding: 0.35rem 0.5rem !important;
+  }
+
+  .live-copy-btn,
+  .live-embed-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0 !important;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 4 stat cards compact */
+  .live-stats-grid {
+    gap: 0.5rem !important;
+  }
+
+  .live-stats-grid .card {
+    padding: 0.65rem 0.35rem !important;
+  }
+
+  .live-stats-grid .card > div:first-child {
+    font-size: 1.35rem !important;
+  }
+
+  /* Toolbar: hide Print and CSV, keep Search + Reset + Excel on one row */
+  .live-toolbar-right {
+    width: 100%;
+    flex-wrap: nowrap !important;
+  }
+
+  .live-search-input {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+  }
+
+  .live-toolbar-right button[onclick*="printAllResultsSummary"],
+  .live-toolbar-right button[onclick*="downloadExport('csv')"] {
+    display: none !important;
+  }
+
+  /* Monitoring table: hide Class (2), Variant (3), Status (4), Conn (5), Progress (6) */
+  .live-unified-table th:nth-child(2),
+  .live-unified-table td:nth-child(2),
+  .live-unified-table th:nth-child(3),
+  .live-unified-table td:nth-child(3),
+  .live-unified-table th:nth-child(4),
+  .live-unified-table td:nth-child(4),
+  .live-unified-table th:nth-child(5),
+  .live-unified-table td:nth-child(5),
+  .live-unified-table th:nth-child(6),
+  .live-unified-table td:nth-child(6) {
+    display: none !important;
+  }
+
+  /* Hide View Answers and Print buttons in actions column on mobile */
+  .live-unified-table button[onclick*="openStudentGradingModal"],
+  .live-unified-table button[onclick*="printStudentSheet"] {
+    display: none !important;
+  }
+}
