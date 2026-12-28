@@ -5834,6 +5834,144 @@ async function saveLaunchSettings() {
 
 }
 
+let liveSelectedLetters = new Set(); // empty = Все (unless liveHideSubmitted is true)
+let liveAllClassesActive = true;
+let liveHideSubmitted = false;
+let liveSearchQuery = "";
+let liveSort = { key: null, dir: "asc" };
+let _liveScoresByAttempt = new Map();
+
+function extractClassLetter(cls) {
+  const m = String(cls || "").trim().toUpperCase().match(/([А-ЯЁA-Z])\s*$/);
+  return m ? m[1] : String(cls || "").trim();
+}
+
+function formatShortTime(val) {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatCompactScore(score, maxScore) {
+  if (score == null || maxScore == null) return "—";
+  const fmt = (n) => Number.isInteger(Number(n)) ? String(Number(n)) : String(Number(Number(n).toFixed(1)));
+  return `<span class="live-score-cell"><strong>${fmt(score)}</strong> / ${fmt(maxScore)} б.</span>`;
+}
+
+function renderCompactStudentStatus(s) {
+  const map = {
+    in_waiting: { label: "Ждёт", cls: "st-wait" },
+    waiting_approval: { label: "Допуск", cls: "st-approve" },
+    approved: { label: "Готов", cls: "st-ready" },
+    in_progress: { label: "Идёт", cls: "st-progress" },
+    submitted: { label: "Сдал", cls: "st-done" },
+    time_expired: { label: "Время", cls: "st-done" },
+    blocked: { label: "Блок", cls: "st-block" },
+  };
+  const info = map[s.status] || { label: getStatusLabel(s.status), cls: "st-wait" };
+  return `<span class="live-st-pill ${info.cls}" title="${escapeHtml(getStatusLabel(s.status))}"><span class="live-st-dot"></span>${escapeHtml(info.label)}</span>`;
+}
+
+function renderLiveClassPills() {
+  const wrap = document.getElementById("live-class-pills");
+  if (!wrap) return;
+
+  const letterSet = new Set();
+  (activeLaunchStudents || []).forEach(s => {
+    const l = extractClassLetter(s.student_class);
+    if (l) letterSet.add(l);
+  });
+  const letters = Array.from(letterSet).sort((a, b) => a.localeCompare(b, "ru"));
+
+  const allBtn = `<button type="button" class="live-filter-pill ${liveAllClassesActive && !liveHideSubmitted ? "is-active" : ""}" onclick="toggleLiveAllClasses()">Все</button>`;
+  const letterBtns = letters.map(l => {
+    const active = !liveAllClassesActive && liveSelectedLetters.has(l);
+    return `<button type="button" class="live-filter-pill ${active ? "is-active" : ""}" onclick="toggleLiveClassLetter('${escapeHtml(l)}')">${escapeHtml(l)}</button>`;
+  }).join("");
+
+  wrap.innerHTML = allBtn + letterBtns;
+
+  const hideBtn = document.getElementById("btn-live-hide-submitted");
+  if (hideBtn) hideBtn.classList.toggle("is-active", liveHideSubmitted);
+}
+
+window.toggleLiveAllClasses = function () {
+  if (liveAllClassesActive && !liveHideSubmitted) {
+    // Turning off "Все" switches to "only active/new (hide submitted)" mode
+    liveAllClassesActive = false;
+    liveSelectedLetters.clear();
+    liveHideSubmitted = true;
+  } else {
+    liveAllClassesActive = true;
+    liveSelectedLetters.clear();
+    liveHideSubmitted = false;
+  }
+  renderLiveStudentsTable();
+};
+
+window.toggleLiveClassLetter = function (letter) {
+  if (liveAllClassesActive) {
+    liveAllClassesActive = false;
+    liveSelectedLetters.clear();
+    liveSelectedLetters.add(letter);
+  } else if (liveSelectedLetters.has(letter)) {
+    liveSelectedLetters.delete(letter);
+    if (liveSelectedLetters.size === 0) {
+      liveHideSubmitted = true;
+    }
+  } else {
+    liveSelectedLetters.add(letter);
+  }
+  renderLiveStudentsTable();
+};
+
+window.toggleLiveHideSubmitted = function () {
+  liveHideSubmitted = !liveHideSubmitted;
+  renderLiveStudentsTable();
+};
+
+window.setLiveSearchQuery = function (q) {
+  liveSearchQuery = String(q || "").trim().toLowerCase();
+  renderLiveStudentsTable();
+};
+
+window.resetLiveFilters = function () {
+  liveAllClassesActive = true;
+  liveSelectedLetters.clear();
+  liveHideSubmitted = false;
+  liveSearchQuery = "";
+  liveSort = { key: null, dir: "asc" };
+  const input = document.getElementById("live-search-input");
+  if (input) input.value = "";
+  renderLiveStudentsTable();
+};
+
+window.toggleLiveSort = function (key) {
+  if (liveSort.key === key) {
+    liveSort.dir = liveSort.dir === "asc" ? "desc" : "asc";
+  } else {
+    liveSort.key = key;
+    liveSort.dir = key === "name" ? "asc" : "desc";
+  }
+  renderLiveStudentsTable();
+};
+
+function updateLiveSortHeaders() {
+  document.querySelectorAll(".live-unified-table th.sortable-th").forEach(th => {
+    const k = th.dataset.sortKey;
+    const arrow = th.querySelector(".sort-arrow");
+    if (!arrow) return;
+    if (liveSort.key === k) {
+      th.classList.add("is-sorted");
+      arrow.textContent = liveSort.dir === "asc" ? "▲" : "▼";
+    } else {
+      th.classList.remove("is-sorted");
+      arrow.textContent = "⇅";
+    }
+  });
+}
+
 async function refreshStudentsList() {
 
   if (!activeLaunch) return;
@@ -5853,6 +5991,18 @@ async function refreshStudentsList() {
     if (!res.ok) return;
 
     activeLaunchStudents = await res.json();
+
+    // Sync scores & gradingData in background when there are submitted works
+    const hasSubmitted = activeLaunchStudents.some(s => ["submitted", "time_expired"].includes(s.status));
+    if (hasSubmitted) {
+      fetch(`/api/launches/${activeLaunch.id}/grading`).then(r => r.ok ? r.json() : null).then(gData => {
+        if (gData && Array.isArray(gData.attempts)) {
+          gradingData = gData;
+          _liveScoresByAttempt = new Map(gData.attempts.map(a => [a.id, { score: a.total_score, max: a.max_score }]));
+          renderLiveStudentsTable();
+        }
+      }).catch(() => {});
+    }
 
     renderLiveStudentsTable();
 
@@ -5884,6 +6034,9 @@ function renderLiveStudentsTable() {
 
   if (!tbody) return;
 
+  renderLiveClassPills();
+  updateLiveSortHeaders();
+
   tbody.innerHTML = "";
 
   let total = activeLaunchStudents.length;
@@ -5895,21 +6048,60 @@ function renderLiveStudentsTable() {
   let submitted = 0;
 
   activeLaunchStudents.forEach(s => {
-
     if (s.status === "in_waiting" || s.status === "waiting_approval") waiting++;
-
     else if (s.status === "in_progress") inProgress++;
-
     else if (s.status === "submitted" || s.status === "time_expired") submitted++;
+  });
+
+  // Apply filters
+  let filtered = activeLaunchStudents.filter(s => {
+    const isSub = s.status === "submitted" || s.status === "time_expired";
+    if (liveHideSubmitted && isSub) return false;
+    if (!liveAllClassesActive && liveSelectedLetters.size > 0) {
+      const letter = extractClassLetter(s.student_class);
+      if (!liveSelectedLetters.has(letter)) return false;
+    }
+    if (liveSearchQuery) {
+      const hay = `${s.student_name || ""} ${s.student_class || ""}`.toLowerCase();
+      if (!hay.includes(liveSearchQuery)) return false;
+    }
+    return true;
+  });
+
+  // Apply sorting
+  if (liveSort.key) {
+    const mult = liveSort.dir === "asc" ? 1 : -1;
+    filtered = [...filtered].sort((a, b) => {
+      if (liveSort.key === "name") {
+        return String(a.student_name || "").localeCompare(String(b.student_name || ""), "ru") * mult;
+      }
+      if (liveSort.key === "started") {
+        const ta = a.started_at ? new Date(a.started_at).getTime() : 0;
+        const tb = b.started_at ? new Date(b.started_at).getTime() : 0;
+        return (ta - tb) * mult;
+      }
+      if (liveSort.key === "submitted") {
+        const ta = a.submitted_at ? new Date(a.submitted_at).getTime() : 0;
+        const tb = b.submitted_at ? new Date(b.submitted_at).getTime() : 0;
+        return (ta - tb) * mult;
+      }
+      return 0;
+    });
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="11" style="text-align: center; padding: 1.75rem; color: var(--text-muted);">Нет учеников по выбранным фильтрам.</td></tr>`;
+  }
+
+  filtered.forEach(s => {
 
     const tr = document.createElement("tr");
 
     const isOnline = s.is_online;
+    const isSubmitted = ["submitted", "time_expired"].includes(s.status);
 
     const connHtml = isOnline 
-
       ? '<span class="conn-circle online" title="В сети (онлайн)"></span>'
-
       : '<span class="conn-circle offline" title="Не в сети (офлайн)"></span>';
 
     const vStr = String(s.variant || "1");
@@ -5919,32 +6111,37 @@ function renderLiveStudentsTable() {
       ? 'background: #E6F4EA; color: #166534; font-weight: 700; white-space: nowrap; display: inline-block;'
       : 'background: #FCE8E6; color: #991B1B; font-weight: 700; white-space: nowrap; display: inline-block;';
     const varBadge = canSwitchVariant
-      ? `<button type="button" class="badge" onclick="studentAction('${s.id}', 'set_variant', { variant: '${nextVar}' })" title="Нажмите, чтобы переключить на Вар. ${nextVar}" style="${varStyle} border: 1px dashed currentColor; cursor: pointer;">Вар. ${vStr} ⇄</button>`
-      : `<span class="badge" style="${varStyle}">Вар. ${vStr}</span>`;
+      ? `<button type="button" class="badge" onclick="studentAction('${s.id}', 'set_variant', { variant: '${nextVar}' })" title="Нажмите, чтобы переключить на Вар. ${nextVar}" style="${varStyle} border: 1px dashed currentColor; cursor: pointer;">${vStr} ⇄</button>`
+      : `<span class="badge" style="${varStyle}">${vStr}</span>`;
+
+    const cachedScore = _liveScoresByAttempt.get(s.id);
+    const scoreVal = s.total_score ?? cachedScore?.score;
+    const maxScoreVal = s.max_score ?? cachedScore?.max;
+    const scoreHtml = isSubmitted ? formatCompactScore(scoreVal, maxScoreVal) : '<span style="color: var(--text-muted);">—</span>';
 
     tr.innerHTML = `
 
       <td><strong>${escapeHtml(s.student_name)}</strong></td>
 
-      <td>${escapeHtml(s.student_class)}</td>
+      <td style="white-space: nowrap;">${escapeHtml(s.student_class)}</td>
 
       <td>${varBadge}</td>
 
-      <td>
-        ${LiveStatusBadges.render(s,getStatusLabel(s.status))}
-      </td>
+      <td>${renderCompactStudentStatus(s)}</td>
 
       <td style="text-align: center;">${connHtml}</td>
 
-      <td>${s.answered_count || 0} / ${s.task_count || 0} (${s.progress_pct || 0}%)</td>
+      <td style="white-space: nowrap; font-variant-numeric: tabular-nums;">${s.answered_count || 0} / ${s.task_count || 0}</td>
 
-      <td>${s.started_at ? new Date(s.started_at).toLocaleTimeString() : '—'}</td>
+      <td style="white-space: nowrap;">${scoreHtml}</td>
 
-      <td>${s.submitted_at ? new Date(s.submitted_at).toLocaleTimeString() : '—'}</td>
+      <td class="live-time-cell">${formatShortTime(s.started_at)}</td>
+
+      <td class="live-time-cell">${formatShortTime(s.submitted_at)}</td>
 
       <td>
 
-        ${['submitted', 'time_expired'].includes(s.status) ? `
+        ${isSubmitted ? `
 
           <label class="publish-results-toggle student-results-toggle" title="Показать ответы этому ученику">
 
@@ -5958,7 +6155,7 @@ function renderLiveStudentsTable() {
 
       <td>
 
-        <div style="display: flex; gap: 0.35rem; align-items: center;">
+        <div style="display: flex; gap: 0.3rem; align-items: center;">
 
           ${s.status === 'waiting_approval' ? `<button type="button" class="btn btn-success btn-sm" onclick="studentAction('${s.id}', 'admit')">Допустить</button>` : ''}
 
@@ -5968,7 +6165,18 @@ function renderLiveStudentsTable() {
 
           ${s.status === 'blocked' ? `<button type="button" class="btn btn-primary btn-sm" onclick="studentAction('${s.id}', 'unblock')">Разблок</button>` : ''}
 
-          <button type="button" class="btn btn-danger btn-sm" onclick="deleteStudentAttempt('${s.id}', '${escapeHtml(s.student_name)}')" title="Убрать из проведения (результаты сохранятся)">🗑</button>
+          ${isSubmitted ? `
+            <button type="button" class="btn btn-secondary btn-sm btn-icon" onclick="openStudentGradingModal('${s.id}')" title="Просмотр ответов ученика">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm btn-icon" onclick="printStudentSheet('${s.id}')" title="Печать бланка в PDF">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            </button>
+          ` : ''}
+
+          <button type="button" class="btn btn-danger btn-sm btn-icon" onclick="deleteStudentAttempt('${s.id}', '${escapeHtml(s.student_name)}')" title="Удалить из проведения">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          </button>
 
         </div>
 
@@ -7107,8 +7315,6 @@ function renderGradingView() {
         <td>
 
           <strong style="color: var(--primary); font-size: 1.05rem;">${studentTotal} / ${maxScore} б.</strong>
-
-          <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.35rem;">(${pct}%)</span>
 
         </td>
 

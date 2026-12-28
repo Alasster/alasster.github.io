@@ -22,7 +22,7 @@
 
   <link rel="stylesheet" href="/static/vendor/katex.min.css">
 
-  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v101">
+  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v102">
 
   <link rel="stylesheet" href="/static/styles.css?v=gdocs-v2027">
 
@@ -898,19 +898,21 @@
 
           </div>
 
-          <!-- Справа: кнопки управления статусом -->
+          <!-- Справа: 3 иконки управления статусом -->
 
-          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
 
-            <button class="btn btn-warning btn-sm" onclick="setLaunchStatus('waiting')">Открыть ожидание</button>
+            <button type="button" class="btn btn-warning btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('waiting')" title="Открыть ожидание" aria-label="Открыть ожидание">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            </button>
 
-            <button class="btn btn-success btn-sm" onclick="setLaunchStatus('active')">Начать работу</button>
+            <button type="button" class="btn btn-success btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('active')" title="Начать работу" aria-label="Начать работу">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
 
-            <button class="btn btn-secondary btn-sm" onclick="setLaunchStatus('closed_entry')">Закрыть вход</button>
-
-            <button class="btn btn-primary btn-sm" onclick="setLaunchStatus('active')">Снова открыть вход</button>
-
-            <button class="btn btn-danger btn-sm" onclick="setLaunchStatus('finished')">Завершить работу</button>
+            <button type="button" class="btn btn-danger btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('finished')" title="Завершить работу" aria-label="Завершить работу">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+            </button>
 
           </div>
 
@@ -940,13 +942,11 @@
 
       </div>
 
-      <!-- Вложенные 3 вкладки -->
+      <!-- Вложенные вкладки (объединённый Мониторинг + Настройки) -->
 
       <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;">
 
-        <button class="btn btn-secondary btn-sm launch-subnav-btn active" data-subtab="tab-live-monitoring" onclick="switchLaunchTab('tab-live-monitoring')">Проведение (Live)</button>
-
-        <button class="btn btn-secondary btn-sm launch-subnav-btn" data-subtab="tab-live-results" onclick="switchLaunchTab('tab-live-results')">Результаты и проверка</button>
+        <button class="btn btn-secondary btn-sm launch-subnav-btn active" data-subtab="tab-live-monitoring" onclick="switchLaunchTab('tab-live-monitoring')">Мониторинг и результаты</button>
 
         <button class="btn btn-secondary btn-sm launch-subnav-btn" data-subtab="tab-live-settings" onclick="switchLaunchTab('tab-live-settings')">Настройки запуска</button>
 
@@ -1002,21 +1002,44 @@
 
         </div>
 
+        <!-- Панель фильтров, поиска и экспорта -->
+        <div class="card live-toolbar-card">
+          <div class="live-toolbar-left">
+            <div id="live-class-pills" class="live-class-pills"></div>
+            <button type="button" id="btn-live-hide-submitted" class="live-filter-pill" onclick="toggleLiveHideSubmitted()" title="Скрыть уже сдавших учеников, чтобы видеть только новых и активных">Скрыть сданные</button>
+          </div>
+          <div class="live-toolbar-right">
+            <input type="text" id="live-search-input" class="form-control live-search-input" placeholder="Поиск по ФИО..." oninput="setLiveSearchQuery(this.value)">
+            <button type="button" class="btn btn-secondary btn-icon-toolbar" onclick="resetLiveFilters()" title="Сбросить фильтры">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon-toolbar" onclick="printAllResultsSummary()" title="Печать результатов">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon-toolbar" onclick="downloadExport('xlsx')" title="Экспорт в Excel (.xlsx)">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13l4 6m0-6l-4 6"/></svg>
+            </button>
+            <button type="button" class="btn btn-secondary btn-icon-toolbar" onclick="downloadExport('csv')" title="Экспорт в CSV">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+            </button>
+          </div>
+        </div>
+
         <div class="card" style="padding: 0;">
 
           <div class="table-responsive">
 
-            <table class="table">
+            <table class="table live-unified-table">
 
               <thead>
 
                 <tr>
 
-                  <th>ФИО Ученика</th>
+                  <th class="sortable-th" onclick="toggleLiveSort('name')" data-sort-key="name">ФИО Ученика <span class="sort-arrow"></span></th>
 
                   <th>Класс</th>
 
-                  <th>Вариант</th>
+                  <th>Вар.</th>
 
                   <th>Статус</th>
 
@@ -1024,9 +1047,11 @@
 
                   <th>Прогресс</th>
 
-                  <th>Начало</th>
+                  <th>Баллы</th>
 
-                  <th>Сдача</th>
+                  <th class="sortable-th" onclick="toggleLiveSort('started')" data-sort-key="started">Начало <span class="sort-arrow"></span></th>
+
+                  <th class="sortable-th" onclick="toggleLiveSort('submitted')" data-sort-key="submitted">Сдача <span class="sort-arrow"></span></th>
 
                   <th>Ответы</th>
 
@@ -2038,7 +2063,7 @@
   <script src="/generator/static/js/live-status-badges.js?v=1"></script>
   <script src="/generator/static/js/assessment-python.js?v=2"></script>
   <script src="/generator/static/js/python-task-ui.js?v=4-reference"></script>
-  <script src="/static/test-generator.js?v=neu-57-launches-ux"></script>
+  <script src="/static/test-generator.js?v=neu-58-unified-monitor"></script>
 
   <div class="modal-backdrop" id="admin-edit-name-modal" hidden>
 
