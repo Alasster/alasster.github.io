@@ -5855,7 +5855,7 @@ function formatShortTime(val) {
 function formatCompactScore(score, maxScore) {
   if (score == null || maxScore == null) return "—";
   const fmt = (n) => Number.isInteger(Number(n)) ? String(Number(n)) : String(Number(Number(n).toFixed(1)));
-  return `<span class="live-score-cell"><strong>${fmt(score)}</strong> / ${fmt(maxScore)} б.</span>`;
+  return `<strong class="live-score-cell" style="color: var(--primary); font-size: 0.96rem;">${fmt(score)} / ${fmt(maxScore)} б.</strong>`;
 }
 
 function renderCompactStudentStatus(s) {
@@ -5994,19 +5994,22 @@ async function refreshStudentsList() {
 
     activeLaunchStudents = await res.json();
 
-    // Sync scores & gradingData in background when there are submitted works
+    // Sync scores & gradingRawData in background when there are submitted works
     const hasSubmitted = activeLaunchStudents.some(s => ["submitted", "time_expired"].includes(s.status));
     if (hasSubmitted) {
       fetch(`/api/launches/${activeLaunch.id}/grading`).then(r => r.ok ? r.json() : null).then(gData => {
         if (gData && Array.isArray(gData.attempts)) {
-          gradingData = gData;
-          const totalMax = gData.max_score ?? (Array.isArray(gData.tasks)
-            ? gData.tasks.reduce((sum, t) => sum + (parseFloat(t.max_score) || 0), 0)
-            : null);
-          _liveScoresByAttempt = new Map(gData.attempts.map(a => [
-            a.id,
-            { score: a.total_score, max: a.max_score ?? totalMax }
-          ]));
+          gradingRawData = gData;
+          const allTasks = Array.isArray(gData.tasks) ? gData.tasks : [];
+          _liveScoresByAttempt = new Map(gData.attempts.map(a => {
+            const vStr = String(a.variant || "1");
+            const vTasks = allTasks.filter(t => {
+              const tv = String(t.variant || "1");
+              return tv === "all" || tv === "1,2" || tv === vStr;
+            });
+            const vMax = vTasks.reduce((sum, t) => sum + parseFloat(t.max_score || 1), 0);
+            return [a.id, { score: getGradingAttemptScore(a), max: vMax || a.max_score || 0 }];
+          }));
           renderLiveStudentsTable();
         }
       }).catch(() => {});
