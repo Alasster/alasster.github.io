@@ -22,7 +22,7 @@
 
   <link rel="stylesheet" href="/static/vendor/katex.min.css">
 
-  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v103">
+  <link rel="stylesheet" href="/static/test-generator.css?v=switch-v104">
 
   <link rel="stylesheet" href="/static/styles.css?v=gdocs-v2027">
 
@@ -898,21 +898,46 @@
 
           </div>
 
-          <!-- Справа: 3 иконки управления статусом -->
+          <!-- Справа: быстрые настройки (Допуск, Время, Результаты) + 3 иконки статуса -->
 
-          <div style="display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+          <div class="live-header-right">
 
-            <button type="button" class="btn btn-warning btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('waiting')" title="Открыть ожидание" aria-label="Открыть ожидание">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
-            </button>
+            <div class="live-quick-settings">
+              <label class="live-quick-toggle" title="Ручной допуск участников из комнаты ожидания">
+                <input type="checkbox" id="set-manual-approval" onchange="saveLaunchSettings()">
+                <span class="publish-results-toggle-slider" aria-hidden="true"></span>
+                <span class="stat-label-full">Ручной допуск</span>
+                <span class="stat-label-short">Допуск</span>
+              </label>
 
-            <button type="button" class="btn btn-success btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('active')" title="Начать работу" aria-label="Начать работу">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-            </button>
+              <label class="live-quick-duration" title="Продолжительность работы в минутах (0 — без ограничений)">
+                <input type="number" id="set-duration" class="form-control live-duration-input" min="0" max="300" value="0" onchange="saveLaunchSettings()">
+                <span class="live-duration-unit">мин</span>
+              </label>
 
-            <button type="button" class="btn btn-danger btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('finished')" title="Завершить работу" aria-label="Завершить работу">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
-            </button>
+              <label id="btn-toggle-publish-results" class="publish-results-toggle live-quick-toggle" title="Разрешить или запретить ученикам просмотр результатов">
+                <input type="checkbox" id="publish-results-toggle-input" onchange="togglePublishResults(this.checked)">
+                <span class="publish-results-toggle-slider" aria-hidden="true"></span>
+                <span id="publish-results-toggle-label" class="stat-label-full">Выдать результаты</span>
+                <span class="stat-label-short">Ответы</span>
+              </label>
+            </div>
+
+            <div class="live-status-cmds" style="display: flex; align-items: center; gap: 0.4rem;">
+
+              <button type="button" class="btn btn-warning btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('waiting')" title="Открыть ожидание" aria-label="Открыть ожидание">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+              </button>
+
+              <button type="button" class="btn btn-success btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('active')" title="Начать работу" aria-label="Начать работу">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              </button>
+
+              <button type="button" class="btn btn-danger btn-sm btn-icon live-status-cmd" onclick="setLaunchStatus('finished')" title="Завершить работу" aria-label="Завершить работу">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="5" y="5" width="14" height="14" rx="2.5"/></svg>
+              </button>
+
+            </div>
 
           </div>
 
@@ -943,24 +968,11 @@
 
       </div>
 
-      <!-- Вложенные вкладки (объединённый Мониторинг + Настройки) -->
-
-      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem;">
-
-        <button class="btn btn-secondary btn-sm launch-subnav-btn active" data-subtab="tab-live-monitoring" onclick="switchLaunchTab('tab-live-monitoring')">Мониторинг и результаты</button>
-
-        <button class="btn btn-secondary btn-sm launch-subnav-btn" data-subtab="tab-live-settings" onclick="switchLaunchTab('tab-live-settings')">Настройки запуска</button>
-
-        <label id="btn-toggle-publish-results" class="publish-results-toggle" style="margin-left: auto;" title="Разрешить или запретить ученикам просмотр результатов">
-
-          <input type="checkbox" id="publish-results-toggle-input" onchange="togglePublishResults(this.checked)">
-
-          <span class="publish-results-toggle-slider" aria-hidden="true"></span>
-
-          <span id="publish-results-toggle-label">Выдать результаты</span>
-
-        </label>
-
+      <!-- Скрытые чекбоксы публикации для совместимости с togglePublishResults -->
+      <div style="display: none;">
+        <input type="checkbox" id="set-pub-scores">
+        <input type="checkbox" id="set-pub-answers">
+        <input type="checkbox" id="set-pub-comments">
       </div>
 
       <!-- Вкладка 1: Живой мониторинг участников -->
