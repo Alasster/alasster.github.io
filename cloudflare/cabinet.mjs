@@ -56,8 +56,10 @@ function weekFor(user,slots,plans,visible,catalog){
 }
 export async function cabinet(request,db,catalog,send,service){
  const path=new URL(request.url).pathname
- if(path==='/api/lesson-visibility-public'&&request.method==='GET')
-   return response({version:1,lessons:await visibility(db),sor_embeds:await embeds(db),current_lessons:current(await assignments(db))},200,{'Access-Control-Allow-Origin':'*'})
+ if(path==='/api/lesson-visibility-public'&&request.method==='GET'){
+   const [lessons,sor_embeds,assigned]=await Promise.all([visibility(db),embeds(db),assignments(db)])
+   return response({version:1,lessons,sor_embeds,current_lessons:current(assigned)},200,{'Access-Control-Allow-Origin':'*'})
+ }
  if(request.method==='POST'&&['/api/forgot-password','/api/verify-reset-code','/api/reset-password'].includes(path))return recovery(request,db,send,service)
  const user=await session(request,db)
  if((path==='/api/my-lessons'&&request.method==='GET')||(path==='/api/lesson-visibility'&&request.method==='PATCH')||(['/api/teaching-plan','/api/teaching-plan/slot'].includes(path)&&request.method==='POST'))return plan(request,db,user,catalog,{week,assignments,visibility})
@@ -111,16 +113,20 @@ export async function cabinet(request,db,catalog,send,service){
  case '/api/users':
    if(!user)return login()
    if(user.role!=='superadmin')return forbidden()
-   return response({users:(await db.prepare("SELECT id,first_name,last_name,username,display_name,role,class_name,CASE WHEN role='user' THEN student_login END AS student_login,created_at,EXISTS(SELECT 1 FROM provisioned_accounts p WHERE p.user_id=users.id) AS provisioned FROM users WHERE id!=? ORDER BY id").bind(user.id).all()).results})
- case '/api/teaching-plan':
+   return response({users:(await db.prepare("SELECT u.id,u.first_name,u.last_name,u.username,u.display_name,u.role,u.class_name,CASE WHEN u.role='user' THEN u.student_login END AS student_login,u.created_at,CASE WHEN p.user_id IS NOT NULL THEN 1 ELSE 0 END AS provisioned FROM users u LEFT JOIN (SELECT DISTINCT user_id FROM provisioned_accounts) p ON p.user_id=u.id WHERE u.id!=? ORDER BY u.id").bind(user.id).all()).results})
+ case '/api/teaching-plan':{
    if(!user)return login()
    if(user.role!=='superadmin')return forbidden()
-   return response({assignments:await assignments(db),classes:(await all(db,"SELECT DISTINCT class_name FROM users WHERE role='user' AND class_name<>''")).map(r=>r.class_name),week:await week(db)})
- case '/api/class-week':
+   const [assigned,classRows,wk]=await Promise.all([assignments(db),all(db,"SELECT DISTINCT class_name FROM users WHERE role='user' AND class_name<>''"),week(db)])
+   return response({assignments:assigned,classes:classRows.map(r=>r.class_name),week:wk})
+ }
+ case '/api/class-week':{
    if(!user)return response({detail:'Требуется вход'},401)
    if(!['teacher','superadmin','user'].includes(user.role))return forbidden()
    if(!Array.isArray(catalog))return response({detail:'Каталог не подключён'},503)
-   return response(weekFor(user,await week(db),await assignments(db),await visibility(db),catalog))
+   const [wk,assigned,vis]=await Promise.all([week(db),assignments(db),visibility(db)])
+   return response(weekFor(user,wk,assigned,vis,catalog))
+ }
  default:return response({detail:'Not Found'},404)
  }
 }

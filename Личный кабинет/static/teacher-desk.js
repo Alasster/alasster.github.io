@@ -408,15 +408,18 @@
     const row=current(g,letter);
     if(!g.groups.some(q=>q.name===quarter))quarter=row?.q||g.groups[0]?.name;
     summary();drawWeek();
+    const isExtraCourse=!/^\d/.test(g.name);
     const head=line(...grades.map(item=>button(item.name,()=>{
       selected=item.name;letter='';quarter='';expanded=false;render();
     },g===item)));
-    const lettersBtn=button(expanded?'Скрыть литеры':'Литеры'+(letter?' · '+letter:''),()=>{expanded=!expanded;render();});
-    lettersBtn.setAttribute('aria-expanded',String(expanded));
-    head.append(lettersBtn);
+    if(!isExtraCourse){
+      const lettersBtn=button(expanded?'Скрыть литеры':'Литеры'+(letter?' · '+letter:''),()=>{expanded=!expanded;render();});
+      lettersBtn.setAttribute('aria-expanded',String(expanded));
+      head.append(lettersBtn);
+    }
     const preview=studentLink(row);if(preview)head.append(preview);
     controls.replaceChildren(head);
-    if(expanded){
+    if(!isExtraCourse && expanded){
       const available=letters.map(l=>{
         const b=button(l,()=>{letter=l;quarter='';render();},letter===l);
         if(assigned(g,l))b.classList.add('exception');
@@ -425,40 +428,29 @@
       if(!letters.length)available.push(el('small',weekLoaded?'В расписании нет занятий для этой параллели.':'Загрузка расписания…'));
       controls.append(line(button('Все классы',()=>{letter='';quarter='';render();},!letter),...available));
     }
-    const target=letter?classLabel(g,letter)+(assigned(g,letter)?' · Отдельно':' · Общий урок'):'Общий урок';
-    controls.append(box('desk-inset desk-line',pair(target+' · '+description(row),row?.title||'Выберите урок в списке'),arrows(g,letter)));
+    if(!isExtraCourse){
+      const target=letter?classLabel(g,letter)+(assigned(g,letter)?' · Отдельно':' · Общий урок'):'Общий урок';
+      controls.append(box('desk-inset desk-line',pair(target+' · '+description(row),row?.title||'Выберите урок в списке'),arrows(g,letter)));
+    }
     const periods=el('select','','role-select');
     periods.setAttribute('aria-label','Выбрать четверть');
     g.groups.forEach(q=>periods.add(new Option(q.name,q.name,false,q.name===quarter)));
     periods.onchange=()=>{quarter=periods.value;render();};
-    const exceptions=plans.filter(p=>p.grade===g.name && p.letter);
-    const extra=box('desk-card',el('h3','Исключения · '+exceptions.length));
-    if(!exceptions.length)extra.append(el('small','Отдельных назначений нет.'));
-    for(const p of exceptions){
-      const r=current(g,p.letter);
-      extra.append(line(pair(classLabel(g,p.letter)+' · '+description(r),r?.title||'Урок недоступен'),
-        button('↶',()=>assign(g,p.letter,null),false,'Вернуть '+classLabel(g,p.letter)+' к общему уроку')));
+    if(isExtraCourse){
+      aside.replaceChildren();
+      aside.hidden=true;
+    }else{
+      aside.hidden=false;
+      const exceptions=plans.filter(p=>p.grade===g.name && p.letter);
+      const extra=box('desk-card',el('h3','Исключения · '+exceptions.length));
+      if(!exceptions.length)extra.append(el('small','Отдельных назначений нет.'));
+      for(const p of exceptions){
+        const r=current(g,p.letter);
+        extra.append(line(pair(classLabel(g,p.letter)+' · '+description(r),r?.title||'Урок недоступен'),
+          button('↶',()=>assign(g,p.letter,null),false,'Вернуть '+classLabel(g,p.letter)+' к общему уроку')));
+      }
+      aside.replaceChildren(extra);
     }
-    const actions=box('desk-card',el('h3','Быстрые действия'),el('small','★ Назначение действует для выбранного класса. Тумблер меняет видимость на сайте для всех классов.'));
-    if(row){
-      const toggle=row.node.querySelector('.lesson-visibility-toggle');
-      const quick=button('',()=>{
-        if(row.section.classList.contains('is-quarter-hidden'))return alert('Сначала включите видимость четверти.');
-        toggle.click();
-      });
-      quick.className='neu-switch';
-      quick.setAttribute('role','switch');
-      quick.setAttribute('aria-label','Видимость текущего урока');
-      quick.setAttribute('aria-checked',toggle.getAttribute('aria-pressed'));
-      quick.setAttribute('aria-pressed',toggle.getAttribute('aria-pressed'));
-      quick.append(el('span','','neu-switch-thumb'));
-      actions.append(line(pair('Видимость урока',visible(row)?'Виден на сайте':'Скрыт'),quick));
-    }
-    if(row && !assigned(g,letter) && letter)actions.append(button('Закрепить за '+classLabel(g,letter),()=>assign(g,letter,row)));
-    if(assigned(g,letter))actions.append(button(letter?'Вернуть к общему уроку':'Снять общее назначение',()=>assign(g,letter,null)));
-    if(g.name.startsWith('10 '))actions.append(el('small','Направление 10 класса определяется по расписанию этой литеры.'));
-    if(scheduled && letters.length)actions.append(el('small','В расписании · '+letters.map(l=>classLabel(g,l)).join(', ')));
-    aside.replaceChildren(extra,actions);
     for(const item of grades){
       item.card.hidden=item!==g;
       if(item!==g)continue;
@@ -466,7 +458,8 @@
       item.top.replaceChildren(el('h3','Уроки'),periods);
       item.groups.forEach(q=>q.node.hidden=q.name!==quarter);
       item.rows.forEach(r=>{
-        r.node.classList.toggle('desk-current-row',r===row);
+        r.node.classList.toggle('desk-current-row',!isExtraCourse && r===row);
+        r.star.hidden=isExtraCourse;
         r.star.textContent=r===row?'★':'☆';
         r.star.disabled=busy||!ready||!visible(r);
         r.star.setAttribute('aria-pressed',String(r===row));

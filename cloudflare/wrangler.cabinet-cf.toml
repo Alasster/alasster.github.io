@@ -1,0 +1,30 @@
+name = "alasster-cabinet-cf"
+main = "cabinet-cf.mjs"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[placement]
+mode = "smart"
+
+[[d1_databases]]
+binding = "CABINET"
+database_name = "alasster-cabinet-eu"
+database_id = "1558dd2a-54e4-4beb-b33b-f8266c2979ab"
+
+[[d1_databases]]
+binding = "GENERATOR"
+database_name = "alasster-generator-eu"
+database_id = "f9cbf159-4344-4495-a02e-b625225b2b07"
+
+[[durable_objects.bindings]]
+name = "PASSWORDS"
+class_name = "PasswordRoom"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "LaunchRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PasswordRoom", "LaunchRoom"]
