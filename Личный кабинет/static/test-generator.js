@@ -5140,20 +5140,247 @@ function getLaunchQuarter(l) {
   return "2 четверть";
 }
 
+function formatLaunchTitleHtml(rawTitle) {
+  const title = String(rawTitle || "").trim();
+  let kind = "";
+  let clean = title;
+
+  if (/^суммативная работа за четверть/i.test(title) || /\bСОЧ\b/i.test(title)) {
+    kind = "soch";
+    clean = title.replace(/^суммативная работа за четверть\s*/i, "").replace(/^[«"](.+)[»"]$/, "$1").trim();
+  } else if (/^суммативная работа за раздел/i.test(title) || /\bСОР\b/i.test(title)) {
+    kind = "sor";
+    clean = title.replace(/^суммативная работа за раздел\s*/i, "").replace(/^[«"](.+)[»"]$/, "$1").trim();
+  }
+
+  if (kind === "soch") {
+    return `<span class="launch-title-cell"><span class="launch-kind-badge launch-kind-soch">СОЧ</span><span class="launch-title-text" title="${escapeHtml(title)}">${escapeHtml(clean || title)}</span></span>`;
+  }
+  if (kind === "sor") {
+    return `<span class="launch-title-cell"><span class="launch-kind-badge launch-kind-sor">СОР</span><span class="launch-title-text" title="${escapeHtml(title)}">${escapeHtml(clean || title)}</span></span>`;
+  }
+  return `<span class="launch-title-text" title="${escapeHtml(title)}">${escapeHtml(title)}</span>`;
+}
+
+function formatLaunchClassesCompact(values) {
+  const full = formatLaunchClasses(values);
+  if (!full || full === "Все классы") return { short: full || "Все классы", full: full || "Все классы" };
+
+  const match = full.match(/^(\d+(?:\s+(?:ЕМН|ОГН))?)\s*класс\s*(.*)$/i);
+  if (!match) return { short: full, full };
+
+  const prefix = match[1].trim();
+  const rest = match[2].trim();
+  if (!rest) return { short: prefix, full };
+
+  const letters = rest.split(",").map(s => s.trim()).filter(Boolean);
+  if (letters.length <= 3) {
+    return { short: `${prefix} ${letters.join(", ")}`, full };
+  }
+  return { short: `${prefix} ${letters[0]}–${letters[letters.length - 1]}`, full };
+}
+
+function getCompactStatusLabel(s) {
+  const map = {
+    draft: "Подготовка",
+    waiting: "Ожидание",
+    active: "Идёт",
+    closed_entry: "Вход закрыт",
+    finished: "Завершено",
+  };
+  return map[s] || s;
+}
+
+function closeLaunchStatusMenus() {
+  document.querySelectorAll(".launch-status-popover").forEach(el => el.remove());
+}
+
+function toggleLaunchStatusMenu(event, launchId) {
+  event.stopPropagation();
+  const btn = event.currentTarget;
+  const existing = btn.parentElement?.querySelector(".launch-status-popover");
+  closeLaunchStatusMenus();
+  if (existing) return;
+
+  const launch = currentLaunches.find(x => x.id === launchId);
+  if (!launch) return;
+
+  const pop = document.createElement("div");
+  pop.className = "launch-status-popover";
+  const options = [
+    { value: "waiting", label: "Ожидание" },
+    { value: "active", label: "Идёт" },
+    { value: "closed_entry", label: "Вход закрыт" },
+    { value: "finished", label: "Завершено" },
+  ];
+
+  pop.innerHTML = options.map(opt => `
+    <button type="button" class="launch-status-option ${launch.status === opt.value ? "is-active" : ""}" onclick="changeLaunchStatusInline('${launchId}', '${opt.value}')">
+      <span class="launch-status-dot status-${opt.value}"></span>
+      <span>${opt.label}</span>
+    </button>
+  `).join("");
+
+  btn.parentElement.appendChild(pop);
+}
+
+async function changeLaunchStatusInline(launchId, nextStatus) {
+  closeLaunchStatusMenus();
+  const launch = currentLaunches.find(x => x.id === launchId);
+  if (!launch || launch.status === nextStatus) return;
+
+  if (nextStatus === "finished" && launch.status === "active") {
+    const ok = await cabinetConfirm("Завершить активную работу для всех учеников?", { icon: "⏹", isDanger: true });
+    if (!ok) return;
+  }
+
+  try {
+    const res = await fetch(`/api/launches/${launchId}/status`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: nextStatus })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || "Не удалось изменить статус");
+    launch.status = nextStatus;
+    renderLaunchesTable();
+    updateWaitingNotifications();
+    if (typeof showToast === "function") showToast(`Статус: ${getCompactStatusLabel(nextStatus)}`, "success");
+  } catch (err) {
+    if (typeof showToast === "function") showToast(err.message, "error");
+    else alert(err.message);
+  }
+}
+
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".launch-status-wrap")) closeLaunchStatusMenus();
+});
+
+window.toggleLaunchStatusMenu = toggleLaunchStatusMenu;
+window.changeLaunchStatusInline = changeLaunchStatusInline;
+
+let _lastWaitingTotal = 0;
+let _baseDocumentTitle = document.title;
+let _waitingPollTimer = null;
+
+function updateWaitingNotifications() {
+  const waitingLaunches = currentLaunches.filter(l => l.status !== "finished" && (l.stats?.waiting_count || 0) > 0);
+  const totalWaiting = waitingLaunches.reduce((sum, l) => sum + (l.stats?.waiting_count || 0), 0);
+
+  // 1. Update document title
+  if (!_baseDocumentTitle || _baseDocumentTitle.startsWith("(")) {
+    _baseDocumentTitle = document.title.replace(/^\(\d+\)\s*Ждут допуска\s*·\s*/, "");
+  }
+  document.title = totalWaiting > 0 ? `(${totalWaiting}) Ждут допуска · ${_baseDocumentTitle}` : _baseDocumentTitle;
+
+  // 2. Update badges on "Тесты" nav button and "Проведение" subtab
+  const setBadge = (el, count) => {
+    if (!el) return;
+    let badge = el.querySelector(".waiting-alert-badge");
+    if (count > 0) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "waiting-alert-badge";
+        el.appendChild(badge);
+      }
+      badge.textContent = String(count);
+    } else if (badge) {
+      badge.remove();
+    }
+  };
+  setBadge(document.querySelector('[data-section="tests"], [data-target="tests"]'), totalWaiting);
+  setBadge(document.querySelector('[data-subtab="launches"], [onclick*="launches"]'), totalWaiting);
+
+  // 3. Floating alert banner when new students enter waiting state
+  let banner = document.getElementById("waiting-students-banner");
+  if (totalWaiting > 0) {
+    const first = waitingLaunches[0];
+    const cleanTitle = String(first.title || "")
+      .replace(/^суммативная работа за (?:четверть|раздел)\s*/i, "")
+      .replace(/^[«"](.+)[»"]$/, "$1")
+      .trim();
+
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "waiting-students-banner";
+      banner.className = "waiting-students-banner";
+      document.body.appendChild(banner);
+    }
+    banner.innerHTML = `
+      <span class="waiting-banner-dot" aria-hidden="true"></span>
+      <div class="waiting-banner-text">
+        <strong>Ждут допуска: ${totalWaiting}</strong>
+        <span>${escapeHtml(cleanTitle)}</span>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openWaitingLaunch('${first.id}')">Открыть</button>
+      <button type="button" class="waiting-banner-close" onclick="this.parentElement.remove()" aria-label="Скрыть">×</button>
+    `;
+  } else if (banner) {
+    banner.remove();
+  }
+
+  _lastWaitingTotal = totalWaiting;
+}
+
+window.openWaitingLaunch = function (launchId) {
+  const testsBtn = document.querySelector('[data-section="tests"], [data-target="tests"]');
+  if (testsBtn) testsBtn.click();
+  setTimeout(() => {
+    if (typeof openLiveMonitoring === "function") openLiveMonitoring(launchId);
+  }, 80);
+};
+
+function startWaitingPolling() {
+  if (_waitingPollTimer) return;
+  _waitingPollTimer = setInterval(async () => {
+    if (document.hidden) return;
+    const hasOpen = currentLaunches.some(l => l.status !== "finished");
+    if (!hasOpen) return;
+    try {
+      const res = await fetch("/api/launches");
+      if (!res.ok) return;
+      const list = await res.json();
+      if (Array.isArray(list)) {
+        currentLaunches = list;
+        if (document.getElementById("launches-quarters-container")) {
+          renderLaunchesTable();
+        }
+        updateWaitingNotifications();
+      }
+    } catch (_) {}
+  }, 20000);
+}
+
 function buildLaunchRowHtml(l) {
   const st = l.stats || {};
-  const classes = formatLaunchClasses(l.allowed_classes || []);
+  const total = st.total_attempts || 0;
+  const submitted = st.submitted_count || 0;
+  const waiting = st.waiting_count || 0;
+  const cls = formatLaunchClassesCompact(l.allowed_classes || []);
   return `
     <tr>
-      <td><strong>${escapeHtml(l.title)}</strong></td>
-      <td><span class="badge-status badge-${l.status}">${getStatusLabel(l.status)}</span></td>
-      <td>${escapeHtml(classes)}</td>
+      <td>${formatLaunchTitleHtml(l.title)}</td>
+      <td>
+        <div class="launch-status-wrap">
+          <button type="button" class="badge-status badge-${l.status} launch-status-btn" onclick="toggleLaunchStatusMenu(event, '${l.id}')" title="Нажмите, чтобы изменить статус">
+            <span>${getCompactStatusLabel(l.status)}</span>
+            <span class="launch-status-caret" aria-hidden="true">▾</span>
+          </button>
+        </div>
+      </td>
+      <td><span class="launch-classes-compact" title="${escapeHtml(cls.full)}">${escapeHtml(cls.short)}</span></td>
       <td>${l.duration_minutes ? `${l.duration_minutes} мин` : 'Без ограничений'}</td>
-      <td>${st.total_attempts || 0} (сдано: ${st.submitted_count || 0})</td>
+      <td>
+        <span class="launch-participants" title="Подключилось: ${total} · Сдано: ${submitted}">
+          ${total} / <span class="launch-submitted-num">${submitted}</span>
+        </span>
+      </td>
       <td>${new Date(l.created_at).toLocaleDateString()}</td>
       <td>
-        <div style="display: flex; gap: 0.35rem;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="openLiveMonitoring('${l.id}')">Мониторинг</button>
+        <div style="display: flex; gap: 0.35rem; align-items: center;">
+          <button type="button" class="btn btn-primary btn-sm launch-monitor-btn" onclick="openLiveMonitoring('${l.id}')">
+            Мониторинг${waiting > 0 ? `<span class="waiting-alert-badge inline">${waiting}</span>` : ""}
+          </button>
           <button type="button" class="btn btn-danger btn-sm btn-icon" onclick="deleteLaunch('${l.id}')" title="Удалить проведение">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 6h18"/>
@@ -5168,6 +5395,8 @@ function buildLaunchRowHtml(l) {
 }
 
 function renderLaunchesTable() {
+  startWaitingPolling();
+  updateWaitingNotifications();
   const container = document.getElementById("launches-quarters-container");
   if (!container) {
     const tbody = document.getElementById("launches-table-body");
