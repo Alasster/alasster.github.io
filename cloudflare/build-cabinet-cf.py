@@ -695,24 +695,11 @@ export default {
         ? 'public, max-age=31536000, immutable'
         : 'public, max-age=300'
       const contentType = p.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8'
-      const rawGzip = lib_buffer.Buffer.from(ASSETS[p], 'base64')
-      const acceptEncoding = req.headers.get('Accept-Encoding') || ''
-      if (acceptEncoding.includes('gzip')) {
-        return new Response(rawGzip, {
-          headers: {
-            'Content-Type': contentType,
-            'Content-Encoding': 'gzip',
-            'Cache-Control': cacheControl,
-            'Vary': 'Accept-Encoding',
-          },
-        })
-      }
-      const stream = new Response(rawGzip).body.pipeThrough(new DecompressionStream('gzip'))
+      const stream = new Response(lib_buffer.Buffer.from(ASSETS[p], 'base64')).body.pipeThrough(new DecompressionStream('gzip'))
       return new Response(stream, {
         headers: {
           'Content-Type': contentType,
           'Cache-Control': cacheControl,
-          'Vary': 'Accept-Encoding',
         },
       })
     }
