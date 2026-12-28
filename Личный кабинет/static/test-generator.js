@@ -5994,27 +5994,6 @@ async function refreshStudentsList() {
 
     activeLaunchStudents = await res.json();
 
-    // Sync scores & gradingRawData in background when there are submitted works
-    const hasSubmitted = activeLaunchStudents.some(s => ["submitted", "time_expired"].includes(s.status));
-    if (hasSubmitted) {
-      fetch(`/api/launches/${activeLaunch.id}/grading`).then(r => r.ok ? r.json() : null).then(gData => {
-        if (gData && Array.isArray(gData.attempts)) {
-          gradingRawData = gData;
-          const allTasks = Array.isArray(gData.tasks) ? gData.tasks : [];
-          _liveScoresByAttempt = new Map(gData.attempts.map(a => {
-            const vStr = String(a.variant || "1");
-            const vTasks = allTasks.filter(t => {
-              const tv = String(t.variant || "1");
-              return tv === "all" || tv === "1,2" || tv === vStr;
-            });
-            const vMax = vTasks.reduce((sum, t) => sum + parseFloat(t.max_score || 1), 0);
-            return [a.id, { score: getGradingAttemptScore(a), max: vMax || a.max_score || 0 }];
-          }));
-          renderLiveStudentsTable();
-        }
-      }).catch(() => {});
-    }
-
     renderLiveStudentsTable();
 
     fetch(`/api/launches/${activeLaunch.id}`).then(r => r.ok ? r.json() : null).then(lnData => {
@@ -8243,7 +8222,10 @@ function startLiveMonitoring(launchId) {
 
   stopLiveMonitoring();
 
-  pollInterval = setInterval(refreshStudentsList, 3000);
+  pollInterval = setInterval(() => {
+    if (document.hidden || !activeLaunch || activeLaunch.status === "finished") return;
+    refreshStudentsList();
+  }, 15000);
 
   try {
     liveEventSource = new EventSource(`/api/launches/${launchId}/stream`);
