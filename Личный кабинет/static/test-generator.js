@@ -5210,7 +5210,6 @@ function toggleLaunchStatusMenu(event, launchId) {
   const options = [
     { value: "waiting", label: "Ожидание" },
     { value: "active", label: "Идёт" },
-    { value: "closed_entry", label: "Вход закрыт" },
     { value: "finished", label: "Завершено" },
   ];
 
@@ -5860,17 +5859,20 @@ function formatCompactScore(score, maxScore) {
 }
 
 function renderCompactStudentStatus(s) {
-  const map = {
-    in_waiting: { label: "Ждёт", cls: "st-wait" },
-    waiting_approval: { label: "Допуск", cls: "st-approve" },
-    approved: { label: "Готов", cls: "st-ready" },
-    in_progress: { label: "Идёт", cls: "st-progress" },
-    submitted: { label: "Сдал", cls: "st-done" },
-    time_expired: { label: "Время", cls: "st-done" },
-    blocked: { label: "Блок", cls: "st-block" },
+  const shortMap = {
+    in_waiting: "Ждёт",
+    waiting_approval: "Допуск",
+    approved: "Готов",
+    in_progress: "Идёт",
+    submitted: "Сдал",
+    time_expired: "Время",
+    blocked: "Блок",
   };
-  const info = map[s.status] || { label: getStatusLabel(s.status), cls: "st-wait" };
-  return `<span class="live-st-pill ${info.cls}" title="${escapeHtml(getStatusLabel(s.status))}"><span class="live-st-dot"></span>${escapeHtml(info.label)}</span>`;
+  const shortLabel = shortMap[s.status] || getStatusLabel(s.status);
+  if (typeof LiveStatusBadges !== "undefined" && typeof LiveStatusBadges.render === "function") {
+    return LiveStatusBadges.render(s, shortLabel);
+  }
+  return `<span class="live-st-pill st-wait" title="${escapeHtml(getStatusLabel(s.status))}"><span class="live-st-dot"></span>${escapeHtml(shortLabel)}</span>`;
 }
 
 function renderLiveClassPills() {
@@ -5998,7 +6000,13 @@ async function refreshStudentsList() {
       fetch(`/api/launches/${activeLaunch.id}/grading`).then(r => r.ok ? r.json() : null).then(gData => {
         if (gData && Array.isArray(gData.attempts)) {
           gradingData = gData;
-          _liveScoresByAttempt = new Map(gData.attempts.map(a => [a.id, { score: a.total_score, max: a.max_score }]));
+          const totalMax = gData.max_score ?? (Array.isArray(gData.tasks)
+            ? gData.tasks.reduce((sum, t) => sum + (parseFloat(t.max_score) || 0), 0)
+            : null);
+          _liveScoresByAttempt = new Map(gData.attempts.map(a => [
+            a.id,
+            { score: a.total_score, max: a.max_score ?? totalMax }
+          ]));
           renderLiveStudentsTable();
         }
       }).catch(() => {});
