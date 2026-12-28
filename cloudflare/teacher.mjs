@@ -25,8 +25,9 @@ export async function teacher(req,db,principal,rooms){
    WHERE s.launch_id=? AND s.status!='removed' AND coalesce(s.hidden_from_live,0)=0 GROUP BY s.id ORDER BY s.created_at DESC`,lid).all()).results
   const online=room.onlineIds?await room.onlineIds():null
   return reply(rows.map(({attempt_token,device_token,ip_address,user_agent,...a})=>{
-   const variant=String(a.variant||'1'),n=tasks(launch,variant).length
-   return {...a,variant,task_count:n,total_score:cents(a.total_score||0),is_away:!!a.is_away,
+   const variant=String(a.variant||'1'),vTasks=tasks(launch,variant),n=vTasks.length
+   const max_score=cents(vTasks.reduce((sum,t)=>sum+Number(t.max_score||1),0))
+   return {...a,variant,task_count:n,max_score,total_score:cents(a.total_score||0),is_away:!!a.is_away,
     is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=45000),
     progress_pct:n?Math.round(a.answered_count*1000/n)/10:0,
     launch_publish_scores:launch.publish_scores,launch_publish_answers:launch.publish_answers,launch_publish_comments:launch.publish_comments,
@@ -64,6 +65,16 @@ export async function teacher(req,db,principal,rooms){
   if(finished)return fail(409,'Работа уже сдана')
   const states={admit:'approved',block:'blocked',unblock:'in_progress'}
   if(action==='admit'&&!['approved','in_waiting','waiting_approval'].includes(a.status)||action==='unblock'&&a.status!=='blocked')return fail(409,'Статус изменился')
+  if(action==='unblock'&&a.server_deadline){
+   const prevBlock=await q("SELECT created_at FROM audit_logs WHERE launch_id=? AND action='student_action' AND details_json LIKE ? AND details_json LIKE '%\"block\"%' ORDER BY created_at DESC LIMIT 1",lid,`%"${id}"%`).first()
+   const t=utc(a.server_deadline),bAt=prevBlock?.created_at?utc(prevBlock.created_at):NaN
+   if(Number.isFinite(t)&&Number.isFinite(bAt)){
+    const pausedMs=Math.max(0,Date.now()-bAt)
+    const nextDeadline=new Date(t+pausedMs).toISOString()
+    info.server_deadline=out.server_deadline=nextDeadline
+    change=update('status=?,server_deadline=?',states[action],nextDeadline);break
+   }
+  }
   change=update('status=?',states[action]);break
  }
  case 'set_variant':{
@@ -74,9 +85,15 @@ export async function teacher(req,db,principal,rooms){
   change=update('variant=?',v);break
  }
  case 'add_time':{
-  const n=body.extra_minutes??5,t=utc(a.server_deadline)
-  if(!Number.isSafeInteger(n)||n<=0||!Number.isFinite(+new Date(t+n*60000))||finished)return fail(400,'Проверьте срок работы')
-  change=update('server_deadline=?,extra_time_minutes=coalesce(extra_time_minutes,0)+?',new Date(t+n*60000).toISOString(),n);break
+  const n=body.extra_minutes??5,t=a.server_deadline?utc(a.server_deadline):NaN
+  if(!Number.isSafeInteger(n)||n<=0||finished)return fail(400,'Проверьте срок работы')
+  const nextDeadline=Number.isFinite(t)?new Date(t+n*60000).toISOString():null
+  info.extra_minutes=out.extra_minutes=n
+  if(nextDeadline)info.server_deadline=out.server_deadline=nextDeadline
+  change=nextDeadline
+   ?update('server_deadline=?,extra_time_minutes=coalesce(extra_time_minutes,0)+?',nextDeadline,n)
+   :update('extra_time_minutes=coalesce(extra_time_minutes,0)+?',n)
+  break
  }
  case 'allow_extra_attempt':change=update('allow_extra_attempt=1');break
  case 'reset_session':

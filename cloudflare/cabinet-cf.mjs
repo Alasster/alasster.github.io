@@ -2786,8 +2786,9 @@ async function teacher(req,db,principal,rooms){
    WHERE s.launch_id=? AND s.status!='removed' AND coalesce(s.hidden_from_live,0)=0 GROUP BY s.id ORDER BY s.created_at DESC`,lid).all()).results
   const online=room.onlineIds?await room.onlineIds():null
   return reply(rows.map(({attempt_token,device_token,ip_address,user_agent,...a})=>{
-   const variant=String(a.variant||'1'),n=tasks(launch,variant).length
-   return {...a,variant,task_count:n,total_score:cents(a.total_score||0),is_away:!!a.is_away,
+   const variant=String(a.variant||'1'),vTasks=tasks(launch,variant),n=vTasks.length
+   const max_score=cents(vTasks.reduce((sum,t)=>sum+Number(t.max_score||1),0))
+   return {...a,variant,task_count:n,max_score,total_score:cents(a.total_score||0),is_away:!!a.is_away,
     is_online:(online?online.has(a.id):room.online(a.id))||!!(a.last_heartbeat&&Date.now()-utc(a.last_heartbeat)<=45000),
     progress_pct:n?Math.round(a.answered_count*1000/n)/10:0,
     launch_publish_scores:launch.publish_scores,launch_publish_answers:launch.publish_answers,launch_publish_comments:launch.publish_comments,
