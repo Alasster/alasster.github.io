@@ -2946,3 +2946,17 @@ input[type="number"] {
 .launches-quarter-panel[open] .launches-quarter-summary {
   border-bottom: 1px solid rgba(148, 163, 184, 0.22);
 }
+
+
+.custom-select-group-label {
+  padding: 0.55rem 0.85rem 0.3rem;
+  margin-top: 0.35rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #64748b);
+  user-select: none;
+  pointer-events: none;
+}

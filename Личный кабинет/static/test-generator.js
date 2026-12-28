@@ -1616,11 +1616,14 @@ async function cloneTaskToOtherVariant(taskId, sameVariant = false) {
 
 // 10 типов заданий в редакторе учителя
 
+const UNIQUE_TASK_TYPE_KEYS = new Set([
+  "python_code",
+  "truth_table",
+  "adjacency_matrix",
+  "logic_circuit"
+]);
+
 const TASK_TYPES = {
-  python_code: "Python: код с запуском и автопроверкой",
-  truth_table: "Таблица истинности",
-  adjacency_matrix: "Матрица смежности графа",
-  logic_circuit: "Построение логической схемы",
   single_choice: "1. Один правильный выбор",
   multi_choice: "2. Множественный выбор",
   number: "3. Числовой ответ (с погрешностью)",
@@ -1633,7 +1636,11 @@ const TASK_TYPES = {
   odd_one_out: "10. Исключение лишнего (Найди лишнее)",
   word_bank_cloze: "11. Вставка из банка слов (Drag & Drop)",
   boolean_matrix: "12. Таблица утверждений (Сетка Да / Нет)",
-  highlight_words: "13. Выделение слов в тексте"
+  highlight_words: "13. Выделение слов в тексте",
+  python_code: "Python: код с запуском и автопроверкой",
+  truth_table: "Таблица истинности",
+  adjacency_matrix: "Матрица смежности графа",
+  logic_circuit: "Построение логической схемы"
 };
 
 
@@ -2369,7 +2376,17 @@ else if (t.question_type === "highlight_words") {
 
         <select class="form-control" onchange="changeTaskType(this.value)">
 
-          ${Object.entries(TASK_TYPES).map(([k, v]) => `<option value="${k}" ${t.question_type === k ? 'selected' : ''}>${v}</option>`).join('')}
+          ${Object.entries(TASK_TYPES)
+            .filter(([k]) => !UNIQUE_TASK_TYPE_KEYS.has(k))
+            .map(([k, v]) => `<option value="${k}" ${t.question_type === k ? 'selected' : ''}>${v}</option>`)
+            .join('')}
+
+          <optgroup label="Уникальные">
+            ${Object.entries(TASK_TYPES)
+              .filter(([k]) => UNIQUE_TASK_TYPE_KEYS.has(k))
+              .map(([k, v]) => `<option value="${k}" ${t.question_type === k ? 'selected' : ''}>${v}</option>`)
+              .join('')}
+          </optgroup>
 
         </select>
 
@@ -8094,7 +8111,19 @@ function initCustomSelect(select) {
     const selectedOpt = options[select.selectedIndex] || options[0];
     label.textContent = selectedOpt ? selectedOpt.text : "";
 
+    let lastGroup = null;
     options.forEach((opt, idx) => {
+      const parentGroup = opt.parentElement && opt.parentElement.tagName === "OPTGROUP" ? opt.parentElement : null;
+      if (parentGroup && parentGroup !== lastGroup) {
+        lastGroup = parentGroup;
+        const grpLabel = document.createElement("div");
+        grpLabel.className = "custom-select-group-label";
+        grpLabel.textContent = parentGroup.label || "";
+        menu.appendChild(grpLabel);
+      } else if (!parentGroup) {
+        lastGroup = null;
+      }
+
       const optEl = document.createElement("div");
       optEl.className = "custom-select-option" + (idx === select.selectedIndex ? " is-selected" : "");
       optEl.dataset.value = opt.value;
