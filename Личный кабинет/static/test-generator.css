@@ -3437,27 +3437,45 @@ input[type="number"] {
 }
 
 
-/* Inline quick settings (Manual Approval, Duration, Publish Results) in Monitoring header */
-.live-header-right {
+/* Inline quick settings (Manual Approval, Duration, Publish Results) in Monitoring header — single line */
+.live-header-top-row {
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 0.65rem !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.live-header-top-row::-webkit-scrollbar {
+  display: none;
+}
+
+.live-header-left,
+.live-header-right,
+.live-quick-settings,
+.live-status-cmds {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-wrap: nowrap !important;
+  flex-shrink: 0;
+}
+
+.live-header-right {
+  margin-left: auto;
+  gap: 0.7rem;
 }
 
 .live-quick-settings {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 0.65rem;
 }
 
 .live-quick-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
   font-size: 0.82rem;
   font-weight: 700;
+  white-space: nowrap;
   color: var(--text-main, #334155);
   cursor: pointer;
   user-select: none;
@@ -3473,15 +3491,18 @@ input[type="number"] {
 .live-quick-duration {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.25rem;
   font-size: 0.82rem;
   font-weight: 700;
+  white-space: nowrap;
   color: var(--text-muted, #64748b);
 }
 
 .live-duration-input {
-  width: 62px !important;
-  padding: 0.28rem 0.45rem !important;
+  width: 56px !important;
+  height: 32px !important;
+  min-height: 32px !important;
+  padding: 0 0.35rem !important;
   font-size: 0.84rem !important;
   font-weight: 700 !important;
   text-align: center;
@@ -3489,32 +3510,38 @@ input[type="number"] {
 
 @media (max-width: 768px) {
   .live-header-top-row {
-    flex-wrap: wrap !important;
+    gap: 0.45rem !important;
   }
 
   .live-header-right {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.45rem;
   }
 
   .live-quick-settings {
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.4rem;
-    padding: 0.35rem 0.5rem;
-    border-radius: 12px;
-    background: var(--bg-page, #e7ebf3);
+    gap: 0.45rem;
   }
 
   .live-quick-toggle {
-    font-size: 0.76rem;
-    gap: 0.3rem;
+    font-size: 0.74rem;
+    gap: 0.25rem;
   }
 
   .live-duration-input {
-    width: 50px !important;
-    padding: 0.22rem 0.3rem !important;
-    font-size: 0.78rem !important;
+    width: 44px !important;
+    height: 28px !important;
+    min-height: 28px !important;
+    padding: 0 0.25rem !important;
+    font-size: 0.76rem !important;
+    border-radius: 9px !important;
+  }
+
+  #live-status-badge {
+    width: 24px !important;
+    height: 24px !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
 }
