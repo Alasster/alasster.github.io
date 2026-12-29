@@ -3274,7 +3274,7 @@ const ALLOWED_ORIGINS = new Set([
   'https://alasster.github.io',
 ])
 
-const HTML_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://alasster-cabinet-cf.alasster.workers.dev https://alasster-site-test.alasster.workers.dev https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'"
+const HTML_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' blob: data: https://alasster-cabinet-cf.alasster.workers.dev https://alasster-site-test.alasster.workers.dev https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'"
 
 function withCors(req, res) {
   const origin = req.headers.get('Origin')
