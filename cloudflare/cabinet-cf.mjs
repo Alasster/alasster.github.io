@@ -3326,7 +3326,13 @@ export default {
       const cacheControl = u.searchParams.has('v')
         ? 'public, max-age=31536000, immutable'
         : 'public, max-age=300'
-      const contentType = p.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8'
+      const contentType = p.endsWith('.css')
+        ? 'text/css; charset=utf-8'
+        : p.endsWith('.html')
+          ? 'text/html; charset=utf-8'
+          : p.endsWith('.py')
+            ? 'text/plain; charset=utf-8'
+            : 'application/javascript; charset=utf-8'
       const stream = new Response(lib_buffer.Buffer.from(ASSETS[p], 'base64')).body.pipeThrough(new DecompressionStream('gzip'))
       return new Response(stream, {
         headers: {

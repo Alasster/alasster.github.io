@@ -593,6 +593,13 @@ for html_doc in (dashboard_html, auth_html):
 
 # Also bundle generator static assets for /generator/exam/<id>
 gen_static = src / 'generator' / 'static'
+
+# Bundle playground/python assets for the in-browser Python compiler iframe
+py_dir = root / 'playground' / 'python'
+for fname in ('assessment-frame.html', 'assessment-frame.js', 'core.js', 'runner.js', 'runtime.py', 'input-service.js'):
+    fpath = py_dir / fname
+    if fpath.is_file():
+        add_asset('/site/playground/python/' + fname, fpath.read_bytes())
 for sub in ('css', 'js', 'vendor'):
     d = gen_static / sub
     if d.is_dir():
@@ -694,7 +701,13 @@ export default {
       const cacheControl = u.searchParams.has('v')
         ? 'public, max-age=31536000, immutable'
         : 'public, max-age=300'
-      const contentType = p.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8'
+      const contentType = p.endsWith('.css')
+        ? 'text/css; charset=utf-8'
+        : p.endsWith('.html')
+          ? 'text/html; charset=utf-8'
+          : p.endsWith('.py')
+            ? 'text/plain; charset=utf-8'
+            : 'application/javascript; charset=utf-8'
       const stream = new Response(lib_buffer.Buffer.from(ASSETS[p], 'base64')).body.pipeThrough(new DecompressionStream('gzip'))
       return new Response(stream, {
         headers: {
