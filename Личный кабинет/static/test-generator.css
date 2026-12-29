@@ -3510,15 +3510,21 @@ input[type="number"] {
 
 @media (max-width: 768px) {
   .live-header-top-row {
-    gap: 0.45rem !important;
+    gap: 0.5rem !important;
+    justify-content: space-between !important;
   }
 
   .live-header-right {
-    gap: 0.45rem;
+    flex: 1 1 auto;
+    margin-left: 0 !important;
+    justify-content: space-between !important;
+    gap: 0.5rem;
   }
 
   .live-quick-settings {
-    gap: 0.45rem;
+    flex: 1 1 auto;
+    justify-content: space-evenly !important;
+    gap: 0.5rem;
   }
 
   .live-quick-toggle,
