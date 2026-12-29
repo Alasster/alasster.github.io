@@ -903,7 +903,7 @@
           <div class="live-header-right">
 
             <div class="live-quick-settings">
-              <label class="live-quick-toggle" title="Ручной допуск участников из комнаты ожидания">
+              <label class="publish-results-toggle live-quick-toggle" title="Ручной допуск участников из комнаты ожидания">
                 <input type="checkbox" id="set-manual-approval" onchange="saveLaunchSettings()">
                 <span class="publish-results-toggle-slider" aria-hidden="true"></span>
                 <span class="stat-label-full">Ручной допуск</span>
@@ -1231,106 +1231,6 @@
         </div>
 
         <div class="card" id="grading-table-container"></div>
-
-      </div>
-
-      <!-- Вкладка 3: Настройки запуска -->
-
-      <div id="tab-live-settings" class="launch-sub-tab" style="display: none;">
-
-        <div class="card" style="max-width: 650px;">
-
-          <h3 style="margin-bottom: 1.25rem;">Настройки проведения</h3>
-
-          <div class="form-group">
-
-            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-
-              <input type="checkbox" id="set-manual-approval" style="width: 18px; height: 18px;">
-
-              <span style="font-weight: 600;">Ручной допуск участников из комнаты ожидания</span>
-
-            </label>
-
-            <p class="form-hint">Если включено, каждый подключившийся ученик ожидает явного одобрения учителем кнопки «Допустить».</p>
-
-          </div>
-
-          <div class="form-group">
-
-            <label class="form-label">Продолжительность (минут):</label>
-
-            <div class="stepper-control" style="max-width: 140px;">
-
-              <input type="number" id="set-duration" class="form-control" min="0">
-
-              <div class="stepper-buttons">
-
-                <button type="button" class="stepper-btn stepper-up" onclick="stepNumberInput(this, 5)" title="Увеличить">
-
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m18 15-6-6-6 6"/></svg>
-
-                </button>
-
-                <button type="button" class="stepper-btn stepper-down" onclick="stepNumberInput(this, -5)" title="Уменьшить">
-
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
-
-                </button>
-
-              </div>
-
-            </div>
-
-            <p class="form-hint">Таймер запускается сервером индивидуально. 0 — без ограничения времени.</p>
-
-          </div>
-
-          <div style="border-top: 1px solid var(--border); padding-top: 1rem; margin-top: 1rem;">
-
-            <h4 style="margin-bottom: 0.75rem;">Публикация результатов для учеников:</h4>
-
-            <div class="form-group">
-
-              <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-
-                <input type="checkbox" id="set-pub-scores" style="width: 18px; height: 18px;">
-
-                <span>Показывать набранные баллы и проценты</span>
-
-              </label>
-
-            </div>
-
-            <div class="form-group">
-
-              <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-
-                <input type="checkbox" id="set-pub-answers" style="width: 18px; height: 18px;">
-
-                <span>Показывать правильные ответы и разбор</span>
-
-              </label>
-
-            </div>
-
-            <div class="form-group">
-
-              <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-
-                <input type="checkbox" id="set-pub-comments" style="width: 18px; height: 18px;">
-
-                <span>Показывать индивидуальные комментарии учителя</span>
-
-              </label>
-
-            </div>
-
-          </div>
-
-          <button type="button" class="btn btn-primary" onclick="saveLaunchSettings()">Сохранить настройки проведения</button>
-
-        </div>
 
       </div>
 
