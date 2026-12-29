@@ -50,11 +50,14 @@ export async function teacher(req,db,principal,rooms){
  }
  const {action}=body,info={attempt_id:id,action},out={ok:true},now=new Date().toISOString()
  let change
- if(removing&&['true','1'].includes(new URL(req.url).searchParams.get('permanent'))){
-  const result=await db.batch([q('DELETE FROM student_attempts'+where,id,lid,a.status,a.server_deadline,a.variant,a.attempt_token,lid,principal.id),
-   q("INSERT INTO audit_logs(id,launch_id,action,details_json,created_at) SELECT ?,?,'student_retake_allowed',?,? WHERE changes()=1",randomUUID(),lid,JSON.stringify({attempt_id:id,identity:[norm(a.student_name),norm(a.student_class)]}),now),
-   q('DELETE FROM logic_attempt_tasks WHERE attempt_id=? AND NOT EXISTS(SELECT 1 FROM student_attempts WHERE id=?)',id,id)])
-  if(!result[0].results.length)return fail(409,'Обновите данные')
+ if(removing||action==='remove'){
+  const result=await db.batch([
+   q('DELETE FROM student_answers WHERE attempt_id=?',id),
+   q('DELETE FROM logic_attempt_tasks WHERE attempt_id=?',id),
+   q('DELETE FROM student_attempts WHERE id=? AND launch_id=? AND EXISTS(SELECT 1 FROM launches WHERE id=? AND teacher_id=?) RETURNING id',id,lid,lid,principal.id),
+   q("INSERT INTO audit_logs(id,launch_id,action,details_json,created_at) VALUES(?,?,'student_retake_allowed',?,?)",randomUUID(),lid,JSON.stringify({attempt_id:id,identity:[norm(a.student_name),norm(a.student_class)]}),now)
+  ])
+  if(!result[2].results.length)return fail(409,'Обновите данные')
   await room.publish('student_removed',{attempt_id:id})
   await room.disconnect(id)
   return reply({ok:true})

@@ -7122,3 +7122,208 @@ html body.lesson-page.lesson-9-q2-7 .q2-lf button.lf-toggle:focus-visible,
   .q2-lf .lf-palette { grid-template-columns: repeat(3, 1fr); }
   .q2-lf .lf-actions { flex-direction: column; }
 }
+
+/* Q3 hero visual: без градиента и без белой подложки */
+body.lesson-page[data-lesson-id*="-q3-"] .q2-hero-slide .q2-visual {
+  background: var(--page, #EEEBF8) !important;
+  background-image: none !important;
+  border-color: rgba(255, 255, 255, 0.8) !important;
+}
+
+/* Q3 Compact Checkpoint Container (разные типы мини-заданий на слайде теории) */
+.q3-cp {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--page, #EEEBF8);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 6px 6px 14px rgba(15, 23, 42, 0.08), -6px -6px 14px rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.q3-cp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.q3-cp-badge {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e0e7ff;
+  color: #3730a3;
+}
+.q3-cp-prompt {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+.q3-cp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.q3-cp-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.88rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.8);
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+.q3-cp-input {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  min-width: 150px;
+  outline: none;
+}
+.q3-cp-input:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+.q3-cp-btn {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: none;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.q3-cp-btn:hover { background: #4338ca; transform: translateY(-1px); }
+.q3-cp-pill {
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: rgba(255, 255, 255, 0.9);
+  color: #1e293b;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-family: 'JetBrains Mono', monospace;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.q3-cp-pill:hover { border-color: #4f46e5; color: #3730a3; }
+.q3-cp-pill.is-ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.q3-cp-pill.is-bad { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.q3-cp-msg {
+  font-size: 0.84rem;
+  font-weight: 600;
+  min-height: 1.2em;
+}
+.q3-cp-msg.is-ok { color: #15803d; }
+.q3-cp-msg.is-bad { color: #b91c1c; }
+
+/* Q3 Theory Slide Layout: ровная сетка, одинаковые отступы и выравнивание колонок */
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split {
+  display: grid;
+  grid-template-columns: 1.08fr 0.92fr;
+  gap: 18px;
+  align-items: stretch;
+  margin-top: 14px;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split-col > * {
+  margin: 0 !important;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split-right > .q2-code {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split-right > .q2-code pre {
+  flex: 1 1 auto;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept :is(.q2-definition, .q2-callout, .q2-panel) {
+  padding: 16px 20px;
+  border-radius: 18px;
+}
+body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-cp {
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  body.lesson-page[data-lesson-id*="-q3-"] .q2-slide-concept .q2-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Q3 New Checkpoint Types: order, spot, pick, match */
+.q3-cp-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1.5px dashed #94a3b8;
+  background: rgba(255, 255, 255, 0.55);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #334155;
+}
+.q3-cp-cell {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #0f172a;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.q3-cp-cell.is-picked { background: #e0e7ff; border-color: #4f46e5; color: #312e81; transform: translateY(-2px); }
+.q3-cp-cell.is-ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.q3-cp-cell.is-bad { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.q3-cp-token {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: rgba(255, 255, 255, 0.85);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #0f172a;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.q3-cp-token:hover { border-color: #6366f1; background: #eef2ff; }
+.q3-cp-token.is-ok { background: #dcfce7; border-color: #16a34a; color: #166534; }
+.q3-cp-token.is-bad { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+.q3-cp-match-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.q3-cp-pill.is-selected { border-color: #4f46e5; background: #e0e7ff; color: #312e81; }
+.q3-cp-pill.is-matched { background: #dcfce7; border-color: #16a34a; color: #166534; opacity: 0.85; cursor: default; }
+
+/* Q3 hero visual: без подписи под SVG */
+body.lesson-page[data-lesson-id*="-q3-"] .q2-visual-caption {
+  display: none !important;
+}

@@ -402,6 +402,21 @@ html.cf-restoring [data-cabinet-section="tests"] { opacity: 0 !important; pointe
     obs2.observe(document.body, { childList: true, subtree: true });
     setTimeout(syncLetterPills, 500);
   });
+
+  // Auto-load grading data if user clicks Eye / Print from Live tab before opening Grading tab
+  window.addEventListener('load', () => {
+    for (const fnName of ['openStudentGradingModal', 'printStudentSheet', 'printAllResultsSummary']) {
+      if (typeof window[fnName] === 'function') {
+        const orig = window[fnName];
+        window[fnName] = async function (...args) {
+          if (typeof window.loadGradingData === 'function' && (!window.gradingRawData || !window.gradingRawData.attempts)) {
+            try { await window.loadGradingData(); } catch (_) {}
+          }
+          return orig.apply(this, args);
+        };
+      }
+    }
+  });
 })();
 </script>'''
 dashboard_html = dashboard_html.replace('</head>', cf_boost + '\n</head>', 1)
@@ -434,6 +449,38 @@ select.cf-letter-missing,
   opacity: 0; pointer-events: none; transition: all 0.22s ease;
 }
 #cf-student-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#cf-resume-banner {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 16px); box-sizing: border-box;
+  padding: 16px 22px; border-radius: 24px;
+  background: var(--surface, var(--card-bg, rgba(255, 255, 255, 0.55)));
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 10px 10px 24px rgba(15, 23, 42, 0.06), -8px -8px 20px rgba(255, 255, 255, 0.85);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  font-family: 'Manrope', system-ui, sans-serif;
+}
+#cf-resume-banner .cf-rb-info { min-width: 0; }
+#cf-resume-banner .cf-rb-tag {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase;
+  color: #2f5cf0; display: flex; align-items: center; gap: 6px; margin-bottom: 3px;
+}
+#cf-resume-banner .cf-rb-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); display: inline-block;
+}
+#cf-resume-banner .cf-rb-name { font-size: 14px; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cf-resume-banner .cf-rb-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+#cf-resume-banner .cf-rb-btn {
+  flex: 0 0 auto; border: none; border-radius: 12px; padding: 10px 15px; cursor: pointer;
+  background: linear-gradient(135deg, #3b66f5, #2563eb); color: #fff;
+  font: 700 13px/1.2 'Manrope', system-ui, sans-serif;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28); transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+#cf-resume-banner .cf-rb-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35); }
+#cf-resume-banner .cf-rb-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+@media (max-width: 520px) {
+  #cf-resume-banner { flex-direction: column; align-items: stretch; }
+  #cf-resume-banner .cf-rb-btn { width: 100%; }
+}
 </style>
 <script id="cf-exam-script">
 (function () {
@@ -450,6 +497,18 @@ select.cf-letter-missing,
     el._t = setTimeout(() => el.classList.remove('show'), 4000);
   }
 
+  function clearLocalDrafts(lid) {
+    try {
+      for (const store of [localStorage, sessionStorage]) {
+        for (const k of Object.keys(store)) {
+          if (k.includes(lid) || k.startsWith('bagalau_student_token') || k.startsWith('bagalau_draft') || k.startsWith('exam_draft') || k.startsWith('student_answers')) {
+            store.removeItem(k);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   // Intercept EventSource on student page to show "Учитель добавил 5 мин" and reset join button on removal
   const OrigES = window.EventSource;
   if (OrigES) {
@@ -464,6 +523,8 @@ select.cf-letter-missing,
             showStudentToast(`⏱ Учитель добавил ${m} мин`);
           }
           if (msg.event === 'student_removed') {
+            const mLid = location.pathname.match(/\/generator\/exam\/([^/?#]+)/);
+            if (mLid) clearLocalDrafts(decodeURIComponent(mLid[1]));
             setTimeout(() => {
               const btn = document.getElementById('join-btn');
               if (btn) { btn.disabled = false; btn.textContent = 'Подтвердить и продолжить'; }
@@ -514,7 +575,15 @@ select.cf-letter-missing,
       };
       const clearNameMissing = () => nameInput.classList.remove('cf-letter-missing');
       letterSel.addEventListener('change', clearMissing);
-      nameInput.addEventListener('input', clearNameMissing);
+      nameInput.addEventListener('input', () => {
+        if (/[A-Za-z]/.test(nameInput.value)) {
+          nameInput.value = nameInput.value.replace(/[A-Za-z]+/g, '');
+          nameInput.classList.add('cf-letter-missing');
+          showStudentToast('Введите ФИО кириллицей (без латиницы)');
+        } else {
+          clearNameMissing();
+        }
+      });
       if (joinForm) {
         joinForm.noValidate = true;
         joinForm.addEventListener('submit', (e) => {
@@ -530,7 +599,17 @@ select.cf-letter-missing,
             }
             (noName ? nameInput : letterSel).focus();
             if (joinBtn) { joinBtn.disabled = false; joinBtn.textContent = 'Подтвердить и продолжить'; }
+            return;
           }
+          // If a different student logs in on the same PC, wipe previous student's local drafts
+          try {
+            const mLid = location.pathname.match(/\/generator\/exam\/([^/?#]+)/);
+            const lid = mLid ? decodeURIComponent(mLid[1]) : '';
+            const prev = lid ? JSON.parse(localStorage.getItem('cf_resume_' + lid) || 'null') : null;
+            const prevName = (prev?.student_name || '').trim().toLowerCase();
+            const curName = nameInput.value.trim().toLowerCase();
+            if (lid && (!prevName || prevName !== curName)) clearLocalDrafts(lid);
+          } catch (_) {}
         }, true);
       }
       if (joinBtn) {
@@ -557,6 +636,101 @@ select.cf-letter-missing,
         }
       });
       obs.observe(screen, { attributes: true, attributeFilter: ['style', 'class'] });
+    }
+
+    // 1A: Resume unfinished attempt banner above login card
+    const lidMatch = location.pathname.match(/\/generator\/exam\/([^/?#]+)/);
+    const launchId = lidMatch ? decodeURIComponent(lidMatch[1]) : '';
+    const resumeKey = launchId ? ('cf_resume_' + launchId) : '';
+
+    // Save join details in localStorage when student joins; clear on submit
+    const origExamFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      const urlStr = typeof input === 'string' ? input : (input?.url || '');
+      const resP = origExamFetch(input, init);
+      if (resumeKey && urlStr.includes('/api/student/join/') && init?.method?.toUpperCase() === 'POST') {
+        resP.then(r => r.clone().json().then(d => {
+          if (r.ok && d && d.student_name) {
+            try {
+              localStorage.setItem(resumeKey, JSON.stringify({
+                student_name: d.student_name,
+                student_class: d.student_class || '',
+                variant: d.variant || '1',
+                device_token: d.device_token || '',
+              }));
+            } catch (_) {}
+          }
+        }).catch(() => {})).catch(() => {});
+      }
+      if (resumeKey && urlStr.includes('/api/student/submit') && init?.method?.toUpperCase() === 'POST') {
+        resP.then(r => { if (r.ok) { try { localStorage.removeItem(resumeKey); } catch (_) {} } }).catch(() => {});
+      }
+      return resP;
+    };
+
+    if (launchId && resumeKey) {
+      (async () => {
+        let saved = null;
+        try { saved = JSON.parse(localStorage.getItem(resumeKey) || 'null'); } catch (_) {}
+        const dev = saved?.device_token || '';
+        const q = dev ? ('?device_token=' + encodeURIComponent(dev)) : '';
+        try {
+          const r = await origExamFetch('/api/student/resume-info/' + encodeURIComponent(launchId) + q, { cache: 'no-store' });
+          if (!r.ok) return;
+          const info = await r.json();
+          if (!info || !info.found) {
+            if (saved) clearLocalDrafts(launchId);
+            return;
+          }
+          const card = joinForm?.closest('.card, .login-card, .auth-card') || joinForm?.parentElement;
+          if (!card || !card.parentElement || document.getElementById('cf-resume-banner')) return;
+          const fmtLeft = (sec) => {
+            if (typeof sec !== 'number' || sec < 0) return '';
+            const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+            return ` · осталось ${m}:${String(s).padStart(2, '0')}`;
+          };
+          const banner = document.createElement('div');
+          banner.id = 'cf-resume-banner';
+          banner.innerHTML =
+            '<div class="cf-rb-info">' +
+              '<div class="cf-rb-tag"><span class="cf-rb-dot"></span>Незавершённая работа</div>' +
+              '<div class="cf-rb-name"></div>' +
+              '<div class="cf-rb-meta"></div>' +
+            '</div>' +
+            '<button type="button" class="cf-rb-btn">Продолжить</button>';
+          banner.querySelector('.cf-rb-name').textContent = info.student_name || '';
+          banner.querySelector('.cf-rb-meta').textContent =
+            (info.student_class || '') + fmtLeft(info.remaining_sec);
+          const btn = banner.querySelector('.cf-rb-btn');
+          btn.onclick = async () => {
+            btn.disabled = true;
+            btn.textContent = 'Вход...';
+            try {
+              const jr = await origExamFetch('/api/student/resume-session/' + encodeURIComponent(launchId), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ device_token: dev || '' }),
+              });
+              if (jr.ok) {
+                const d = await jr.json().catch(() => ({}));
+                if (d.attempt_token) {
+                  try {
+                    sessionStorage.setItem('bagalau_student_token', d.attempt_token);
+                    sessionStorage.setItem('bagalau_student_token_' + launchId, d.attempt_token);
+                  } catch (_) {}
+                }
+                location.reload();
+                return;
+              }
+            } catch (_) {}
+            btn.disabled = false;
+            btn.textContent = 'Продолжить';
+          };
+          card.style.position = 'relative';
+          card.style.overflow = 'visible';
+          card.appendChild(banner);
+        } catch (_) {}
+      })();
     }
   });
 })();
@@ -697,6 +871,15 @@ export default {
       }
     }
 
+    if (req.method === 'GET' && (p.startsWith('/site/') || p.startsWith('/playground/'))) {
+      const sitePath = p.startsWith('/site/') ? u.pathname.slice(5) : u.pathname
+      const targetUrl = 'https://alasster-site-test.alasster.workers.dev' + sitePath + u.search
+      const r = env.SITE ? await env.SITE.fetch(new Request(targetUrl)) : await fetch(targetUrl)
+      const h = new Headers(r.headers)
+      h.set('Access-Control-Allow-Origin', '*')
+      return new Response(r.body, { status: r.status, headers: h })
+    }
+
     if (req.method === 'GET' && Object.hasOwn(ASSETS, p)) {
       const cacheControl = u.searchParams.has('v')
         ? 'public, max-age=31536000, immutable'
@@ -791,6 +974,76 @@ export default {
         }))
       }
       return withCors(req, Response.json({ detail: 'Восстановление из JSON-снимка выполняется через D1 Time Travel или администратора' }, { status: 400 }))
+    }
+
+    const mResumePost = req.method === 'POST' && p.match(/^\/api\/student\/resume-session\/([^/]+)$/)
+    if (mResumePost) {
+      const lid = mResumePost[1]
+      const body = await req.json().catch(() => ({}))
+      const ck = req.headers.get('cookie') || ''
+      const tokMatch = ck.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)
+      const devMatch = ck.match(/(?:^|;\s*)bagalau_device_id=([^;]+)/)
+      const tok = tokMatch ? tokMatch[1] : ''
+      const dev = String(body?.device_token || (devMatch ? devMatch[1] : '')).trim()
+      let row = null
+      if (tok) {
+        row = await env.GENERATOR.prepare(
+          "SELECT id, attempt_token, device_token FROM student_attempts WHERE launch_id = ? AND attempt_token = ? AND hidden_from_live = 0 AND status IN ('in_progress','approved','in_waiting','waiting_approval') LIMIT 1"
+        ).bind(lid, tok).first()
+      }
+      if (!row && dev) {
+        row = await env.GENERATOR.prepare(
+          "SELECT id, attempt_token, device_token FROM student_attempts WHERE launch_id = ? AND device_token = ? AND hidden_from_live = 0 AND status IN ('in_progress','approved','in_waiting','waiting_approval') ORDER BY CASE status WHEN 'in_progress' THEN 0 ELSE 1 END, created_at DESC LIMIT 1"
+        ).bind(lid, dev).first()
+      }
+      if (!row || !row.attempt_token) {
+        return withCors(req, Response.json({ ok: false }, { status: 404, headers: { 'Cache-Control': 'no-store' } }))
+      }
+      const headers = new Headers({ 'Cache-Control': 'no-store' })
+      headers.append('Set-Cookie', `bagalau_student_token=${row.attempt_token}; Path=/; HttpOnly; Secure; SameSite=Lax`)
+      if (row.device_token) headers.append('Set-Cookie', `bagalau_device_id=${row.device_token}; Path=/; HttpOnly; Secure; SameSite=Lax`)
+      return withCors(req, Response.json({ ok: true, attempt_id: row.id, attempt_token: row.attempt_token }, { headers }))
+    }
+
+    const mResume = req.method === 'GET' && p.match(/^\/api\/student\/resume-info\/([^/]+)$/)
+    if (mResume) {
+      const lid = mResume[1]
+      const devParam = (u.searchParams.get('device_token') || '').trim()
+      const ck = req.headers.get('cookie') || ''
+      const tokMatch = ck.match(/(?:^|;\s*)bagalau_student_token=([^;]+)/)
+      const devMatch = ck.match(/(?:^|;\s*)bagalau_device_id=([^;]+)/)
+      const tok = tokMatch ? tokMatch[1] : ''
+      const dev = devParam || (devMatch ? devMatch[1] : '')
+      let row = null
+      if (tok) {
+        row = await env.GENERATOR.prepare(
+          "SELECT id, student_name, student_class, variant, status, server_deadline FROM student_attempts WHERE launch_id = ? AND attempt_token = ? AND hidden_from_live = 0 AND status IN ('in_progress','approved','in_waiting','waiting_approval') LIMIT 1"
+        ).bind(lid, tok).first()
+      }
+      if (!row && dev) {
+        row = await env.GENERATOR.prepare(
+          "SELECT id, student_name, student_class, variant, status, server_deadline FROM student_attempts WHERE launch_id = ? AND device_token = ? AND hidden_from_live = 0 AND status IN ('in_progress','approved','in_waiting','waiting_approval') ORDER BY created_at DESC LIMIT 1"
+        ).bind(lid, dev).first()
+      }
+      if (!row) return withCors(req, Response.json({ found: false }, { headers: { 'Cache-Control': 'no-store' } }))
+      let remainingSec = null
+      if (row.server_deadline) {
+        const dl = Date.parse(row.server_deadline.endsWith('Z') ? row.server_deadline : row.server_deadline + 'Z')
+        if (Number.isFinite(dl)) {
+          remainingSec = Math.max(0, Math.floor((dl - Date.now()) / 1000))
+          if (remainingSec <= 0 && row.status === 'in_progress') {
+            return withCors(req, Response.json({ found: false }, { headers: { 'Cache-Control': 'no-store' } }))
+          }
+        }
+      }
+      return withCors(req, Response.json({
+        found: true,
+        student_name: row.student_name,
+        student_class: row.student_class,
+        variant: row.variant || '1',
+        status: row.status,
+        remaining_sec: remainingSec,
+      }, { headers: { 'Cache-Control': 'no-store' } }))
     }
 
     if (req.method === 'GET' && p === '/api/site/stream') {
