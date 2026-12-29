@@ -3521,9 +3521,13 @@ input[type="number"] {
     gap: 0.45rem;
   }
 
-  .live-quick-toggle {
-    font-size: 0.74rem;
-    gap: 0.25rem;
+  .live-quick-toggle,
+  .live-quick-duration {
+    flex-direction: column !important;
+    align-items: center !important;
+    gap: 2px !important;
+    font-size: 0.66rem !important;
+    line-height: 1.1 !important;
   }
 
   .live-duration-input {
