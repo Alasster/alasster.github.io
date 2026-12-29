@@ -3444,6 +3444,8 @@ input[type="number"] {
   gap: 0.65rem !important;
   overflow-x: auto;
   scrollbar-width: none;
+  padding: 10px 8px !important;
+  margin: -10px -8px 0.6rem !important;
 }
 
 .live-header-top-row::-webkit-scrollbar {
