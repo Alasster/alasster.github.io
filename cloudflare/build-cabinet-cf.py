@@ -595,7 +595,7 @@ for html_doc in (dashboard_html, auth_html):
 gen_static = src / 'generator' / 'static'
 
 # Bundle playground/python assets for the in-browser Python compiler iframe
-py_dir = root / 'playground' / 'python'
+py_dir = src.parent / 'playground' / 'python'
 for fname in ('assessment-frame.html', 'assessment-frame.js', 'core.js', 'runner.js', 'runtime.py', 'input-service.js'):
     fpath = py_dir / fname
     if fpath.is_file():
